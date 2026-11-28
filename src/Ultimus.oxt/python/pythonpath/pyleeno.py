@@ -9623,106 +9623,6 @@ def ScriviNomeDocumentoPrincipale():
 
 ########################################################################
 
-def ods2pdf(oDoc, sFile):
-    '''
-    Genera il PDF del file ODS partendo dalle aree di stampa impostate.
-    oDoc    { object } : documento da esportare.
-    sFile   { string } : nome del file di destinazione.
-    '''
-    ctx = LeenoUtils.getComponentContext()
-    desktop = LeenoUtils.getDesktop()
-    oFrame = desktop.getCurrentFrame()
-    oProp = []
-    oProp0 = PropertyValue()
-    oProp0.Name = "URL"
-    oProp0.Value = sFile # "file:///C:/TMP/000.pdf"
-    oProp1 = PropertyValue()
-    oProp1.Name = "FilterName"
-    oProp1.Value = "calc_pdf_Export"
-    # SelectPdfVersion=2 forza l'export in PDF/A-2b invece del PDF generico:
-    # necessario perché ods2pdf() è il percorso usato anche per stampare
-    # atti contabili (giornale, registro) che devono restare idonei alla
-    # conservazione a norma.
-    # NOTA: FilterData deve essere tipizzato esplicitamente come
-    # sequence<PropertyValue> (uno.Any), altrimenti PyUNO lo marshalla come
-    # sequence<any> generico e il filtro lo ignora in silenzio.
-    oPropPdfA = PropertyValue()
-    oPropPdfA.Name = "SelectPdfVersion"
-    oPropPdfA.Value = 2
-    oProp2 = PropertyValue()
-    oProp2.Name = "FilterData"
-    oProp2.Value = uno.Any('[]com.sun.star.beans.PropertyValue', (oPropPdfA,))
-    oProp.append(oProp0)
-    oProp.append(oProp1)
-    oProp.append(oProp2)
-    properties = tuple(oProp)
-
-    # ods2pdf() esporta il documento live (non una copia usa-e-getta):
-    # PrintAnnotations sotto sopprime solo l'elenco testuale delle note a
-    # fine pagina, NON l'indicatore visivo della nota sulla cella, che
-    # Calc include comunque nel rendering di export/stampa. Per escluderlo
-    # davvero rimuoviamo le annotazioni prima dell'export e le reinseriamo
-    # identiche subito dopo: è indispensabile farlo sempre (anche in caso
-    # di eccezione), altrimenti il documento dell'utente perderebbe le note
-    # in modo permanente.
-    pageStyles = oDoc.StyleFamilies.getByName('PageStyles')
-    styleNames = set(sheet.PageStyle for sheet in oDoc.Sheets)
-    origAnnotations = {}
-    for styleName in styleNames:
-        style = pageStyles.getByName(styleName)
-        origAnnotations[styleName] = style.PrintAnnotations
-        style.PrintAnnotations = False
-
-    savedAnnotations = []
-    for sheet in oDoc.Sheets:
-        annots = sheet.Annotations
-        for i in range(annots.getCount() - 1, -1, -1):
-            annot = annots.getByIndex(i)
-            savedAnnotations.append((sheet.Name, annot.Position, annot.Text.getString()))
-            annots.removeByIndex(i)
-
-    try:
-        dispatchHelper = ctx.ServiceManager.createInstanceWithContext('com.sun.star.frame.DispatchHelper', ctx)
-        dispatchHelper.executeDispatch(oFrame, '.uno:ExportToPDF', '', 0, properties)
-    finally:
-        for styleName, origVal in origAnnotations.items():
-            pageStyles.getByName(styleName).PrintAnnotations = origVal
-        # reinserimento in ordine inverso rispetto alla rimozione, così da
-        # ripristinare posizioni/indici il più fedelmente possibile
-        for sheetName, pos, text in reversed(savedAnnotations):
-            oDoc.Sheets.getByName(sheetName).Annotations.insertNew(pos, text)
-    return
-
-########################################################################
-
-def DlgPDF():
-    psm = LeenoUtils.getComponentContext().ServiceManager
-    dp = psm.createInstance("com.sun.star.awt.DialogProvider")
-    oDlgPDF = dp.createDialog(
-        "vnd.sun.star.script:UltimusFree2.DlgPDF?language=Basic&location=application"
-    )
-    sUrl = LeenO_path() + '/python/pythonpath/Icons-Big/preview.png'
-    oDlgPDF.getModel().ImageControl1.ImageURL = sUrl
-
-    formulas = {
-        'progetto'    : '[PROGETTO]',
-        'localit'     : '[LOCALITÀ]',
-        'data_prg'    : '[DATA_PROGETTO]',
-        'committente' : '[COMMITTENTE-STAZIONE APPALTANTE]',
-        'sponsor'     : '[FINANZIATORE]',
-        'rup'         : '[RESPONSABILE_PROCEDIMENTO]',
-        'progettista' : '[PROGETTISTA]',
-        'dl'          : '[DIRETTORE_LAVORI]',
-    }
-    # DLG.chi(list(formulas.values()))
-    # return
-
-    lista = list(formulas.values())
-
-    oDlgPDF.getControl("ComboBox1").addItems(lista, 1)
-
-    oDlgPDF.execute()
-
 @LeenoUtils.release_ram
 def DlgMain():
     '''
@@ -11571,30 +11471,6 @@ def somma():
 
 ########################################################################
 
-def tempo():
-    '''
-    in attesa di tradurre gina_furbetta_2 dal basic
-    '''
-    stringa = ''.join(''.join(''.join(
-        str(datetime.now()).split('.')[0].split(' ')).split('-')).split(
-            ':'))[:12]
-    return stringa
-
-
-def stampa_PDF():
-    DelPrintArea()
-    set_area_stampa()
-    # tempo = ''.join(''.join(''.join(
-        # str(datetime.now()).split('.')[0].split(' ')).split('-')).split(
-            # ':'))[:12]
-    oDoc = LeenoUtils.getDocument()
-    orig = oDoc.getURL()
-    dest = orig.split('.')[0] + '-' + tempo() + '.pdf'
-    ods2pdf(oDoc, dest)
-    # DLG.chi(dest)
-    # rem ----------------------------------------------------------------------
-
-
 ########################################################################
 
 
@@ -12265,9 +12141,6 @@ def MENU_debug():
     import LeenoContab
     LeenoContab.MENU_annulla_partite_provvisorie()
     return
-    # stampa_PDF()
-    # return
-    
     # from LeenoAnalysis import Main_Rinumera_Analisi_Selezionate
     # Main_Rinumera_Analisi_Selezionate()
     # return

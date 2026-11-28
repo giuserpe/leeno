@@ -99,7 +99,7 @@ Regola da tenere a mente comunque, perché ricorre facilmente: `invertiUnSegno()
 
 ## Export PDF (PDF/A e note)
 
-`SheetUtils.pdfExport()` e `pyleeno.ods2pdf()` sono i due percorsi di export PDF. Prima di modificarli, leggere `documentazione/LESSONS_PDF_EXPORT.md`.
+`SheetUtils.pdfExport()` è l'unico percorso di export PDF (usato da `LeenoPdf.py`). Prima di modificarlo, leggere `documentazione/LESSONS_PDF_EXPORT.md`.
 
 Regola da tenere a mente comunque: `PrintAnnotations` sul page style non nasconde l'indicatore visivo delle note sulla cella (solo l'elenco a fine pagina): per escluderle davvero vanno rimosse (e, su documento live, reinserite dopo l'export).
 

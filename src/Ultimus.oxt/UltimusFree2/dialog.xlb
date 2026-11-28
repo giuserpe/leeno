@@ -18,7 +18,6 @@
  <library:element library:name="DlgLista"/>
  <library:element library:name="Dialog_XPWE"/>
  <library:element library:name="DlgDecimali"/>
- <library:element library:name="DlgPDF"/>
  <library:element library:name="DlgSiNo"/>
  <library:element library:name="DlgSiNoCancel"/>
  <library:element library:name="Dlg_importi"/>

@@ -72,10 +72,10 @@ def _carica_pdf(ps=None, **extra):
     ns.update(extra)
     return carica(
         PYTHONPATH_DIR / "LeenoPdf.py",
-        ("prepareCover", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi",
+        ("prepareCover", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
          "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa"),
-        ("_DOCUMENTI_SAL",), ns)
+        ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA"), ns)
 
 
 def _area(colonna_iniziale, riga_iniziale, colonna_finale, riga_finale):
@@ -328,6 +328,43 @@ class TestEsportazione(unittest.TestCase):
             self._prepara_copia_mdo(chiamata)
         self.ns["LeenoSheetUtils"].vista_manodopera.assert_not_called()
 
+    def _copia_con_interruzioni(self, interruzioni):
+        copia = MagicMock()
+        foglio = copia.Sheets.getByName.return_value
+        foglio.RowPageBreaks = [SimpleNamespace(Position=p) for p in interruzioni]
+        foglio.getCellRangeByPosition.side_effect = lambda *a: SimpleNamespace(RangeAddress=_area(*a))
+        self._argomenti_pdfexport()[3](copia, ["PageStyle_COMPUTO_A4"])
+        return copia, foglio
+
+    def test_richiesta_offerta_colonne_a_h_e_dieci_righe_vuote(self):
+        self.ns["PdfRichiestaOfferta"](os.path.join("c", ""), 12)
+        oDoc, fogli, dest, preparaCopia, cover, aree = self._argomenti_pdfexport()
+        self.assertEqual(dest, os.path.join("c", "12-RichiestaOfferta.pdf"))
+        self.assertEqual(aree, {"Richiesta offerta": _area(0, 0, 7, 130)})
+        self.pagina.contesto_stampa.assert_called_once_with(
+            self.doc, None, {"[NUMERO_DOCUMENTO]": "12"}, "Lista delle Lavorazioni e Forniture")
+        self._copia_con_interruzioni([50, 100])
+        (args, _), = self.pagina.applica_stile_pagina.call_args_list
+        self.assertEqual(args[2], "Richiesta offerta")
+
+    def test_richiesta_offerta_toglie_l_ultima_pagina_di_sole_righe_vuote(self):
+        self.ns["PdfRichiestaOfferta"]("c", 12)
+        copia, foglio = self._copia_con_interruzioni([50, 100, 125])
+        self.assertEqual(foglio.PrintAreas, (_area(0, 0, 7, 124),))
+
+    def test_richiesta_offerta_mantiene_l_area_se_l_ultima_pagina_ha_contenuto(self):
+        self.ns["PdfRichiestaOfferta"]("c", 12)
+        for interruzioni in ([50, 100], []):
+            self.sheet_utils.pdfExport.reset_mock()
+            self.ns["PdfRichiestaOfferta"]("c", 12)
+            copia, foglio = self._copia_con_interruzioni(interruzioni)
+            self.assertIsInstance(foglio.PrintAreas, MagicMock)  # non assegnata
+
+    def test_altri_documenti_non_tagliano_l_area(self):
+        self.ns["PdfAnalisiPrezzo"]("c", 10)
+        copia, foglio = self._copia_con_interruzioni([50, 500])
+        self.assertIsInstance(foglio.PrintAreas, MagicMock)
+
     def test_elenco_prezzi_resta_verticale(self):
         self.ns["PdfElencoPrezzi"]("c", 1)
         self._argomenti_pdfexport()[3](MagicMock(), ["PageStyle_Elenco Prezzi"])
@@ -378,6 +415,31 @@ class TestEsportazione(unittest.TestCase):
         esito, _ = self._atto("Libretto", 9, ["_Lib_1"])
         self.assertFalse(esito)
         self.sheet_utils.pdfExport.assert_not_called()
+
+
+class TestUltimaRigaStampata(unittest.TestCase):
+    def test_ultima_pagina_solo_vuota_si_toglie(self):
+        # contenuto fino alla riga 120, area fino alla 130, nuova pagina alla 125: righe 125-130 vuote
+        self.assertEqual(_ultima_riga(120, 130, [50, 100, 125]), 124)
+
+    def test_ultima_pagina_con_contenuto_si_tiene(self):
+        self.assertEqual(_ultima_riga(120, 130, [50, 100]), 130)
+
+    def test_nessuna_interruzione(self):
+        self.assertEqual(_ultima_riga(120, 130, []), 130)
+
+    def test_interruzioni_oltre_l_area_ignorate(self):
+        self.assertEqual(_ultima_riga(120, 130, [50, 100, 140]), 130)
+
+    def test_interruzione_sull_ultima_riga_occupata_tiene_la_pagina(self):
+        self.assertEqual(_ultima_riga(120, 130, [50, 120]), 130)
+
+    def test_pagina_che_inizia_subito_dopo_l_ultima_occupata_si_toglie(self):
+        self.assertEqual(_ultima_riga(120, 130, [50, 121]), 120)
+
+
+def _ultima_riga(ultimaOccupata, ultimaArea, interruzioni):
+    return _carica_pdf()["_ultimaRigaStampata"](ultimaOccupata, ultimaArea, interruzioni)
 
 
 class TestAttesa(unittest.TestCase):

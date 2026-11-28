@@ -160,6 +160,7 @@ _DOCUMENTI_STAMPA = (
     ('ELENCO', 'Elenco Prezzi'),
     ('RAFFRONTO', 'Quadro di Raffronto'),
     ('ANALISI', 'Analisi di Prezzo'),
+    ('RICHIESTA', 'Lista delle Lavorazioni e Forniture'),
     ('LIBRETTO', 'Libretto delle Misure'),
     ('REGISTRO', 'Registro di Contabilità'),
     ('SAL', 'Stato di Avanzamento Lavori'),
@@ -360,7 +361,7 @@ _FOGLIO_DEL_DOCUMENTO = {
 def documento_dello_stile(nome_stile, foglio_attivo):
     """
     Chiave del documento (vedi _DOCUMENTI_STAMPA) di cui lo stile di pagina porta la testata.
-    PageStyle_COMPUTO_A4 e' condiviso da COMPUTO, VARIANTE e Analisi di Prezzo: vale il foglio
+    PageStyle_COMPUTO_A4 e' condiviso da COMPUTO, VARIANTE, Analisi di Prezzo e Richiesta offerta: vale il foglio
     attivo, e per ogni altro foglio il Computo. None se lo stile non e' tra STILI_TESTATA o
     STILI_ATTI_CONTABILI.
     """
@@ -371,7 +372,8 @@ def documento_dello_stile(nome_stile, foglio_attivo):
     if nome_stile == 'PageStyle_Analisi di Prezzo':
         return 'ANALISI'
     if nome_stile == 'PageStyle_COMPUTO_A4':
-        return {'VARIANTE': 'VARIANTE', 'Analisi di Prezzo': 'ANALISI'}.get(foglio_attivo, 'COMPUTO')
+        return {'VARIANTE': 'VARIANTE', 'Analisi di Prezzo': 'ANALISI',
+                'Richiesta offerta': 'RICHIESTA'}.get(foglio_attivo, 'COMPUTO')
     return {'Page_Style_Libretto_Misure2': 'LIBRETTO', 'PageStyle_REGISTRO_A4': 'REGISTRO',
             'PageStyle_SAL_A4': 'SAL'}.get(nome_stile)
 
@@ -977,67 +979,6 @@ def setPageStyle(silent = False):
 ########################################################################
 
 
-def npagina ():
-    """
-    Inserisce il numero di pagina corrente, e, per alcuni stili, aggiunge
-    il conteggio totale delle pagine.
-    """
-    # ~ PL.importa_stili_pagina()
-    oDoc = LeenoUtils.getDocument()
-    # Ottieni la famiglia di stili di pagina
-    page_styles = oDoc.StyleFamilies.getByName("PageStyles")
-
-    stili = {
-        # ~ 'cP_Cop': 'Page_Style_COPERTINE',
-        'COMPUTO': 'PageStyle_COMPUTO_A4',
-        'VARIANTE': 'PageStyle_COMPUTO_A4',
-        'Elenco Prezzi': 'PageStyle_Elenco Prezzi',
-        # ~'Analisi di Prezzo': 'PageStyle_Analisi di Prezzo',
-        'Analisi di Prezzo': 'PageStyle_COMPUTO_A4',
-        'CONTABILITA': 'Page_Style_Libretto_Misure2',
-        'Registro': 'PageStyle_REGISTRO_A4',
-        'SAL': 'PageStyle_SAL_A4',
-    }
-
-    for el in (stili.keys()):
-        try:
-            default_style = page_styles.getByName(stili[el])
-
-            # Abilita l'intestazione
-            default_style.HeaderIsOn = True
-            header = default_style.RightPageHeaderContent
-            footer = default_style.RightPageFooterContent
-            footer.RightText.String = ""
-
-            # Pulisci l'intestazione esistente
-            header.RightText.String = ""
-
-            # Inserisci il numero di pagina
-            page_number = oDoc.createInstance("com.sun.star.text.TextField.PageNumber")
-            text_cursor = header.RightText.createTextCursor()
-            text_cursor.gotoEnd(False)
-            text_cursor.String = "pag. "
-            text_cursor.gotoEnd(False)
-            header.RightText.insertTextContent(text_cursor, page_number, True)
-
-            if stili[el] in ('PageStyle_COMPUTO_A4', 'PageStyle_Elenco Prezzi'):
-
-                # Inserisci il testo " di " e il conteggio totale delle pagine
-                page_count = oDoc.createInstance("com.sun.star.text.TextField.PageCount")
-                text_cursor.gotoEnd(False)
-                text_cursor.String = " di "
-                text_cursor.gotoEnd(False)
-                header.RightText.insertTextContent(text_cursor, page_count, True)
-
-            # Applica le modifiche
-            default_style.RightPageHeaderContent = header
-        except:
-            # ~ DLG.chi(f'Stile pagina {stili[el]} inesistente.')
-            pass
-
-    return
-
-
 # Geometria comune a tutti gli stili di pagina (margini e distanze in 1/100 di mm).
 # Unica sorgente: la usano set_page_margins, set_page_scale e MENU_sistema_pagine.
 _PAGINA_MARGINI = {
@@ -1103,31 +1044,6 @@ def set_page_borders(oAktPage):
         'RightBorder': bordo_zero,
         'LeftBorder': bordo_zero,
     })
-
-def set_header(oAktPage, str1='', str2='', str3=''):
-    """
-    Imposta il testo dell'intestazione a destra, al centro e a sinistra
-    dell'oggetto pagina fornito. Ogni parte dell'intestazione può essere
-    personalizzata tramite i parametri della funzione.
-
-    Args:
-        oAktPage: Oggetto rappresentante lo stile di pagina.
-        str1: Testo a sinistra nell'intestazione (default: '').
-        str2: Testo al centro nell'intestazione (default: '').
-        str3: Testo a destra nell'intestazione (default: '').
-    """
-    # ~ oDoc = LeenoUtils.getDocument()
-    # ~ oAktPage = oDoc.StyleFamilies.getByName('PageStyles').getByIndex(n)
-
-    # Imposta l'header della pagina
-    oHeader = oAktPage.RightPageHeaderContent
-    oHeader.LeftText.Text.String = str1
-    oHeader.LeftText.Text.Text.CharFontName = 'Liberation Sans Narrow'
-    oHeader.CenterText.Text.String = str2
-    oHeader.CenterText.Text.Text.CharFontName = 'Liberation Sans Narrow'
-    oHeader.RightText.Text.String = str3
-    oHeader.RightText.Text.Text.CharFontName = 'Liberation Sans Narrow'
-    oAktPage.RightPageHeaderContent = oHeader
 
 ########################################################################
 

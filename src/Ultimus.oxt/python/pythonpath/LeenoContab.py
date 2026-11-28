@@ -27,6 +27,7 @@ import LeenoGlobals
 import SheetUtils
 import LeenoSheetUtils
 import LeenoSettings as LS
+import LeenoPagina
 import LeenoComputo
 import Dialogs
 import LeenoDialogs as DLG
@@ -2019,29 +2020,15 @@ def setup_intestazioni_registro(oSheet, nSal, oDoc):
         oCell.Columns.Width = width
 
     # --- 2. Configurazione Pagina e Header ---
-    # Recuperiamo i dati dal foglio S2 (Configurazione LeenO)
-    try:
-        oSheetS2 = oDoc.Sheets.getByName('S2')
-        committente = oSheetS2.getCellRangeByName("C6").String
-        oggetto_lavori = oSheetS2.getCellRangeByName("C7").String
-    except:
-        committente = "Committente non definito"
-        oggetto_lavori = ""
-
     # Applichiamo lo stile di pagina (deve esistere nel template)
     style_name = 'PageStyle_REGISTRO_A4'
     if oDoc.StyleFamilies.getByName('PageStyles').hasByName(style_name):
         oSheet.PageStyle = style_name
         oStyle = oDoc.StyleFamilies.getByName('PageStyles').getByName(style_name)
 
-        # Costruiamo il testo per l'header
-        testo_header = (f"Committente: {committente}\n"
-                        f"Lavori: {oggetto_lavori}\n"
-                        f"REGISTRO DI CONTABILITÀ n. {nSal}")
-
-        # Usiamo l'helper di LeenO per impostare l'header
-        LS.set_header(oStyle, testo_header, '', '')
-        LS.npagina() # Gestione numerazione pagine
+        # geometria, intestazione e piè di pagina: stesso motore di MENU_sistema_pagine e del PDF
+        LeenoPagina.applica_stile_pagina(oDoc, oStyle, oSheet.Name,
+                                         LeenoPagina.contesto_stampa(oDoc, str(nSal)))
 
     # --- 3. Righe da ripetere in stampa ---
     # Impostiamo la riga 0 come riga di intestazione fissa su ogni pagina stampata

@@ -6368,24 +6368,13 @@ per la formulazione dell'offerta'''
         0, 0,
         SheetUtils.getUsedArea(oSheet).EndColumn,
         SheetUtils.getUsedArea(oSheet).EndRow).CellBackColor = -1
-    # imposta stile pagina ed intestazioni
+    # stile di pagina, geometria, intestazione e piè di pagina: stesso motore di MENU_sistema_pagine
     oSheet.PageStyle = 'PageStyle_COMPUTO_A4'
     pagestyle = oDoc.StyleFamilies.getByName('PageStyles').getByName(
         'PageStyle_COMPUTO_A4')
-    pagestyle.HeaderIsOn = True
-    # left = pagestyle.RightPageHeaderContent.LeftText.Text
-
-    pagestyle.HeaderIsOn = True
-    oHContent = pagestyle.RightPageHeaderContent
-    filename = ''  # uno.fileUrlToSystemPath(oDoc.getURL())
-    if len(filename) > 50:
-        filename = filename[:20] + ' ... ' + filename[-20:]
-    oHContent.LeftText.String = filename
-    oHContent.CenterText.String = ''
-    oHContent.RightText.String = ''.join(''.join(''.join(
-        str(datetime.now()).split('.')[0].split(' ')).split('-')).split(':'))
+    LeenoPagina.applica_stile_pagina(oDoc, pagestyle, oSheet.Name,
+                                     LeenoPagina.contesto_stampa(oDoc))
     LeenoSheetUtils.adattaAltezzaRiga(oSheet)
-    pagestyle.RightPageHeaderContent = oHContent
     _gotoCella(0, 1)
     oSheet.Columns.removeByIndex(8, 50)
     oSheet.getCellRangeByPosition(0, 0, 7, 0).CellStyle = "EP-a -Top"

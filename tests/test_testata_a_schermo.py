@@ -88,6 +88,10 @@ class TestDocumentoDelloStile(unittest.TestCase):
         self.assertEqual(self.ns["STILI_ATTI_CONTABILI"], {"Page_Style_Libretto_Misure2", "PageStyle_REGISTRO_A4",
                                                            "PageStyle_SAL_A4"})
 
+    def test_richiesta_offerta_e_un_documento_a_se(self):
+        self.assertEqual(self.doc("PageStyle_COMPUTO_A4", "Richiesta offerta"), "RICHIESTA")
+        self.assertEqual(self.doc("PageStyle_COMPUTO_A4", "COMPUTO"), "COMPUTO")
+
     def test_stile_del_quadro_di_raffronto(self):
         for foglio in ("Elenco Prezzi", "COMPUTO"):
             self.assertEqual(self.doc("PageStyle_Raffronto_A4", foglio), "RAFFRONTO")

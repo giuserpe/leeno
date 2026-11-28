@@ -134,3 +134,26 @@ class TestApplicaStilePagina(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestUnicoMotore(unittest.TestCase):
+    """Intestazione, piè di pagina e PDF passano tutti da LeenoPagina: niente percorsi paralleli."""
+    PYTHONPATH = ROOT / "src/Ultimus.oxt/python/pythonpath"
+
+    def _sorgenti(self):
+        return {p.name: p.read_text(encoding="utf-8") for p in self.PYTHONPATH.glob("*.py")}
+
+    def test_funzioni_legacy_di_stampa_eliminate(self):
+        for nome in ("ods2pdf", "stampa_PDF", "DlgPDF", "impostazioni_pagina", "set_header", "set_footer", "npagina"):
+            for file, testo in self._sorgenti().items():
+                self.assertNotIn("def " + nome + "(", testo, file)
+                self.assertNotIn("def " + nome + " (", testo, file)
+
+    def test_registro_e_richiesta_offerta_usano_il_motore(self):
+        sorgenti = self._sorgenti()
+        for nome in ("LeenoContab.py", "pyleeno.py"):
+            self.assertIn("LeenoPagina.applica_stile_pagina(", sorgenti[nome], nome)
+        for nome, testo in sorgenti.items():
+            for scrittura in ("RightPageHeaderContent", "RightPageFooterContent"):
+                if nome not in ("LeenoSettings.py", "LeenoPagina.py"):
+                    self.assertNotIn(scrittura + " =", testo, nome)

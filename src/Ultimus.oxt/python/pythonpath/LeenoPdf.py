@@ -28,6 +28,7 @@ _EXPORTSETTINGSITEMS = (
     'npQuadroRaffronto',
     'npVariante',
     'npAnalisi',
+    'npRichiesta',
     'npLibretto',
     'npRegistro',
     'npSAL',
@@ -39,6 +40,7 @@ _EXPORTSETTINGSITEMS = (
     'cbQuadroRaffronto',
     'cbVariante',
     'cbAnalisi',
+    'cbRichiesta',
     'cbLibretto',
     'cbRegistro',
     'cbSAL',
@@ -50,7 +52,7 @@ _EXPORTSETTINGSITEMS = (
 _EXPORTCBDEFAULT = {'cbFondoBianco': True}
 
 # numero di tavola proposto se il valore manca (documenti o config precedenti)
-_EXPORTNPDEFAULT = {'npVariante': '9', 'npAnalisi': '10', 'npCostiManodoperaVar': '11',
+_EXPORTNPDEFAULT = {'npVariante': '9', 'npAnalisi': '10', 'npCostiManodoperaVar': '11', 'npRichiesta': '12',
                     'npLibretto': '5', 'npRegistro': '6', 'npSAL': '7', 'npCdP': '8'}
 
 # atti contabili esportabili per singolo SAL: (nome file, chiave del documento in LeenoSettings)
@@ -258,9 +260,33 @@ def _areaAnalisi(oSheet):
     return oSheet.getCellRangeByPosition(0, 1, 6, max(1, ultima - 1)).RangeAddress
 
 
+# righe vuote stampate dopo l'ultima riga occupata della Richiesta offerta
+_RIGHE_VUOTE_RICHIESTA = 10
+
+
+def _areaRichiesta(oSheet):
+    """Area di stampa della Richiesta offerta: colonne A:H, fino a dieci righe vuote dopo l'ultima occupata."""
+    ultima = SheetUtils.getLastUsedRow(oSheet)
+    return oSheet.getCellRangeByPosition(0, 0, 7, ultima + _RIGHE_VUOTE_RICHIESTA).RangeAddress
+
+
+def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
+    """
+    Ultima riga da stampare: se l'ultima pagina avrebbe solo righe vuote la si evita e ci si ferma
+    alla pagina precedente. Le righe sono indici 0-based.
+
+    ultimaOccupata: ultima riga con contenuto; ultimaArea: ultima riga dell'area di stampa;
+    interruzioni: righe da cui inizia una nuova pagina (interruzioni di riga del foglio).
+    """
+    inizi = [riga for riga in interruzioni if riga <= ultimaArea]
+    if inizi and max(inizi) > ultimaOccupata:
+        return max(inizi) - 1
+    return ultimaArea
+
+
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
-                      vistaManodopera=False):
+                      vistaManodopera=False, tagliaPaginaVuota=False):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -270,6 +296,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     areaDa: funzione che dal foglio ricava l'area da esportare, in alternativa ad area.
     stileOrizzontale: nome dello stile A4 orizzontale da creare nella copia per questo foglio.
     vistaManodopera: applica nella copia la vista Incidenza Manodopera, qualunque sia la vista del foglio vivo.
+    tagliaPaginaVuota: nella copia toglie dall'area di stampa un'ultima pagina fatta di sole righe vuote.
     """
 
     if oDoc is None:
@@ -283,6 +310,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     selection = [oSheet, ]
     if areaDa is not None:
         area = areaDa(oSheet)
+    ultimaOccupata = SheetUtils.getLastUsedRow(oSheet) if tagliaPaginaVuota else None
     # senza titolo fisso segue le colonne visibili del foglio, come a schermo
     docSubst = {
         '[OGGETTO]': titolo or LeenoSettings.titolo_a_schermo(chiave, oDoc),
@@ -306,6 +334,12 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
         if vistaManodopera:
             nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
             LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
+        if tagliaPaginaVuota:
+            nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
+            fine = _ultimaRigaStampata(ultimaOccupata, area.EndRow, [b.Position for b in nSheet.RowPageBreaks])
+            if fine < area.EndRow:
+                nSheet.PrintAreas = (nSheet.getCellRangeByPosition(
+                    area.StartColumn, area.StartRow, area.EndColumn, fine).RangeAddress,)
         if fondoBianco:
             LeenoSheetUtils.SbiancaCellePrintArea(nDocPdf.Sheets.getByName(nomeFoglio))
 
@@ -348,6 +382,13 @@ def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
                       foglio, fondoBianco=fondoBianco,
                       titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
                       vistaManodopera=True)
+
+
+def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True):
+    """Esporta in formato PDF la Lista delle Lavorazioni e Forniture (foglio Richiesta offerta, colonne A:H)."""
+    _esportaPdfFoglio(destFolder, nTavola, 'Richiesta offerta', 'RichiestaOfferta.pdf', 'RICHIESTA',
+                      fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RICHIESTA'),
+                      areaDa=_areaRichiesta, tagliaPaginaVuota=True)
 
 
 def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True):
@@ -442,6 +483,12 @@ def MENU_Pdf():
                            lambda: PdfCostiManodopera(destFolder, es['npCostiManodoperaVar'], fb, 'VARIANTE')))
         else:
             assenti.append('Costi manodopera (Variante) (foglio assente)')
+    if es['cbRichiesta']:
+        if oDoc.Sheets.hasByName('Richiesta offerta'):
+            lavori.append(('Lista delle Lavorazioni e Forniture',
+                           lambda: PdfRichiestaOfferta(destFolder, es['npRichiesta'], fb)))
+        else:
+            assenti.append('Lista delle Lavorazioni e Forniture (foglio assente)')
     if es['cbAnalisi']:
         lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, es['npAnalisi'], fb)))
     # atti contabili del SAL scelto

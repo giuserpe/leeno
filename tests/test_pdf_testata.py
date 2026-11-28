@@ -62,8 +62,9 @@ def _carica_pdf(ps=None, **extra):
         "os": os,
         "LeenoSettings": _impostazioni(ps or {}),
         "LeenoContab": SimpleNamespace(AREE_SAL=aree),
-        "LeenoUtils": SimpleNamespace(getDocument=MagicMock()),
+        "LeenoUtils": SimpleNamespace(getDocument=MagicMock(), log_errore=MagicMock()),
         "LeenoPagina": MagicMock(),
+        "DLG": MagicMock(),
         "LeenoSheetUtils": MagicMock(),
         "SheetUtils": MagicMock(),
         "DocUtils": MagicMock(),
@@ -73,8 +74,8 @@ def _carica_pdf(ps=None, **extra):
         PYTHONPATH_DIR / "LeenoPdf.py",
         ("prepareCover", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
-         "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal"),
-        ("_DOCUMENTI_SAL", "_COLONNE_MANODOPERA"), ns)
+         "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa"),
+        ("_DOCUMENTI_SAL",), ns)
 
 
 def _area(colonna_iniziale, riga_iniziale, colonna_finale, riga_finale):
@@ -297,26 +298,35 @@ class TestEsportazione(unittest.TestCase):
         self.assertEqual(aree, {"Analisi di Prezzo": _area(0, 1, 6, 119)})
         self._applica_stili("PageStyle_Analisi di Prezzo", "Analisi di Prezzo")
 
-    def _colonne_della_copia(self, funzione):
-        self.ns[funzione]("c", 3)
+    def _prepara_copia_mdo(self, chiamata):
+        chiamata()
         copia = MagicMock()
-        colonne = {}
-        copia.Sheets.getByName.return_value.getColumns.return_value.getByIndex.side_effect = \
-            lambda i: colonne.setdefault(i, SimpleNamespace(IsVisible=False))
+        self.sheet_utils.getLastUsedRow.return_value = 77
         self._argomenti_pdfexport()[3](copia, ["PageStyle_COMPUTO_A4"])
-        return copia, colonne
+        return copia
 
-    def test_costi_manodopera_mostra_ad_ae_nella_copia(self):
-        copia, colonne = self._colonne_della_copia("PdfCostiManodopera")
+    def test_costi_manodopera_applica_la_vista_alla_copia(self):
+        copia = self._prepara_copia_mdo(lambda: self.ns["PdfCostiManodopera"]("c", 3))
         copia.Sheets.getByName.assert_any_call("COMPUTO")
-        self.assertEqual({i: c.IsVisible for i, c in colonne.items()}, {29: True, 30: True})
+        self.ns["LeenoSheetUtils"].vista_manodopera.assert_called_once_with(
+            copia.Sheets.getByName.return_value, 77)
         self.pagina.contesto_stampa.assert_called_once_with(
             self.doc, None, {"[NUMERO_DOCUMENTO]": "3"}, "Incidenza MdO")
         self.assertTrue(self._argomenti_pdfexport()[2].endswith("3-CostiManodopera.pdf"))
 
-    def test_computo_non_cambia_la_visibilita_delle_colonne(self):
-        copia, colonne = self._colonne_della_copia("PdfComputoMetrico")
-        self.assertEqual(colonne, {})
+    def test_costi_manodopera_della_variante(self):
+        copia = self._prepara_copia_mdo(lambda: self.ns["PdfCostiManodopera"]("c", 11, True, "VARIANTE"))
+        copia.Sheets.getByName.assert_any_call("VARIANTE")
+        self.ns["LeenoSheetUtils"].vista_manodopera.assert_called_once()
+        self.pagina.contesto_stampa.assert_called_once_with(
+            self.doc, None, {"[NUMERO_DOCUMENTO]": "11"}, "Incidenza MdO (Variante)")
+        self.assertTrue(self._argomenti_pdfexport()[2].endswith("11-CostiManodopera_Variante.pdf"))
+
+    def test_computo_e_variante_non_applicano_la_vista_manodopera(self):
+        for chiamata in (lambda: self.ns["PdfComputoMetrico"]("c", 1), lambda: self.ns["PdfVariante"]("c", 9)):
+            self.sheet_utils.pdfExport.reset_mock()
+            self._prepara_copia_mdo(chiamata)
+        self.ns["LeenoSheetUtils"].vista_manodopera.assert_not_called()
 
     def test_elenco_prezzi_resta_verticale(self):
         self.ns["PdfElencoPrezzi"]("c", 1)
@@ -368,6 +378,48 @@ class TestEsportazione(unittest.TestCase):
         esito, _ = self._atto("Libretto", 9, ["_Lib_1"])
         self.assertFalse(esito)
         self.sheet_utils.pdfExport.assert_not_called()
+
+
+class TestAttesa(unittest.TestCase):
+    """Dialogo di attesa durante la produzione dei PDF."""
+
+    def setUp(self):
+        self.ns = _carica_pdf()
+        self.dlg = self.ns["DLG"]
+        self.attesa = self.dlg.dlg_attesa.return_value
+
+    def test_dialogo_mostrato_e_chiuso_a_lavori_finiti(self):
+        eseguiti = []
+        fallite = self.ns["_eseguiConAttesa"]([("A", lambda: eseguiti.append("A")), ("B", lambda: eseguiti.append("B"))])
+        self.assertEqual((eseguiti, fallite), (["A", "B"], []))
+        self.dlg.attesa.return_value.start.assert_called_once()
+        self.attesa.endExecute.assert_called_once()
+
+    def test_il_testo_dell_attesa_segue_il_documento(self):
+        testi = []
+        self.attesa.getControl.return_value = SimpleNamespace(Text="")
+        control = self.attesa.getControl.return_value
+        self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lambda: testi.append(control.Text)),
+                                     ("Variante", lambda: testi.append(control.Text))])
+        self.assertEqual(testi, ["Elenco Prezzi...", "Variante..."])
+
+    def test_errore_o_esito_falso_segnalati_e_dialogo_chiuso(self):
+        def guasto():
+            raise RuntimeError("x")
+        fallite = self.ns["_eseguiConAttesa"]([("A", guasto), ("B", lambda: False), ("C", lambda: True)])
+        self.assertEqual(fallite, ["A", "B"])
+        self.attesa.endExecute.assert_called_once()
+        self.ns["LeenoUtils"].log_errore.assert_called_once()
+
+    def test_dialogo_chiuso_anche_se_il_lavoro_solleva_un_errore_non_gestito(self):
+        class Fatale(BaseException):
+            pass
+
+        def fatale():
+            raise Fatale()
+        with self.assertRaises(Fatale):
+            self.ns["_eseguiConAttesa"]([("A", fatale)])
+        self.attesa.endExecute.assert_called_once()
 
 
 class TestCopertina(unittest.TestCase):

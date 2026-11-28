@@ -418,6 +418,28 @@ sheet_configs = {
 
 
 
+def vista_manodopera(oSheet, ultima_riga):
+    '''
+    Vista "Incidenza Manodopera" di COMPUTO e VARIANTE: colonne AD-AE visibili, AC e misure
+    (F-I) nascoste, e nelle righe di somma la colonna C riporta la formula della colonna I.
+    Non raggruppa le colonne: lavora sul solo foglio dato, anche in una copia (esportazione PDF).
+
+    oSheet { UNO } : foglio COMPUTO o VARIANTE
+    ultima_riga { int } : ultima riga usata del foglio
+    '''
+    oSheet.getColumns().getByIndex(28).IsVisible = False
+    oSheet.getCellRangeByPosition(29, 0, 30, 0).Columns.IsVisible = True
+    oSheet.getCellRangeByPosition(5, 0, 8, 0).Columns.IsVisible = False
+
+    for el in range(4, ultima_riga):
+        oCell_2 = oSheet.getCellByPosition(2, el)
+        if oCell_2.CellStyle in ("comp sotto centro", "comp sotto centro_R"):
+            # Copia formula dalla colonna 8 alla 2
+            oCell_2.Formula = oSheet.getCellByPosition(8, el).Formula
+
+    oSheet.getColumns().getByIndex(2).Width = 7900
+
+
 def setLarghezzaColonne(oSheet, altezza_righe=True):
     '''
     Regola la larghezza delle colonne e altre proprietà visive in base al foglio specifico

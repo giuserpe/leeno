@@ -9023,22 +9023,10 @@ def vista_configurazione(tipo_configurazione):
         elif tipo_configurazione == "mdo":
             applica_livelli(3, vedi=False)
 
-            # Raggruppa e gestisce visibilità MDO
+            # Raggruppa MDO e misura; visibilità e formule: vista_manodopera
             target_sheet.group(create_cell_range(iSheet, 29, 30), 0)
-            target_sheet.getColumns().getByIndex(28).IsVisible = False
-            target_sheet.getCellRangeByPosition(29, 0, 30, 0).Columns.IsVisible = True
-
-            # Raggruppa e Nasconde misura
             target_sheet.group(create_cell_range(iSheet, 5, 8), 0)
-            target_sheet.getCellRangeByPosition(5, 0, 8, 0).Columns.IsVisible = False
-
-            for el in range(4, n):
-                oCell_2 = target_sheet.getCellByPosition(2, el)
-                if oCell_2.CellStyle in ("comp sotto centro", "comp sotto centro_R"):
-                    # Copia formula dalla colonna 8 alla 2
-                    oCell_2.Formula = target_sheet.getCellByPosition(8, el).Formula
-
-            target_sheet.getColumns().getByIndex(2).Width = 7900
+            LeenoSheetUtils.vista_manodopera(target_sheet, n)
 
 
         if target_sheet.Name == 'CONTABILITA':

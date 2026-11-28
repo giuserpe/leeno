@@ -24,6 +24,7 @@ _EXPORTSETTINGSITEMS = (
     'npElencoPrezzi',
     'npComputoMetrico',
     'npCostiManodopera',
+    'npCostiManodoperaVar',
     'npQuadroRaffronto',
     'npVariante',
     'npAnalisi',
@@ -34,6 +35,7 @@ _EXPORTSETTINGSITEMS = (
     'cbElencoPrezzi',
     'cbComputoMetrico',
     'cbCostiManodopera',
+    'cbCostiManodoperaVar',
     'cbQuadroRaffronto',
     'cbVariante',
     'cbAnalisi',
@@ -48,7 +50,7 @@ _EXPORTSETTINGSITEMS = (
 _EXPORTCBDEFAULT = {'cbFondoBianco': True}
 
 # numero di tavola proposto se il valore manca (documenti o config precedenti)
-_EXPORTNPDEFAULT = {'npVariante': '9', 'npAnalisi': '10',
+_EXPORTNPDEFAULT = {'npVariante': '9', 'npAnalisi': '10', 'npCostiManodoperaVar': '11',
                     'npLibretto': '5', 'npRegistro': '6', 'npSAL': '7', 'npCdP': '8'}
 
 # atti contabili esportabili per singolo SAL: (nome file, chiave del documento in LeenoSettings)
@@ -256,13 +258,9 @@ def _areaAnalisi(oSheet):
     return oSheet.getCellRangeByPosition(0, 1, 6, max(1, ultima - 1)).RangeAddress
 
 
-# colonne AD-AE di COMPUTO e VARIANTE: incidenza della manodopera (indici 0-based)
-_COLONNE_MANODOPERA = (29, 30)
-
-
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
-                      colonneVisibili=()):
+                      vistaManodopera=False):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -271,7 +269,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     titolo: [OGGETTO] fisso (altrimenti segue le colonne visibili, come a schermo).
     areaDa: funzione che dal foglio ricava l'area da esportare, in alternativa ad area.
     stileOrizzontale: nome dello stile A4 orizzontale da creare nella copia per questo foglio.
-    colonneVisibili: indici di colonna da mostrare nella copia, qualunque sia la vista del foglio vivo.
+    vistaManodopera: applica nella copia la vista Incidenza Manodopera, qualunque sia la vista del foglio vivo.
     """
 
     if oDoc is None:
@@ -305,8 +303,9 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
         for nomeStile in nomiStili:
             LeenoPagina.applica_stile_pagina(oDoc, pageStyles.getByName(nomeStile),
                                              nomeFoglio, ctx, nDocPdf)
-        for colonna in colonneVisibili:
-            nDocPdf.Sheets.getByName(nomeFoglio).getColumns().getByIndex(colonna).IsVisible = True
+        if vistaManodopera:
+            nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
+            LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
         if fondoBianco:
             LeenoSheetUtils.SbiancaCellePrintArea(nDocPdf.Sheets.getByName(nomeFoglio))
 
@@ -342,11 +341,13 @@ def PdfVariante(destFolder, nTavola, fondoBianco=True):
     _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco)
 
 
-def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True):
-    """Esporta in formato PDF il COMPUTO con le colonne AD-AE (incidenza della manodopera) aperte."""
-    _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'CostiManodopera.pdf', 'COMPUTO',
-                      fondoBianco=fondoBianco, titolo='Incidenza MdO',  # come titolo_a_schermo con AE visibile
-                      colonneVisibili=_COLONNE_MANODOPERA)
+def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
+    """Esporta in formato PDF COMPUTO (o VARIANTE) nella vista Incidenza Manodopera, applicata alla sola copia."""
+    variante = foglio == 'VARIANTE'
+    _esportaPdfFoglio(destFolder, nTavola, foglio, 'CostiManodopera_Variante.pdf' if variante else 'CostiManodopera.pdf',
+                      foglio, fondoBianco=fondoBianco,
+                      titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
+                      vistaManodopera=True)
 
 
 def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True):
@@ -373,6 +374,29 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
     return True
 
 
+def _eseguiConAttesa(lavori):
+    """
+    Esegue i lavori mostrando il dialogo di attesa, cosi' l'utente non crede che il programma si sia bloccato.
+    lavori: lista di (nome, funzione); una funzione che ritorna False o solleva un errore e' un lavoro fallito.
+    Ritorna i nomi dei lavori falliti.
+    """
+    fallite = []
+    oAttesa = DLG.dlg_attesa('Esportazione PDF in corso...')
+    DLG.attesa().start()
+    try:
+        for nome, funzione in lavori:
+            oAttesa.getControl('Label2').Text = nome + '...'
+            try:
+                if funzione() is False:
+                    fallite.append(nome)
+            except Exception as _exc:
+                LeenoUtils.log_errore('MENU_Pdf: esportazione ' + nome, _exc)
+                fallite.append(nome)
+    finally:
+        oAttesa.endExecute()
+    return fallite
+
+
 def MENU_Pdf():
     """Mostra la finestra di dialogo ed esegue l'esportazione PDF dei documenti selezionati."""
 
@@ -394,46 +418,42 @@ def MENU_Pdf():
         return
 
     storeExportSettings(oDoc, es)
+    fb = es['cbFondoBianco']
 
-    # controlla se selezionato elenco prezzi
+    lavori = []
+    assenti = []
     if es['cbElencoPrezzi']:
-        PdfElencoPrezzi(destFolder, es['npElencoPrezzi'], es['cbFondoBianco'])
-
-    # controlla se selezionato il quadro di raffronto
+        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, es['npElencoPrezzi'], fb)))
     if es['cbQuadroRaffronto']:
-        PdfQuadroRaffronto(destFolder, es['npQuadroRaffronto'], es['cbFondoBianco'])
-
-    # documenti ricavati dai fogli del computo; la Variante e' un foglio facoltativo
-    fogliAssenti = []
+        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, es['npQuadroRaffronto'], fb)))
+    if es['cbComputoMetrico']:
+        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, es['npComputoMetrico'], fb)))
     if es['cbCostiManodopera']:
-        PdfCostiManodopera(destFolder, es['npCostiManodopera'], es['cbFondoBianco'])
+        lavori.append(('Costi manodopera', lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb)))
+    # la Variante e' un foglio facoltativo
     if es['cbVariante']:
         if oDoc.Sheets.hasByName('VARIANTE'):
-            PdfVariante(destFolder, es['npVariante'], es['cbFondoBianco'])
+            lavori.append(('Variante', lambda: PdfVariante(destFolder, es['npVariante'], fb)))
         else:
-            fogliAssenti.append('Variante')
+            assenti.append('Variante (foglio assente)')
+    if es['cbCostiManodoperaVar']:
+        if oDoc.Sheets.hasByName('VARIANTE'):
+            lavori.append(('Costi manodopera (Variante)',
+                           lambda: PdfCostiManodopera(destFolder, es['npCostiManodoperaVar'], fb, 'VARIANTE')))
+        else:
+            assenti.append('Costi manodopera (Variante) (foglio assente)')
     if es['cbAnalisi']:
-        PdfAnalisiPrezzo(destFolder, es['npAnalisi'], es['cbFondoBianco'])
-    if fogliAssenti:
-        Dialogs.Exclamation(Title='Esportazione PDF',
-                            Text='Non esportati perché il foglio manca: ' + ', '.join(fogliAssenti) + '.')
-
-    # controlla se selezionato computo metrico
-    if es['cbComputoMetrico']:
-        PdfComputoMetrico(destFolder, es['npComputoMetrico'], es['cbFondoBianco'])
-
+        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, es['npAnalisi'], fb)))
     # atti contabili del SAL scelto
-    mancanti = []
     if nSal:
         for tipo in _DOCUMENTI_SAL:
             if es['cb' + tipo]:
-                try:
-                    if not PdfAttoSal(destFolder, es['np' + tipo], tipo, nSal, oDoc, es['cbFondoBianco']):
-                        mancanti.append(LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1]))
-                except Exception as _exc:
-                    LeenoUtils.log_errore('MENU_Pdf: esportazione ' + tipo, _exc)
-                    mancanti.append(LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1]))
-    if mancanti:
+                nome = LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1]) + ' (SAL ' + str(nSal) + ')'
+                lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, es['np' + tipo], tipo, nSal, oDoc, fb)))
+
+    if not lavori and not assenti:
+        return
+    fallite = _eseguiConAttesa(lavori) + assenti
+    if fallite:
         Dialogs.Exclamation(Title='Esportazione PDF',
-                            Text='Per il SAL n. ' + str(nSal) + ' non sono stati esportati: '
-                            + ', '.join(mancanti) + '.')
+                            Text='Non sono stati esportati: ' + ', '.join(fallite) + '.')

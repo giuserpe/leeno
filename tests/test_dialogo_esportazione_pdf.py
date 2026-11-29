@@ -30,7 +30,7 @@ def _controlli():
 class TestDialogoEsportazione(unittest.TestCase):
     def setUp(self):
         self.pdf = carica(PYTHONPATH_DIR / "LeenoPdf.py", (),
-                          ("_EXPORTSETTINGSITEMS", "_EXPORTCBDEFAULT"))
+                          ("_EXPORTSETTINGSITEMS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT"))
 
     def test_ogni_impostazione_ha_il_suo_controllo(self):
         ids = {i for i, _, _ in _controlli()}
@@ -45,6 +45,24 @@ class TestDialogoEsportazione(unittest.TestCase):
         self.assertTrue(self.pdf["_EXPORTCBDEFAULT"]["cbFondoBianco"])
         casella = {i: e for i, _, e in _controlli()}["cbFondoBianco"]
         self.assertEqual(casella.get(DLG + "checked"), "true")
+
+    ORDINE = ("Analisi", "ElencoPrezzi", "ComputoMetrico", "Richiesta", "Variante", "CostiManodopera",
+              "QuadroRaffronto", "Libretto", "Registro", "SAL", "CdP")
+
+    def test_ordine_degli_elaborati_nel_dialogo(self):
+        c = {i: (t, int(e.get(DLG + "top"))) for i, t, e in _controlli()}
+        ordinati = sorted(self.ORDINE, key=lambda k: c["cb" + k][0])
+        self.assertEqual(tuple(ordinati), self.ORDINE)
+        for k in self.ORDINE:  # numero di tavola e casella sulla stessa riga
+            self.assertEqual(c["np" + k][1], c["cb" + k][1])
+        self.assertLess(c["cbQuadroRaffronto"][1], c["listSal"][1] + 1)
+
+    def test_numeri_di_tavola_predefiniti_a_due_cifre_in_ordine(self):
+        previsti = {"np" + k: "%02d" % (i + 1) for i, k in enumerate(self.ORDINE)}
+        self.assertEqual({k: v for k, v in self.pdf["_EXPORTNPDEFAULT"].items()}, previsti)
+        sorgente = (PYTHONPATH_DIR / "LeenoConfig.py").read_text(encoding="utf-8")
+        for chiave, valore in previsti.items():
+            self.assertIn("('ImpostazioniExport', '%s', '(str)%s')" % (chiave, valore), sorgente)
 
     def test_configurazione_predefinita(self):
         sorgente = (PYTHONPATH_DIR / "LeenoConfig.py").read_text(encoding="utf-8")
@@ -67,7 +85,7 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
                    "_SfogliaCartella": MagicMock()}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", ("PdfDialog", "_leggiImpostazioniExport"),
                ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT",
-                "_DLG_ESPORTAZIONE_PDF", "_DOCUMENTI_SAL"), self.ns)
+                "_DLG_ESPORTAZIONE_PDF", "_DOCUMENTI_SAL", "_SAL_FINALE"), self.ns)
 
     def _dialogo(self):
         oDlg = MagicMock()
@@ -82,6 +100,19 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
         self.ns["PdfDialog"]({}, ())
         richiesti = [c.args[0] for c in oModel.getByName.call_args_list]
         self.assertNotIn("cbFondoBianco", richiesti)
+
+    def test_elenco_dei_sal_con_lo_stato_finale(self):
+        oDlg, oModel = self._dialogo()
+        lista = oDlg.getControl.return_value
+        self.ns["PdfDialog"]({}, ("1", "2", "3"), True)
+        lista.addItems.assert_called_once_with(("1", "2", "3", "Finale"), 0)
+        lista.selectItem.assert_called_once_with("3", True)  # propone l'ultimo SAL numerato
+
+    def test_elenco_dei_sal_senza_stato_finale(self):
+        oDlg, oModel = self._dialogo()
+        lista = oDlg.getControl.return_value
+        self.ns["PdfDialog"]({}, ("1", "2"))
+        lista.addItems.assert_called_once_with(("1", "2"), 0)
 
     def test_lettura_senza_la_casella_usa_il_predefinito(self):
         oDlg, oModel = self._dialogo()

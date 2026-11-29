@@ -24,7 +24,6 @@ _EXPORTSETTINGSITEMS = (
     'npElencoPrezzi',
     'npComputoMetrico',
     'npCostiManodopera',
-    'npCostiManodoperaVar',
     'npQuadroRaffronto',
     'npVariante',
     'npAnalisi',
@@ -36,7 +35,6 @@ _EXPORTSETTINGSITEMS = (
     'cbElencoPrezzi',
     'cbComputoMetrico',
     'cbCostiManodopera',
-    'cbCostiManodoperaVar',
     'cbQuadroRaffronto',
     'cbVariante',
     'cbAnalisi',
@@ -51,9 +49,20 @@ _EXPORTSETTINGSITEMS = (
 # caselle attive se il valore manca (documenti o config precedenti)
 _EXPORTCBDEFAULT = {'cbFondoBianco': True}
 
-# numero di tavola proposto se il valore manca (documenti o config precedenti)
-_EXPORTNPDEFAULT = {'npVariante': '9', 'npAnalisi': '10', 'npCostiManodoperaVar': '11', 'npRichiesta': '12',
-                    'npLibretto': '5', 'npRegistro': '6', 'npSAL': '7', 'npCdP': '8'}
+# numero di tavola proposto se il valore manca (documenti o config precedenti), a due cifre, nell'ordine in cui compaiono gli elaborati
+_EXPORTNPDEFAULT = {'npAnalisi': '01', 'npElencoPrezzi': '02', 'npComputoMetrico': '03', 'npRichiesta': '04',
+                    'npVariante': '05', 'npCostiManodopera': '06', 'npQuadroRaffronto': '07',
+                    'npLibretto': '08', 'npRegistro': '09', 'npSAL': '10', 'npCdP': '11'}
+
+# voce dell'elenco dei SAL per lo Stato Finale (area _SAL_FINALE del foglio SAL)
+_SAL_FINALE = 'Finale'
+
+
+def _tavola(numero):
+    """Numero di tavola a due cifre ("3" -> "03"); un testo non numerico resta com'e'."""
+    testo = str(numero).strip()
+    return testo.zfill(2) if testo.isdigit() else testo
+
 
 # atti contabili esportabili per singolo SAL: (nome file, chiave del documento in LeenoSettings)
 _DOCUMENTI_SAL = {
@@ -159,12 +168,12 @@ class _SfogliaCartella(unohelper.Base, XActionListener):
         return None
 
 
-def PdfDialog(es, listaSal=()):
+def PdfDialog(es, listaSal=(), salFinale=False):
     """
     Crea la finestra di dialogo per l'esportazione dei documenti in PDF
     (UltimusFree2.DlgEsportazionePdf) precompilata con le impostazioni es.
     listaSal: numeri di SAL registrati (stringhe); se vuota gli atti contabili
-    vengono disabilitati. Restituisce (oDlg, listener): il listener va tenuto
+    vengono disabilitati. salFinale: aggiunge in coda la voce dello Stato Finale. Restituisce (oDlg, listener): il listener va tenuto
     vivo fino alla chiusura.
     """
     ctx = LeenoUtils.getComponentContext()
@@ -192,8 +201,9 @@ def PdfDialog(es, listaSal=()):
     # atti contabili: disponibili solo se esiste almeno un SAL
     oList = oDlg.getControl('listSal')
     if len(listaSal) > 0:
-        oList.addItems(tuple(listaSal), 0)
-        oList.selectItem(listaSal[-1], True)
+        voci = tuple(listaSal) + ((_SAL_FINALE,) if salFinale else ())
+        oList.addItems(voci, 0)
+        oList.selectItem(listaSal[-1], True)  # propone l'ultimo SAL numerato
     else:
         for tipo in _DOCUMENTI_SAL:
             oModel.getByName('np' + tipo).Enabled = False
@@ -304,8 +314,8 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     oSheet = oDoc.Sheets.getByName(nomeFoglio)
 
     # lancia l'export
-    nDoc = str(nTavola)
-    baseName = nDoc + '-' if nDoc else ''
+    nTavola = _tavola(nTavola)
+    baseName = nTavola + '-' if nTavola else ''
     destPath = os.path.join(destFolder, baseName + nomeFile)
     selection = [oSheet, ]
     if areaDa is not None:
@@ -400,19 +410,34 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
     """
     Esporta in formato PDF un atto contabile (tipo: Libretto, Registro, SAL, CdP)
     del SAL nSal. Ritorna False se l'area del SAL non esiste.
+    Con nSal = _SAL_FINALE esporta lo Stato Finale (area _SAL_FINALE del foglio SAL), numerato
+    come l'ultimo SAL + 1; gli altri atti non hanno una versione finale e ritornano False.
     """
     if oDoc is None:
         oDoc = LeenoUtils.getDocument()
     nomeFoglio, prefisso, colFine = LeenoContab.AREE_SAL[tipo]
-    nomeArea = prefisso + str(nSal)
+    if nSal == _SAL_FINALE:
+        if tipo != 'SAL':
+            return False
+        nomeArea = '_SAL_FINALE'
+        ultimi = LeenoContab.ultimo_sal()
+        numeroInTesta = int(ultimi[-1]) + 1 if ultimi else None
+        suffisso = 'FINALE'
+    else:
+        nomeArea = prefisso + str(nSal)
+        numeroInTesta = nSal
+        suffisso = 'SAL' + str(nSal)
     if not oDoc.NamedRanges.hasByName(nomeArea):
         return False
     area = oDoc.NamedRanges.getByName(nomeArea).ReferredCells.RangeAddress
     area.EndColumn = colFine
     nomeFile, chiave = _DOCUMENTI_SAL[tipo]
     _esportaPdfFoglio(destFolder, nTavola, nomeFoglio,
-                      f'{nomeFile}_SAL{nSal}.pdf', chiave, area, oDoc, nSal, fondoBianco)
+                      f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco)
     return True
+
+
+_MESSAGGIO_ATTESA = "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione..."
 
 
 def _eseguiConAttesa(lavori):
@@ -422,11 +447,10 @@ def _eseguiConAttesa(lavori):
     Ritorna i nomi dei lavori falliti.
     """
     fallite = []
-    oAttesa = DLG.dlg_attesa('Esportazione PDF in corso...')
+    oAttesa = DLG.dlg_attesa(_MESSAGGIO_ATTESA)
     DLG.attesa().start()
     try:
         for nome, funzione in lavori:
-            oAttesa.getControl('Label2').Text = nome + '...'
             try:
                 if funzione() is False:
                     fallite.append(nome)
@@ -444,7 +468,7 @@ def MENU_Pdf():
     oDoc = LeenoUtils.getDocument()
     es = loadExportSettings(oDoc)
 
-    oDlg, azione = PdfDialog(es, LeenoContab.ultimo_sal())
+    oDlg, azione = PdfDialog(es, LeenoContab.ultimo_sal(), LeenoContab.sal_finale_emesso(oDoc))
     try:
         esito = oDlg.execute()
         if esito == 1:
@@ -460,43 +484,50 @@ def MENU_Pdf():
 
     storeExportSettings(oDoc, es)
     fb = es['cbFondoBianco']
+    ha = oDoc.Sheets.hasByName
 
+    # elaborati, nell'ordine del dialogo; i fogli facoltativi mancanti vengono segnalati a fine lavoro
     lavori = []
     assenti = []
+    if es['cbAnalisi']:
+        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, es['npAnalisi'], fb)))
     if es['cbElencoPrezzi']:
         lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, es['npElencoPrezzi'], fb)))
-    if es['cbQuadroRaffronto']:
-        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, es['npQuadroRaffronto'], fb)))
     if es['cbComputoMetrico']:
         lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, es['npComputoMetrico'], fb)))
-    if es['cbCostiManodopera']:
-        lavori.append(('Costi manodopera', lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb)))
-    # la Variante e' un foglio facoltativo
-    if es['cbVariante']:
-        if oDoc.Sheets.hasByName('VARIANTE'):
-            lavori.append(('Variante', lambda: PdfVariante(destFolder, es['npVariante'], fb)))
-        else:
-            assenti.append('Variante (foglio assente)')
-    if es['cbCostiManodoperaVar']:
-        if oDoc.Sheets.hasByName('VARIANTE'):
-            lavori.append(('Costi manodopera (Variante)',
-                           lambda: PdfCostiManodopera(destFolder, es['npCostiManodoperaVar'], fb, 'VARIANTE')))
-        else:
-            assenti.append('Costi manodopera (Variante) (foglio assente)')
     if es['cbRichiesta']:
-        if oDoc.Sheets.hasByName('Richiesta offerta'):
+        if ha('Richiesta offerta'):
             lavori.append(('Lista delle Lavorazioni e Forniture',
                            lambda: PdfRichiestaOfferta(destFolder, es['npRichiesta'], fb)))
         else:
             assenti.append('Lista delle Lavorazioni e Forniture (foglio assente)')
-    if es['cbAnalisi']:
-        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, es['npAnalisi'], fb)))
-    # atti contabili del SAL scelto
+    if es['cbVariante']:
+        if ha('VARIANTE'):
+            lavori.append(('Variante', lambda: PdfVariante(destFolder, es['npVariante'], fb)))
+        else:
+            assenti.append('Variante (foglio assente)')
+    if es['cbCostiManodopera']:
+        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb)))
+        # con la Variante selezionata anche i suoi costi di manodopera, con la stessa tavola
+        if es['cbVariante'] and ha('VARIANTE'):
+            lavori.append(('Costi Manodopera (Variante)',
+                           lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb, 'VARIANTE')))
+    if es['cbQuadroRaffronto']:
+        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, es['npQuadroRaffronto'], fb)))
+    # atti contabili del SAL scelto (o dello Stato Finale: esiste solo lo Stato di Avanzamento Lavori)
     if nSal:
         for tipo in _DOCUMENTI_SAL:
-            if es['cb' + tipo]:
-                nome = LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1]) + ' (SAL ' + str(nSal) + ')'
-                lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, es['np' + tipo], tipo, nSal, oDoc, fb)))
+            if not es['cb' + tipo]:
+                continue
+            nome = LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1])
+            if nSal == _SAL_FINALE:
+                if tipo != 'SAL':
+                    assenti.append(nome + ' (non previsto per il SAL finale)')
+                    continue
+                nome += ' (SAL finale)'
+            else:
+                nome += ' (SAL ' + str(nSal) + ')'
+            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, es['np' + tipo], tipo, nSal, oDoc, fb)))
 
     if not lavori and not assenti:
         return

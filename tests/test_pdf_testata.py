@@ -72,10 +72,10 @@ def _carica_pdf(ps=None, **extra):
     ns.update(extra)
     return carica(
         PYTHONPATH_DIR / "LeenoPdf.py",
-        ("prepareCover", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
+        ("prepareCover", "_tavola", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
          "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa"),
-        ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA"), ns)
+        ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA", "_MESSAGGIO_ATTESA", "_SAL_FINALE"), ns)
 
 
 def _area(colonna_iniziale, riga_iniziale, colonna_finale, riga_finale):
@@ -223,17 +223,17 @@ class TestEsportazione(unittest.TestCase):
     def test_elenco_prezzi(self):
         self.ns["PdfElencoPrezzi"](os.path.join("cartella", ""), 3)
         oDoc, fogli, dest, applicaStili, cover, aree = self._argomenti_pdfexport()
-        self.assertEqual(dest, os.path.join("cartella", "3-ElencoPrezzi.pdf"))
+        self.assertEqual(dest, os.path.join("cartella", "03-ElencoPrezzi.pdf"))
         self.assertEqual(fogli, [self.foglio])
         # colonne fino alla J (le nascoste non si stampano); righe come set_area_stampa: da 2 a ultima - 1
         self.assertEqual(aree, {"Elenco Prezzi": _area(0, 2, 9, 119)})
         self.pagina.contesto_stampa.assert_called_once_with(
-            self.doc, None, {"[NUMERO_DOCUMENTO]": "3"}, "Elenco Prezzi")
+            self.doc, None, {"[NUMERO_DOCUMENTO]": "03"}, "Elenco Prezzi")
         self._applica_stili("PageStyle_Elenco Prezzi", "Elenco Prezzi")
 
     def test_computo_metrico(self):
         self.ns["PdfComputoMetrico"]("c", 1)
-        self.pagina.contesto_stampa.assert_called_once_with(self.doc, None, {"[NUMERO_DOCUMENTO]": "1"}, None)
+        self.pagina.contesto_stampa.assert_called_once_with(self.doc, None, {"[NUMERO_DOCUMENTO]": "01"}, None)
         ctx = self._applica_stili("PageStyle_COMPUTO_A4", "COMPUTO")
         self.assertIs(ctx, self.pagina.contesto_stampa.return_value)
 
@@ -266,10 +266,10 @@ class TestEsportazione(unittest.TestCase):
     def test_quadro_di_raffronto_a4_orizzontale_fino_alla_colonna_z(self):
         self.ns["PdfQuadroRaffronto"](os.path.join("cartella", ""), 4)
         oDoc, fogli, dest, preparaCopia, cover, aree = self._argomenti_pdfexport()
-        self.assertEqual(dest, os.path.join("cartella", "4-QuadroRaffronto.pdf"))
+        self.assertEqual(dest, os.path.join("cartella", "04-QuadroRaffronto.pdf"))
         self.assertEqual(aree, {"Elenco Prezzi": _area(0, 2, 25, 120)})
         self.pagina.contesto_stampa.assert_called_once_with(
-            self.doc, None, {"[NUMERO_DOCUMENTO]": "4"}, "Quadro di Raffronto")
+            self.doc, None, {"[NUMERO_DOCUMENTO]": "04"}, "Quadro di Raffronto")
         copia = MagicMock()
         foglio_copia = copia.Sheets.getByName.return_value
         foglio_copia.PageStyle = "PageStyle_Elenco Prezzi"
@@ -286,9 +286,9 @@ class TestEsportazione(unittest.TestCase):
     def test_variante_segue_le_colonne_visibili(self):
         self.ns["PdfVariante"](os.path.join("c", ""), 9)
         oDoc, fogli, dest, preparaCopia, cover, aree = self._argomenti_pdfexport()
-        self.assertEqual(dest, os.path.join("c", "9-Variante.pdf"))
+        self.assertEqual(dest, os.path.join("c", "09-Variante.pdf"))
         self.assertIsNone(aree)
-        self.pagina.contesto_stampa.assert_called_once_with(self.doc, None, {"[NUMERO_DOCUMENTO]": "9"}, None)
+        self.pagina.contesto_stampa.assert_called_once_with(self.doc, None, {"[NUMERO_DOCUMENTO]": "09"}, None)
         self._applica_stili("PageStyle_COMPUTO_A4", "VARIANTE")
 
     def test_analisi_di_prezzo_area_a_g(self):
@@ -311,8 +311,8 @@ class TestEsportazione(unittest.TestCase):
         self.ns["LeenoSheetUtils"].vista_manodopera.assert_called_once_with(
             copia.Sheets.getByName.return_value, 77)
         self.pagina.contesto_stampa.assert_called_once_with(
-            self.doc, None, {"[NUMERO_DOCUMENTO]": "3"}, "Incidenza MdO")
-        self.assertTrue(self._argomenti_pdfexport()[2].endswith("3-CostiManodopera.pdf"))
+            self.doc, None, {"[NUMERO_DOCUMENTO]": "03"}, "Incidenza MdO")
+        self.assertTrue(self._argomenti_pdfexport()[2].endswith("03-CostiManodopera.pdf"))
 
     def test_costi_manodopera_della_variante(self):
         copia = self._prepara_copia_mdo(lambda: self.ns["PdfCostiManodopera"]("c", 11, True, "VARIANTE"))
@@ -378,7 +378,7 @@ class TestEsportazione(unittest.TestCase):
         self.assertEqual(args[:2], ("documento", "nuovo"))
         self.assertEqual(args[2]["[PAGINE]"], 4)
         self.assertEqual(args[2]["[OGGETTO]"], "Computo Metrico")
-        self.assertEqual(args[2]["[NUMERO_DOCUMENTO]"], "1")
+        self.assertEqual(args[2]["[NUMERO_DOCUMENTO]"], "01")
 
     def _atto(self, tipo, nSal, aree_presenti):
         area = SimpleNamespace(StartRow=10, EndRow=149, StartColumn=0, EndColumn=3)
@@ -390,10 +390,10 @@ class TestEsportazione(unittest.TestCase):
         esito, area = self._atto("Libretto", 2, ["_Lib_2"])
         self.assertTrue(esito)
         oDoc, fogli, dest, applicaStili, cover, aree = self._argomenti_pdfexport()
-        self.assertEqual(dest, os.path.join("c", "5-LibrettoMisure_SAL2.pdf"))
+        self.assertEqual(dest, os.path.join("c", "05-LibrettoMisure_SAL2.pdf"))
         self.assertEqual(aree, {"CONTABILITA": area})
         self.assertEqual(area.EndColumn, 11)
-        self.pagina.contesto_stampa.assert_called_once_with(self.doc, 2, {"[NUMERO_DOCUMENTO]": "5"}, None)
+        self.pagina.contesto_stampa.assert_called_once_with(self.doc, 2, {"[NUMERO_DOCUMENTO]": "05"}, None)
         self._applica_stili("Page_Style_Libretto_Misure2", "CONTABILITA")
 
     def test_altri_atti_contabili(self):
@@ -407,7 +407,7 @@ class TestEsportazione(unittest.TestCase):
                 esito, area = self._atto(tipo, 4, [prefisso + "4"])
                 self.assertTrue(esito)
                 args = self._argomenti_pdfexport()
-                self.assertEqual(args[2], os.path.join("c", "5-" + file))
+                self.assertEqual(args[2], os.path.join("c", "05-" + file))
                 self.assertEqual(self.pagina.contesto_stampa.call_args[0][1], 4)
                 self.assertEqual(area.EndColumn, colonna)
 
@@ -442,6 +442,49 @@ def _ultima_riga(ultimaOccupata, ultimaArea, interruzioni):
     return _carica_pdf()["_ultimaRigaStampata"](ultimaOccupata, ultimaArea, interruzioni)
 
 
+class TestTavolaADueCifre(unittest.TestCase):
+    def test_numeri_a_una_cifra_diventano_a_due(self):
+        tavola = _carica_pdf()["_tavola"]
+        self.assertEqual([tavola(n) for n in (1, "3", " 7 ", 10, "11", "012")], ["01", "03", "07", "10", "11", "012"])
+
+    def test_testo_non_numerico_resta_com_e(self):
+        self.assertEqual(_carica_pdf()["_tavola"]("A1"), "A1")
+
+
+class TestSalFinale(unittest.TestCase):
+    def setUp(self):
+        self.doc = _documento()
+        area = SimpleNamespace(StartRow=300, EndRow=340, StartColumn=0, EndColumn=3)
+        self.area = area
+        self.doc.NamedRanges = SimpleNamespace(
+            hasByName=lambda n: n == "_SAL_FINALE",
+            getByName=lambda n: SimpleNamespace(ReferredCells=SimpleNamespace(RangeAddress=area)))
+        self.sheet_utils = MagicMock()
+        self.ns = _carica_pdf(SheetUtils=self.sheet_utils)
+        self.ns["LeenoContab"].ultimo_sal = MagicMock(return_value=["1", "2", "3"])
+        self.ns["LeenoContab"].AREE_SAL = {"SAL": ("SAL", "_SAL_", 5), "Libretto": ("CONTABILITA", "_Lib_", 11)}
+        self.ns["LeenoUtils"].getDocument.return_value = self.doc
+        self.doc.Sheets = SimpleNamespace(getByName=lambda n: SimpleNamespace(RowPageBreaks=[]),
+                                          hasByName=lambda n: n == "S2")
+
+    def test_stato_finale_dall_area_sal_finale_numerato_come_ultimo_sal_piu_uno(self):
+        self.assertTrue(self.ns["PdfAttoSal"]("c", 10, "SAL", self.ns["_SAL_FINALE"], self.doc))
+        (args, _), = self.sheet_utils.pdfExport.call_args_list
+        self.assertEqual(args[2], os.path.join("c", "10-SAL_FINALE.pdf"))
+        self.assertEqual(args[5], {"SAL": self.area})
+        self.assertEqual(self.area.EndColumn, 5)
+        self.ns["LeenoPagina"].contesto_stampa.assert_called_once_with(
+            self.doc, 4, {"[NUMERO_DOCUMENTO]": "10"}, None)
+
+    def test_gli_altri_atti_non_hanno_la_versione_finale(self):
+        self.assertFalse(self.ns["PdfAttoSal"]("c", 8, "Libretto", self.ns["_SAL_FINALE"], self.doc))
+        self.sheet_utils.pdfExport.assert_not_called()
+
+    def test_stato_finale_non_emesso(self):
+        self.doc.NamedRanges = SimpleNamespace(hasByName=lambda n: False)
+        self.assertFalse(self.ns["PdfAttoSal"]("c", 10, "SAL", self.ns["_SAL_FINALE"], self.doc))
+
+
 class TestAttesa(unittest.TestCase):
     """Dialogo di attesa durante la produzione dei PDF."""
 
@@ -457,13 +500,11 @@ class TestAttesa(unittest.TestCase):
         self.dlg.attesa.return_value.start.assert_called_once()
         self.attesa.endExecute.assert_called_once()
 
-    def test_il_testo_dell_attesa_segue_il_documento(self):
-        testi = []
-        self.attesa.getControl.return_value = SimpleNamespace(Text="")
-        control = self.attesa.getControl.return_value
-        self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lambda: testi.append(control.Text)),
-                                     ("Variante", lambda: testi.append(control.Text))])
-        self.assertEqual(testi, ["Elenco Prezzi...", "Variante..."])
+    def test_messaggio_statico_di_attesa(self):
+        self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lambda: None), ("Variante", lambda: None)])
+        self.dlg.dlg_attesa.assert_called_once_with(
+            "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione...")
+        self.attesa.getControl.assert_not_called()  # il testo non cambia da un documento all'altro
 
     def test_errore_o_esito_falso_segnalati_e_dialogo_chiuso(self):
         def guasto():

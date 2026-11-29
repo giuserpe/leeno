@@ -13,7 +13,7 @@ import re
 
 import uno
 import unohelper
-from com.sun.star.awt import XActionListener, XItemListener, XTextListener
+from com.sun.star.awt import Selection, XActionListener, XFocusListener, XItemListener, XTextListener
 
 import Dialogs
 import LeenoConfig
@@ -666,8 +666,10 @@ _DLG_IMPOSTAZIONI_STAMPA = (
     'vnd.sun.star.script:UltimusFree2.DlgImpostazioniStampa'
     '?language=Basic&location=application')
 
-# Promemoria dei segnaposto e nota per i documenti senza intestazione.
-_LEGENDA_SEGNAPOSTI = 'Segnaposto: [COMMITTENTE] [PROGETTO] [OGGETTO] [SAL] [FILE] [FIRME] [PAGINA] [PAGINE]'
+# Segnaposto con il pulsante nel dialogo (controllo 'chip_<NOME>'), promemoria e nota per i
+# documenti senza intestazione.
+_SEGNAPOSTI_CHIP = ('COMMITTENTE', 'PROGETTO', 'OGGETTO', 'SAL', 'FILE', 'FIRME', 'PAGINA', 'PAGINE')
+_LEGENDA_SEGNAPOSTI = 'Segnaposto: un clic inserisce il codice nel campo attivo.'
 _NOTA_SENZA_TESTATA = ('Il Certificato di Pagamento riporta i propri dati nel corpo: '
                        'nessuna intestazione e nessun piè di pagina.')
 
@@ -682,6 +684,20 @@ _DOCUMENTO_DEL_FOGLIO = {
     'SAL': 'SAL',
     'CdP': 'CDP',
 }
+
+
+def inserisci_segnaposto(testo, inizio, fine, segnaposto):
+    """
+    Sostituisce in `testo` la selezione [inizio, fine) con `segnaposto` (senza spazi aggiunti).
+    Posizioni fuori misura o invertite vengono riportate nel testo. Restituisce
+    (nuovo testo, posizione del cursore dopo il segnaposto).
+    """
+    n = len(testo)
+    a = max(0, min(inizio, n))
+    b = max(0, min(fine, n))
+    if a > b:
+        a, b = b, a
+    return testo[:a] + segnaposto + testo[b:], a + len(segnaposto)
 
 
 def documento_stampa_iniziale(oDoc):
@@ -730,6 +746,9 @@ class _ControlloImpostazioniStampa:
                 self._modello('lbl_' + k).Enabled = not senza
             self._modello('btnPredefiniti').Enabled = not senza
             self._modello('cbFirme').Enabled = chiave in _DOCUMENTI_CON_FIRME
+            for nome in _SEGNAPOSTI_CHIP:
+                attivo = (not senza) and (nome != 'FIRME' or chiave in _DOCUMENTI_CON_FIRME)
+                self._modello('chip_' + nome).Enabled = attivo
             self._modello('cbFirme').State = 1 if ha_firme(testi) else 0
             self._modello('lblSegnaposto').Label = _NOTA_SENZA_TESTATA if senza else _LEGENDA_SEGNAPOSTI
         finally:
@@ -783,12 +802,38 @@ class _ControlloImpostazioniStampa:
         return {c: dict(t) for c, t in self.valori.items()}
 
 
-class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XItemListener, XTextListener):
+class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XFocusListener,
+                                     XItemListener, XTextListener):
     """Collega i controlli del dialogo alla logica di _ControlloImpostazioniStampa."""
 
     def __init__(self, oDlg, controllo):
         self._oDlg = oDlg
         self._controllo = controllo
+        self._ultimo = _TESTI_STAMPA[0]  # ultimo campo di testo attivo: destinazione dei segnaposto
+
+    def _inserisci_chip(self, segnaposto):
+        """Pulsante di un segnaposto: lo inserisce nel campo attivo (FIRME passa dalla casella)."""
+        if segnaposto == 'FIRME':
+            self._oDlg.getModel().getByName('cbFirme').State = 1
+            self._controllo.firme_cambiate()
+            return
+        campo = self._oDlg.getControl(self._ultimo)
+        sel = campo.getSelection()
+        testo, pos = inserisci_segnaposto(campo.getText(), sel.Min, sel.Max, '[' + segnaposto + ']')
+        campo.setText(testo)
+        campo.setSelection(Selection(pos, pos))
+        campo.setFocus()
+
+    def focusGained(self, ev):
+        try:
+            nome = self._nome(ev)
+            if nome in _TESTI_STAMPA:
+                self._ultimo = nome
+        except Exception as _exc:
+            LeenoUtils.log_errore('PrintSettingsDialog: fuoco', _exc)
+
+    def focusLost(self, ev):
+        return None
 
     @staticmethod
     def _nome(ev):
@@ -797,7 +842,9 @@ class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XItemListe
     def actionPerformed(self, ev):
         try:
             nome = self._nome(ev)
-            if nome == 'btnPredefiniti':
+            if nome.startswith('chip_'):
+                self._inserisci_chip(nome[len('chip_'):])
+            elif nome == 'btnPredefiniti':
                 self._controllo.ripristina()
             elif nome == 'btnSfoglia':
                 file = Dialogs.FileSelect(est='*.ods')
@@ -843,11 +890,8 @@ def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAM
     if immagini:
         base = LeenoUtils.LeenO_path() + '/python/pythonpath/'
         oModel.getByName('imgAnteprima').ImageURL = base + 'Icons-Big/preview.png'
-        for nome, icona in (('btnOk', 'ok.png'), ('btnAnnulla', 'cancel.png'),
-                            ('btnSfoglia', 'file.png')):
-            oModel.getByName(nome).ImageURL = base + (
-                'Icons-16x16/' if nome == 'btnSfoglia' else 'Icons-24x24/') + icona
-            oModel.getByName(nome).ImageAlign = 0
+        oModel.getByName('btnSfoglia').ImageURL = base + 'Icons-16x16/file.png'
+        oModel.getByName('btnSfoglia').ImageAlign = 0
 
     for nome in _TESTI_STAMPA:
         oDlg.getControl(nome).addItems(_DOCSTRINGS, 0)
@@ -870,8 +914,10 @@ def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAM
 
     controllo = _ControlloImpostazioniStampa(oModel, ps, chiave)
     ascoltatore = _AscoltatoreImpostazioniStampa(oDlg, controllo)
-    for nome in ('btnPredefiniti', 'btnSfoglia'):
+    for nome in ('btnPredefiniti', 'btnSfoglia') + tuple('chip_' + c for c in _SEGNAPOSTI_CHIP):
         oDlg.getControl(nome).addActionListener(ascoltatore)
+    for nome in _TESTI_STAMPA:
+        oDlg.getControl(nome).addFocusListener(ascoltatore)
     oDlg.getControl('docSel').addItemListener(ascoltatore)
     oDlg.getControl('cbFirme').addItemListener(ascoltatore)
     for nome in _PARTI_PIEDE:

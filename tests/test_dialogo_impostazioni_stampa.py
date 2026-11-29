@@ -29,11 +29,12 @@ ESEMPIO = ROOT / "tests/data/LeenO_Esempio.ods"
 TESTI = ("intSx", "intCenter", "intDx", "ppSx", "ppCenter", "ppDx")
 FUNZIONI = ("testi_predefiniti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
             "aggiorna_impostazioni_documenti", "documento_stampa_iniziale", "PrintSettingsDialog",
-            "_leggiImpostazioniStampa")
+            "_leggiImpostazioniStampa", "inserisci_segnaposto")
 CLASSI = ("_ControlloImpostazioniStampa", "_AscoltatoreImpostazioniStampa")
 COSTANTI = ("_DOCUMENTI_STAMPA", "_DOCUMENTI_SENZA_TESTATA", "_DOCUMENTI_CON_FIRME", "_TESTI_STAMPA",
             "_TESTI_PRECEDENTI", "_DOCSTRINGS", "_LEGENDA_SEGNAPOSTI", "_NOTA_SENZA_TESTATA",
-            "_DOCUMENTO_DEL_FOGLIO", "_DLG_IMPOSTAZIONI_STAMPA", "_SEGNAPOSTO_FIRME", "_PARTI_PIEDE")
+            "_DOCUMENTO_DEL_FOGLIO", "_DLG_IMPOSTAZIONI_STAMPA", "_SEGNAPOSTO_FIRME", "_PARTI_PIEDE",
+            "_SEGNAPOSTI_CHIP")
 
 
 def _ids_xdl():
@@ -53,8 +54,13 @@ def _carica(**extra):
     class _XText:
         pass
 
+    class _XFocus:
+        pass
+
     ns = {"json": json, "unohelper": SimpleNamespace(Base=_Base),
-          "XActionListener": _XAction, "XItemListener": _XItem, "XTextListener": _XText}
+          "XActionListener": _XAction, "XItemListener": _XItem, "XTextListener": _XText,
+          "XFocusListener": _XFocus, "Selection": lambda a, b: SimpleNamespace(Min=a, Max=b),
+          "LeenoUtils": SimpleNamespace(log_errore=lambda *a: None)}
     ns.update(extra)
     return carica(SETTINGS, FUNZIONI, COSTANTI, ns, CLASSI)
 
@@ -91,6 +97,7 @@ class TestLogicaDialogo(unittest.TestCase):
         attesi = {"docSel", "btnPredefiniti", "cbFirme", "lblSegnaposto", "fileCopertine", "copertina",
                   "btnSfoglia", "btnOk", "btnAnnulla", "imgAnteprima"}
         attesi |= set(TESTI) | {"lbl_" + k for k in TESTI}
+        attesi |= {"chip_" + c for c in self.ns["_SEGNAPOSTI_CHIP"]}
         self.assertEqual(attesi - ids, set())
 
     def test_all_apertura_mostra_i_predefiniti_del_documento(self):
@@ -264,6 +271,92 @@ class TestLogicaDialogo(unittest.TestCase):
         copia = dict(ps)
         self._controllo(ps)
         self.assertEqual(ps, copia)
+
+
+class CampoFinto:
+    """Campo di testo del dialogo: testo e selezione."""
+
+    def __init__(self, testo="", sel=(0, 0)):
+        self.testo, self.sel, self.fuoco = testo, sel, False
+
+    def getText(self):
+        return self.testo
+
+    def setText(self, t):
+        self.testo = t
+
+    def getSelection(self):
+        return SimpleNamespace(Min=self.sel[0], Max=self.sel[1])
+
+    def setSelection(self, s):
+        self.sel = (s.Min, s.Max)
+
+    def setFocus(self):
+        self.fuoco = True
+
+
+class TestSegnapostiCliccabili(unittest.TestCase):
+    def setUp(self):
+        self.ns = _carica()
+        self.ins = self.ns["inserisci_segnaposto"]
+
+    def test_inserisce_alla_posizione_del_cursore(self):
+        self.assertEqual(self.ins("ab", 1, 1, "[X]"), ("a[X]b", 4))
+
+    def test_sostituisce_la_selezione(self):
+        self.assertEqual(self.ins("Pagina 1", 7, 8, "[PAGINA]"), ("Pagina [PAGINA]", 15))
+
+    def test_posizioni_fuori_misura_o_invertite(self):
+        self.assertEqual(self.ins("ab", 9, 9, "[X]"), ("ab[X]", 5))
+        self.assertEqual(self.ins("abcd", 3, 1, "[X]"), ("a[X]d", 4))
+        self.assertEqual(self.ins("", -5, 0, "[X]"), ("[X]", 3))
+
+    def test_i_segnaposti_dei_pulsanti_sono_gli_otto_attesi(self):
+        self.assertEqual(self.ns["_SEGNAPOSTI_CHIP"],
+                         ("COMMITTENTE", "PROGETTO", "OGGETTO", "SAL", "FILE", "FIRME", "PAGINA", "PAGINE"))
+
+    def _ascoltatore(self, chiave="COMPUTO"):
+        modello = ModelloFinto()
+        controllo = self.ns["_ControlloImpostazioniStampa"](modello, {}, chiave)
+        campi = {k: CampoFinto(modello.getByName(k).Text) for k in TESTI}
+        dlg = SimpleNamespace(getModel=lambda: modello, getControl=lambda n: campi[n])
+        return self.ns["_AscoltatoreImpostazioniStampa"](dlg, controllo), modello, campi
+
+    def test_il_pulsante_inserisce_nel_campo_che_aveva_il_fuoco(self):
+        asc, _, campi = self._ascoltatore()
+        asc._nome = lambda ev: ev
+        asc.focusGained("ppCenter")
+        campi["ppCenter"].sel = (0, 0)
+        asc._inserisci_chip("SAL")
+        self.assertTrue(campi["ppCenter"].testo.startswith("[SAL]"))
+        self.assertTrue(campi["ppCenter"].fuoco)
+        self.assertEqual(campi["ppCenter"].sel, (5, 5))
+
+    def test_il_fuoco_su_un_controllo_estraneo_non_cambia_la_destinazione(self):
+        asc, _, campi = self._ascoltatore()
+        asc._nome = lambda ev: ev
+        asc.focusGained("ppDx")
+        asc.focusGained("docSel")
+        self.assertEqual(asc._ultimo, "ppDx")
+
+    def test_pulsante_firme_passa_dalla_casella(self):
+        asc, modello, _ = self._ascoltatore("LIBRETTO")
+        modello.getByName("ppCenter").Text = ""
+        modello.getByName("cbFirme").State = 0
+        asc._inserisci_chip("FIRME")
+        self.assertEqual(modello.getByName("cbFirme").State, 1)
+        self.assertIn("[FIRME]", modello.getByName("ppCenter").Text)
+
+    def test_pulsanti_attivi_secondo_il_documento(self):
+        modello = ModelloFinto()
+        c = self.ns["_ControlloImpostazioniStampa"](modello, {}, "COMPUTO")
+        stato = lambda: {n: modello.getByName("chip_" + n).Enabled for n in self.ns["_SEGNAPOSTI_CHIP"]}
+        self.assertTrue(stato()["SAL"])
+        self.assertFalse(stato()["FIRME"])
+        c.mostra("LIBRETTO")
+        self.assertTrue(stato()["FIRME"])
+        c.mostra("CDP")
+        self.assertFalse(any(stato().values()))
 
 
 class TestDocumentoIniziale(unittest.TestCase):

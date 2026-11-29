@@ -4,6 +4,7 @@ Test del dialogo di esportazione PDF e dell'aspetto delle celle nel PDF, senza U
 - DlgEsportazionePdf.xdl e impostazioni di LeenoPdf coerenti;
 - SbiancaCellePrintArea su un foglio finto.
 """
+import os
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -27,10 +28,20 @@ def _controlli():
             if e.get(DLG + "tab-index") is not None]
 
 
+def _geom(e):
+    return {k: int(e.get(DLG + k)) for k in ("left", "top", "width", "height")}
+
+
 class TestDialogoEsportazione(unittest.TestCase):
+    ORDINE = ("Analisi", "ElencoPrezzi", "ComputoMetrico", "Richiesta", "Variante", "CostiManodopera",
+              "QuadroRaffronto", "Libretto", "Registro", "SAL", "CdP")
+    ELABORATI = ORDINE[:7]
+    ATTI = ORDINE[7:]
+
     def setUp(self):
         self.pdf = carica(PYTHONPATH_DIR / "LeenoPdf.py", (),
                           ("_EXPORTSETTINGSITEMS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT"))
+        self.c = {i: e for i, _, e in _controlli()}
 
     def test_ogni_impostazione_ha_il_suo_controllo(self):
         ids = {i for i, _, _ in _controlli()}
@@ -43,19 +54,74 @@ class TestDialogoEsportazione(unittest.TestCase):
     def test_fondo_bianco_attivo_per_impostazione_predefinita(self):
         self.assertIn("cbFondoBianco", self.pdf["_EXPORTSETTINGSITEMS"])
         self.assertTrue(self.pdf["_EXPORTCBDEFAULT"]["cbFondoBianco"])
-        casella = {i: e for i, _, e in _controlli()}["cbFondoBianco"]
-        self.assertEqual(casella.get(DLG + "checked"), "true")
-
-    ORDINE = ("Analisi", "ElencoPrezzi", "ComputoMetrico", "Richiesta", "Variante", "CostiManodopera",
-              "QuadroRaffronto", "Libretto", "Registro", "SAL", "CdP")
+        self.assertEqual(self.c["cbFondoBianco"].get(DLG + "checked"), "true")
 
     def test_ordine_degli_elaborati_nel_dialogo(self):
-        c = {i: (t, int(e.get(DLG + "top"))) for i, t, e in _controlli()}
-        ordinati = sorted(self.ORDINE, key=lambda k: c["cb" + k][0])
-        self.assertEqual(tuple(ordinati), self.ORDINE)
-        for k in self.ORDINE:  # numero di tavola e casella sulla stessa riga
-            self.assertEqual(c["np" + k][1], c["cb" + k][1])
-        self.assertLess(c["cbQuadroRaffronto"][1], c["listSal"][1] + 1)
+        tab = {i: t for i, t, _ in _controlli()}
+        self.assertEqual(tuple(sorted(self.ORDINE, key=lambda k: tab["cb" + k])), self.ORDINE)
+        tops = [_geom(self.c["cb" + k])["top"] for k in self.ELABORATI]
+        self.assertEqual(tops, sorted(tops))
+        tops = [_geom(self.c["cb" + k])["top"] for k in self.ATTI]
+        self.assertEqual(tops, sorted(tops))
+
+    def test_le_due_colonne_hanno_la_stessa_larghezza(self):
+        box_e, box_a = _geom(self.c["boxElaborati"]), _geom(self.c["boxAtti"])
+        self.assertEqual(box_e["width"], box_a["width"])
+        for k_e, k_a in zip(self.ELABORATI, self.ATTI):
+            cb_e, cb_a = _geom(self.c["cb" + k_e]), _geom(self.c["cb" + k_a])
+            np_e, np_a = _geom(self.c["np" + k_e]), _geom(self.c["np" + k_a])
+            self.assertEqual((cb_e["width"], np_e["width"]), (cb_a["width"], np_a["width"]))
+            # stessa posizione rispetto al bordo della propria colonna
+            self.assertEqual(cb_e["left"] - box_e["left"], cb_a["left"] - box_a["left"])
+            self.assertEqual(np_e["left"] - box_e["left"], np_a["left"] - box_a["left"])
+
+    def test_numero_di_tavola_e_casella_sulla_stessa_riga(self):
+        for k in self.ORDINE:
+            self.assertEqual(_geom(self.c["np" + k])["top"], _geom(self.c["cb" + k])["top"], k)
+
+    def test_righe_dentro_il_proprio_riquadro_e_senza_sovrapposizioni(self):
+        for chiavi, box in ((self.ELABORATI, "boxElaborati"), (self.ATTI, "boxAtti")):
+            b = _geom(self.c[box])
+            tops = []
+            for k in chiavi:
+                for sigla in ("cb", "np"):
+                    g = _geom(self.c[sigla + k])
+                    self.assertGreaterEqual(g["left"], b["left"])
+                    self.assertLessEqual(g["left"] + g["width"], b["left"] + b["width"])
+                    self.assertGreaterEqual(g["top"], b["top"])
+                    self.assertLessEqual(g["top"] + g["height"], b["top"] + b["height"])
+                tops.append(_geom(self.c["cb" + k])["top"])
+            self.assertTrue(all(b2 - a2 >= 15 for a2, b2 in zip(tops, tops[1:])))
+
+    def test_la_nota_dello_stato_finale_sta_nel_riquadro_degli_atti(self):
+        b, n = _geom(self.c["boxAtti"]), _geom(self.c["lblNotaFinale"])
+        self.assertLessEqual(n["top"] + n["height"], b["top"] + b["height"])
+        ultimo = _geom(self.c["cbCdP"])
+        self.assertGreater(n["top"], ultimo["top"] + ultimo["height"])
+
+    def test_opzioni_sotto_gli_atti_e_dentro_la_finestra(self):
+        atti, opz = _geom(self.c["boxAtti"]), _geom(self.c["boxOpzioni"])
+        self.assertGreaterEqual(opz["top"], atti["top"] + atti["height"])
+        cb = _geom(self.c["cbFondoBianco"])
+        self.assertLessEqual(cb["top"] + cb["height"], opz["top"] + opz["height"])
+        self.assertEqual(opz["left"], atti["left"])
+
+    def test_tutto_dentro_la_finestra_e_pulsanti_in_basso(self):
+        finestra = ET.parse(XDL).getroot()
+        w, h = int(finestra.get(DLG + "width")), int(finestra.get(DLG + "height"))
+        for i, e in self.c.items():
+            g = _geom(e)
+            self.assertLessEqual(g["left"] + g["width"], w, i)
+            self.assertLessEqual(g["top"] + g["height"], h, i)
+        ok, annulla = _geom(self.c["btnOk"]), _geom(self.c["btnAnnulla"])
+        self.assertEqual(ok["top"], annulla["top"])
+        self.assertGreater(ok["top"], _geom(self.c["pathEdit"])["top"] + _geom(self.c["pathEdit"])["height"])
+        self.assertEqual(self.c["btnOk"].get(DLG + "button-type"), "ok")
+        self.assertEqual(self.c["btnAnnulla"].get(DLG + "button-type"), "cancel")
+
+    def test_pulsanti_tutti_nessuno_e_conteggio_presenti(self):
+        for i in ("btnElaboratiTutti", "btnElaboratiNessuno", "lblConteggio", "btnCartella", "listSal", "pathEdit"):
+            self.assertIn(i, self.c)
 
     def test_numeri_di_tavola_predefiniti_a_due_cifre_in_ordine(self):
         previsti = {"np" + k: "%02d" % (i + 1) for i, k in enumerate(self.ORDINE)}
@@ -68,24 +134,163 @@ class TestDialogoEsportazione(unittest.TestCase):
         sorgente = (PYTHONPATH_DIR / "LeenoConfig.py").read_text(encoding="utf-8")
         self.assertIn("('ImpostazioniExport', 'cbFondoBianco', '(bool)True')", sorgente)
 
-    def test_il_dialogo_non_ha_controlli_sovrapposti_al_pulsante_ok(self):
-        c = {i: e for i, _, e in _controlli()}
-        fondo = int(c["lblCartella"].get(DLG + "top"))
-        casella = c["cbFondoBianco"]
-        self.assertLess(int(casella.get(DLG + "top")) + int(casella.get(DLG + "height")), fondo)
-        altezza = int(ET.parse(XDL).getroot().get(DLG + "height"))
-        self.assertLess(int(c["btnOk"].get(DLG + "top")) + int(c["btnOk"].get(DLG + "height")), altezza)
+
+class _Ctl:
+    def __init__(self, **kw):
+        self.Enabled, self.State, self.Text, self.Label = True, 0, "", ""
+        self.__dict__.update(kw)
+
+
+class _ModelloFinto:
+    def __init__(self, chiavi):
+        self.c = {}
+        for k in chiavi:
+            self.c["cb" + k] = _Ctl()
+            self.c["np" + k] = _Ctl(Text="01")
+        self.c["lblConteggio"] = _Ctl()
+        self.c["btnOk"] = _Ctl()
+        self.c["pathEdit"] = _Ctl()
+
+    def hasByName(self, nome):
+        return nome in self.c
+
+    def getByName(self, nome):
+        return self.c[nome]
+
+
+class TestAzioniDialogo(unittest.TestCase):
+    CHIAVI = TestDialogoEsportazione.ORDINE
+
+    def _azioni(self, assenti=(), con_sal=True, voce="3"):
+        self.model = _ModelloFinto(self.CHIAVI)
+        self.voce = [voce]
+        lista = SimpleNamespace(getSelectedItem=lambda: self.voce[0])
+        self.dlg = SimpleNamespace(getModel=lambda: self.model, getControl=lambda nome: lista)
+        base = type("Base", (), {})
+        ns = {"unohelper": SimpleNamespace(Base=base), "XActionListener": type("XA", (), {}),
+              "XItemListener": type("XI", (), {}), "os": __import__("os"), "Dialogs": MagicMock(),
+              "LeenoUtils": MagicMock()}
+        carica(PYTHONPATH_DIR / "LeenoPdf.py", (),
+               ("_ELABORATI", "_ATTI_SENZA_FINALE", "_DOCUMENTI_SAL", "_SAL_FINALE"), ns,
+               classi=("_AzioniDialogo",))
+        self.ns = ns
+        self.azioni = ns["_AzioniDialogo"](self.dlg, assenti, con_sal)
+        return self.azioni
+
+    def _spunta(self, *chiavi):
+        for k in chiavi:
+            self.model.c["cb" + k].State = 1
+
+    def _azione(self, comando):
+        self.azioni.actionPerformed(SimpleNamespace(ActionCommand=comando))
+
+    def test_conteggio_e_pulsante_esporta(self):
+        az = self._azioni()
+        az.aggiorna()
+        self.assertEqual(self.model.c["lblConteggio"].Label, "Nessun elaborato selezionato")
+        self.assertFalse(self.model.c["btnOk"].Enabled)
+        self._spunta("Analisi")
+        az.aggiorna()
+        self.assertEqual(self.model.c["lblConteggio"].Label, "1 elaborato selezionato")
+        self.assertTrue(self.model.c["btnOk"].Enabled)
+        self._spunta("ElencoPrezzi", "SAL")
+        az.aggiorna()
+        self.assertEqual(self.model.c["lblConteggio"].Label, "3 elaborati selezionati")
+
+    def test_numero_di_tavola_attivo_solo_se_spuntato(self):
+        az = self._azioni()
+        self._spunta("Analisi")
+        az.aggiorna()
+        self.assertTrue(self.model.c["npAnalisi"].Enabled)
+        self.assertFalse(self.model.c["npElencoPrezzi"].Enabled)
+        self.model.c["cbAnalisi"].State = 0
+        az.aggiorna()
+        self.assertFalse(self.model.c["npAnalisi"].Enabled)
+
+    def test_tutti_e_nessuno_toccano_solo_gli_elaborati_disponibili(self):
+        az = self._azioni(assenti=("Variante",))
+        self._azione("tutti")
+        stati = {k: self.model.c["cb" + k].State for k in self.CHIAVI}
+        self.assertTrue(all(stati[k] == 1 for k in TestDialogoEsportazione.ELABORATI if k != "Variante"))
+        self.assertEqual(stati["Variante"], 0)
+        self.assertTrue(all(stati[k] == 0 for k in TestDialogoEsportazione.ATTI))
+        self.assertEqual(self.model.c["lblConteggio"].Label, "6 elaborati selezionati")
+        self._azione("nessuno")
+        self.assertTrue(all(self.model.c["cb" + k].State == 0 for k in self.CHIAVI))
+
+    def test_foglio_assente_riga_disattivata(self):
+        az = self._azioni(assenti=("Richiesta",))
+        self._spunta("Richiesta")
+        az.aggiorna()
+        self.assertFalse(self.model.c["cbRichiesta"].Enabled)
+        self.assertEqual(self.model.c["cbRichiesta"].State, 0)
+        self.assertFalse(self.model.c["npRichiesta"].Enabled)
+        self.assertIn("cbRichiesta", az.escluse())
+
+    def test_stato_finale_lascia_solo_il_sal(self):
+        az = self._azioni(voce="Finale")
+        self._spunta("Libretto", "SAL", "CdP")
+        az.aggiorna()
+        for k in ("Libretto", "Registro", "CdP"):
+            self.assertFalse(self.model.c["cb" + k].Enabled, k)
+            self.assertEqual(self.model.c["cb" + k].State, 0)
+        self.assertTrue(self.model.c["cbSAL"].Enabled)
+        self.assertEqual(az.escluse(), {"cbLibretto", "cbRegistro", "cbCdP"})
+        self.assertEqual(self.model.c["lblConteggio"].Label, "1 elaborato selezionato")
+
+    def test_tornando_a_un_sal_numerato_si_ripristinano_le_scelte(self):
+        az = self._azioni(voce="Finale")
+        self.voce[0] = "3"
+        self._spunta("Libretto", "CdP")
+        az.aggiorna()
+        self.voce[0] = "Finale"
+        az.aggiorna()
+        self.voce[0] = "3"
+        az.aggiorna()
+        self.assertEqual((self.model.c["cbLibretto"].State, self.model.c["cbCdP"].State), (1, 1))
+        self.assertTrue(self.model.c["cbLibretto"].Enabled)
+        self.assertEqual(az.escluse(), set())
+
+    def test_senza_sal_gli_atti_sono_disattivati(self):
+        az = self._azioni(con_sal=False)
+        az.aggiorna()
+        for k in TestDialogoEsportazione.ATTI:
+            self.assertFalse(self.model.c["cb" + k].Enabled, k)
+
+    def test_cambio_di_stato_aggiorna(self):
+        az = self._azioni()
+        self._spunta("Analisi")
+        az.itemStateChanged(SimpleNamespace())
+        self.assertEqual(self.model.c["lblConteggio"].Label, "1 elaborato selezionato")
+
+    def test_sfoglia_cartella(self):
+        az = self._azioni()
+        self.ns["Dialogs"].FolderSelect.return_value = "C:/pdf"
+        self._azione("cartella")
+        self.assertEqual(self.model.c["pathEdit"].Text, os.path.join("C:/pdf", ""))
+        self.ns["Dialogs"].FolderSelect.return_value = None
+        self._azione("cartella")  # annullata: il percorso non cambia
+        self.assertEqual(self.model.c["pathEdit"].Text, os.path.join("C:/pdf", ""))
+
+    def test_un_errore_nel_listener_non_blocca_il_dialogo(self):
+        az = self._azioni()
+        self.model.getByName = MagicMock(side_effect=RuntimeError("x"))
+        az.itemStateChanged(SimpleNamespace())  # non solleva
+        self.ns["LeenoUtils"].log_errore.assert_called_once()
 
 
 class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
     """Dialogo installato senza la casella del fondo bianco: niente errore, valore predefinito."""
 
     def setUp(self):
+        base = type("Base", (), {})
         self.ns = {"LeenoUtils": MagicMock(), "Dialogs": MagicMock(), "os": __import__("os"),
-                   "_SfogliaCartella": MagicMock()}
+                   "unohelper": SimpleNamespace(Base=base), "XActionListener": type("XA", (), {}),
+                   "XItemListener": type("XI", (), {})}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", ("PdfDialog", "_leggiImpostazioniExport"),
                ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT",
-                "_DLG_ESPORTAZIONE_PDF", "_DOCUMENTI_SAL", "_SAL_FINALE"), self.ns)
+                "_DLG_ESPORTAZIONE_PDF", "_DOCUMENTI_SAL", "_SAL_FINALE", "_ELABORATI", "_ATTI_SENZA_FINALE"),
+               self.ns, classi=("_AzioniDialogo",))
 
     def _dialogo(self):
         oDlg = MagicMock()
@@ -101,6 +306,12 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
         richiesti = [c.args[0] for c in oModel.getByName.call_args_list]
         self.assertNotIn("cbFondoBianco", richiesti)
 
+    def test_apertura_restituisce_il_dialogo_e_le_azioni(self):
+        oDlg, oModel = self._dialogo()
+        dlg, azioni = self.ns["PdfDialog"]({}, ("1",))
+        self.assertIs(dlg, oDlg)
+        self.assertTrue(hasattr(azioni, "escluse"))
+
     def test_elenco_dei_sal_con_lo_stato_finale(self):
         oDlg, oModel = self._dialogo()
         lista = oDlg.getControl.return_value
@@ -114,12 +325,54 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
         self.ns["PdfDialog"]({}, ("1", "2"))
         lista.addItems.assert_called_once_with(("1", "2"), 0)
 
+    def test_pulsanti_con_il_loro_comando_e_ascoltatori(self):
+        oDlg, oModel = self._dialogo()
+        self.ns["PdfDialog"]({}, ("1",))
+        comandi = [c.args[0] for c in oDlg.getControl.return_value.setActionCommand.call_args_list]
+        self.assertEqual(comandi, ["cartella", "tutti", "nessuno"])
+
     def test_lettura_senza_la_casella_usa_il_predefinito(self):
         oDlg, oModel = self._dialogo()
         res = self.ns["_leggiImpostazioniExport"](oDlg, {})
         self.assertIs(res["cbFondoBianco"], True)
         res = self.ns["_leggiImpostazioniExport"](oDlg, {"cbFondoBianco": False})
         self.assertIs(res["cbFondoBianco"], False)
+
+
+class TestLetturaImpostazioni(unittest.TestCase):
+    def setUp(self):
+        self.ns = {}
+        carica(PYTHONPATH_DIR / "LeenoPdf.py", ("_leggiImpostazioniExport",),
+               ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT"), self.ns)
+        self.model = _ModelloFinto(TestDialogoEsportazione.ORDINE)
+        self.model.c["cbFondoBianco"] = _Ctl(State=1)
+        self.dlg = SimpleNamespace(getModel=lambda: self.model)
+
+    def _leggi(self, es=None, escluse=()):
+        return self.ns["_leggiImpostazioniExport"](self.dlg, es or {}, escluse)
+
+    def test_valori_dal_dialogo(self):
+        self.model.c["cbAnalisi"].State = 1
+        self.model.c["npAnalisi"].Text = "7"
+        res = self._leggi()
+        self.assertTrue(res["cbAnalisi"])
+        self.assertEqual(res["npAnalisi"], "7")
+        self.assertFalse(res["cbElencoPrezzi"])
+        self.assertTrue(res["cbFondoBianco"])
+
+    def test_il_numero_di_tavola_si_legge_anche_se_la_riga_e_disattivata(self):
+        self.model.c["npAnalisi"].Enabled = False
+        self.model.c["npAnalisi"].Text = "09"
+        self.assertEqual(self._leggi({"npAnalisi": "01"})["npAnalisi"], "09")
+
+    def test_casella_disattivata_conserva_il_valore_salvato(self):
+        self.model.c["cbLibretto"].Enabled = False
+        self.assertTrue(self._leggi({"cbLibretto": True})["cbLibretto"])
+
+    def test_caselle_escluse_sono_spente(self):
+        self.model.c["cbVariante"].State = 1
+        res = self._leggi({"cbVariante": True}, {"cbVariante"})
+        self.assertFalse(res["cbVariante"])
 
 
 class TestCopiaDiStampa(unittest.TestCase):

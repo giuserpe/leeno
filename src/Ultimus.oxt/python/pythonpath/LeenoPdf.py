@@ -6,7 +6,7 @@
 
 import os
 import unohelper
-from com.sun.star.awt import XActionListener
+from com.sun.star.awt import XActionListener, XItemListener
 
 import LeenoUtils
 import LeenoContab
@@ -149,20 +149,104 @@ _DLG_ESPORTAZIONE_PDF = (
 _EXPORTSETTINGSCHECKS = tuple(k for k in _EXPORTSETTINGSITEMS if k.startswith('cb'))
 
 
-class _SfogliaCartella(unohelper.Base, XActionListener):
-    """Pulsante di selezione della cartella di destinazione."""
-    def __init__(self, oDlg):
+# elaborati del dialogo (chiave dei controlli np/cb) e foglio da cui dipendono, nell'ordine del dialogo
+_ELABORATI = (
+    ('Analisi', 'Analisi di Prezzo'),
+    ('ElencoPrezzi', 'Elenco Prezzi'),
+    ('ComputoMetrico', 'COMPUTO'),
+    ('Richiesta', 'Richiesta offerta'),
+    ('Variante', 'VARIANTE'),
+    ('CostiManodopera', 'COMPUTO'),
+    ('QuadroRaffronto', 'Elenco Prezzi'),
+)
+# atti contabili senza versione finale: con lo Stato Finale resta solo il SAL
+_ATTI_SENZA_FINALE = ('Libretto', 'Registro', 'CdP')
+
+
+class _AzioniDialogo(unohelper.Base, XActionListener, XItemListener):
+    """
+    Comportamento del dialogo di esportazione: pulsanti Tutti/Nessuno e Sfoglia, numero di tavola
+    attivo solo per gli elaborati spuntati, righe disattivate se manca il foglio o con lo Stato
+    Finale, conteggio degli elaborati selezionati.
+    """
+    def __init__(self, oDlg, assenti=(), conSal=True):
         self._oDlg = oDlg
+        self._model = oDlg.getModel()
+        self._assenti = frozenset(assenti)  # chiavi degli elaborati con il foglio mancante
+        self._conSal = conSal
+        self._memo = {}  # stato delle caselle disattivate, da ripristinare
+
+    def _finale(self):
+        return self._oDlg.getControl('listSal').getSelectedItem() == _SAL_FINALE
+
+    def escluse(self):
+        """Caselle da considerare spente nel dialogo, anche se salvate come attive."""
+        chiavi = {'cb' + k for k in self._assenti}
+        if self._finale():
+            chiavi |= {'cb' + k for k in _ATTI_SENZA_FINALE}
+        return chiavi
+
+    def _disponibile(self, chiave):
+        if chiave in self._assenti:
+            return False
+        if chiave in _DOCUMENTI_SAL:
+            return self._conSal and not (self._finale() and chiave in _ATTI_SENZA_FINALE)
+        return True
+
+    def aggiorna(self):
+        """Allinea abilitazioni, numeri di tavola, conteggio e pulsante Esporta."""
+        m = self._model
+        selezionati = 0
+        for chiave in [k for k, _ in _ELABORATI] + list(_DOCUMENTI_SAL):
+            if not (m.hasByName('cb' + chiave) and m.hasByName('np' + chiave)):
+                continue
+            cb, np = m.getByName('cb' + chiave), m.getByName('np' + chiave)
+            if self._disponibile(chiave):
+                if not cb.Enabled:
+                    cb.State = self._memo.pop(chiave, cb.State)
+                cb.Enabled = True
+            else:
+                if cb.Enabled:
+                    self._memo[chiave] = cb.State
+                cb.Enabled = False
+                cb.State = 0
+            np.Enabled = bool(cb.Enabled and cb.State)
+            selezionati += 1 if (cb.Enabled and cb.State) else 0
+        if m.hasByName('lblConteggio'):
+            m.getByName('lblConteggio').Label = (
+                'Nessun elaborato selezionato' if selezionati == 0 else
+                '1 elaborato selezionato' if selezionati == 1 else
+                '%d elaborati selezionati' % selezionati)
+        if m.hasByName('btnOk'):
+            m.getByName('btnOk').Enabled = selezionati > 0
+
+    def _imposta_elaborati(self, stato):
+        for chiave, _ in _ELABORATI:
+            if self._model.hasByName('cb' + chiave) and self._disponibile(chiave):
+                self._model.getByName('cb' + chiave).State = stato
+        self.aggiorna()
 
     def actionPerformed(self, ev):
         try:
-            folder = Dialogs.FolderSelect()
-            if folder is not None:
-                oEdit = self._oDlg.getModel().getByName('pathEdit')
-                oEdit.Text = os.path.join(folder, '')
-                oEdit.HelpText = oEdit.Text
+            comando = ev.ActionCommand
+            if comando == 'tutti':
+                self._imposta_elaborati(1)
+            elif comando == 'nessuno':
+                self._imposta_elaborati(0)
+            elif comando == 'cartella':
+                folder = Dialogs.FolderSelect()
+                if folder is not None:
+                    oEdit = self._model.getByName('pathEdit')
+                    oEdit.Text = os.path.join(folder, '')
+                    oEdit.HelpText = oEdit.Text
         except Exception as _exc:
-            LeenoUtils.log_errore('PdfDialog: selezione cartella', _exc)
+            LeenoUtils.log_errore('PdfDialog: azione ' + str(ev.ActionCommand), _exc)
+
+    def itemStateChanged(self, ev):
+        try:
+            self.aggiorna()
+        except Exception as _exc:
+            LeenoUtils.log_errore('PdfDialog: aggiornamento', _exc)
 
     def disposing(self, ev):
         return None
@@ -173,8 +257,9 @@ def PdfDialog(es, listaSal=(), salFinale=False):
     Crea la finestra di dialogo per l'esportazione dei documenti in PDF
     (UltimusFree2.DlgEsportazionePdf) precompilata con le impostazioni es.
     listaSal: numeri di SAL registrati (stringhe); se vuota gli atti contabili
-    vengono disabilitati. salFinale: aggiunge in coda la voce dello Stato Finale. Restituisce (oDlg, listener): il listener va tenuto
-    vivo fino alla chiusura.
+    vengono disabilitati. salFinale: aggiunge in coda la voce dello Stato Finale.
+    Restituisce (oDlg, azioni): le azioni vanno tenute vive finche' il dialogo e' aperto e
+    danno le caselle da considerare spente (azioni.escluse()).
     """
     ctx = LeenoUtils.getComponentContext()
     dp = ctx.ServiceManager.createInstance('com.sun.star.awt.DialogProvider')
@@ -182,12 +267,8 @@ def PdfDialog(es, listaSal=(), salFinale=False):
     oModel = oDlg.getModel()
 
     base = LeenoUtils.LeenO_path() + '/python/pythonpath/'
-    oModel.getByName('imgPdf').ImageURL = base + 'Icons-Big/pdf.png'
-    # for nome, icona in (('btnOk', 'Icons-24x24/ok.png'),
-    #                     ('btnAnnulla', 'Icons-24x24/cancel.png'),
-    #                     ('btnCartella', 'Icons-16x16/folder.png')):
-    #     oModel.getByName(nome).ImageURL = base + icona
-    #     oModel.getByName(nome).ImageAlign = 0
+    if oModel.hasByName('imgPdf'):
+        oModel.getByName('imgPdf').ImageURL = base + 'Icons-Big/pdf.png'
 
     for key in _EXPORTSETTINGSITEMS:
         # il dialogo installato puo' essere piu' vecchio del codice: un controllo assente non blocca
@@ -198,47 +279,59 @@ def PdfDialog(es, listaSal=(), salFinale=False):
         else:
             oModel.getByName(key).Text = str(es.get(key, _EXPORTNPDEFAULT.get(key, '')))
 
-    # atti contabili: disponibili solo se esiste almeno un SAL
+    # elenco dei SAL: gli atti contabili sono disponibili solo se esiste almeno un SAL
     oList = oDlg.getControl('listSal')
     if len(listaSal) > 0:
         voci = tuple(listaSal) + ((_SAL_FINALE,) if salFinale else ())
         oList.addItems(voci, 0)
         oList.selectItem(listaSal[-1], True)  # propone l'ultimo SAL numerato
-    else:
-        for tipo in _DOCUMENTI_SAL:
-            oModel.getByName('np' + tipo).Enabled = False
-            oModel.getByName('cb' + tipo).Enabled = False
-            oModel.getByName('cb' + tipo).State = 0
-        oModel.getByName('listSal').Enabled = False
+
+    # elaborati il cui foglio manca nel documento
+    oDoc = LeenoUtils.getDocument()
+    assenti = [k for k, foglio in _ELABORATI if not oDoc.Sheets.hasByName(foglio)]
 
     percorso = Dialogs.getDefaultPath()
     oModel.getByName('pathEdit').Text = percorso
     oModel.getByName('pathEdit').HelpText = percorso
 
-    azione = _SfogliaCartella(oDlg)
-    oDlg.getControl('btnCartella').addActionListener(azione)
-    return oDlg, azione
+    azioni = _AzioniDialogo(oDlg, assenti, len(listaSal) > 0)
+    for nome, comando in (('btnCartella', 'cartella'), ('btnElaboratiTutti', 'tutti'),
+                          ('btnElaboratiNessuno', 'nessuno')):
+        if oModel.hasByName(nome):
+            oBtn = oDlg.getControl(nome)
+            oBtn.setActionCommand(comando)
+            oBtn.addActionListener(azioni)
+    for chiave in [k for k, _ in _ELABORATI] + list(_DOCUMENTI_SAL):
+        if oModel.hasByName('cb' + chiave):
+            oDlg.getControl('cb' + chiave).addItemListener(azioni)
+    oList.addItemListener(azioni)
+    azioni.aggiorna()
+    return oDlg, azioni
 
 
-def _leggiImpostazioniExport(oDlg, es):
+def _leggiImpostazioniExport(oDlg, es, escluse=()):
     """
     Legge dal dialogo i valori elencati in _EXPORTSETTINGSITEMS.
-    I controlli disabilitati conservano il valore precedente di es.
+    I controlli disabilitati conservano il valore precedente di es; i numeri di tavola si leggono
+    sempre. escluse: caselle da dare come spente (foglio assente, Stato Finale).
     """
     oModel = oDlg.getModel()
     res = {}
     for key in _EXPORTSETTINGSITEMS:
+        if key in escluse:
+            res[key] = False
+            continue
         if not oModel.hasByName(key):
             res[key] = es.get(key, _EXPORTNPDEFAULT.get(key, _EXPORTCBDEFAULT.get(key, False)
                                                         if key in _EXPORTSETTINGSCHECKS else ''))
             continue
         oItem = oModel.getByName(key)
-        if not oItem.Enabled:
-            res[key] = es.get(key, _EXPORTNPDEFAULT.get(key, _EXPORTCBDEFAULT.get(key, False) if key in _EXPORTSETTINGSCHECKS else ''))
-        elif key in _EXPORTSETTINGSCHECKS:
-            res[key] = bool(oItem.State)
-        else:
+        if key not in _EXPORTSETTINGSCHECKS:
             res[key] = oItem.Text
+        elif not oItem.Enabled:
+            res[key] = es.get(key, _EXPORTCBDEFAULT.get(key, False))
+        else:
+            res[key] = bool(oItem.State)
     return res
 
 
@@ -472,7 +565,7 @@ def MENU_Pdf():
     try:
         esito = oDlg.execute()
         if esito == 1:
-            es = _leggiImpostazioniExport(oDlg, es)
+            es = _leggiImpostazioniExport(oDlg, es, azione.escluse())
             destFolder = oDlg.getModel().getByName('pathEdit').Text
             nSal = oDlg.getControl('listSal').getSelectedItem()
     finally:
@@ -522,8 +615,7 @@ def MENU_Pdf():
             nome = LeenoSettings.titolo_documento(_DOCUMENTI_SAL[tipo][1])
             if nSal == _SAL_FINALE:
                 if tipo != 'SAL':
-                    assenti.append(nome + ' (non previsto per il SAL finale)')
-                    continue
+                    continue  # lo Stato Finale riguarda solo lo Stato di Avanzamento Lavori
                 nome += ' (SAL finale)'
             else:
                 nome += ' (SAL ' + str(nSal) + ')'

@@ -3,7 +3,7 @@
 Test dei segnaposto di intestazione e piè di pagina (LeenoSettings).
 
 - unitari, senza UNO: S2 prevale sulle impostazioni di lavoro, ripiego, segnaposto
-  calcolati ([OGGETTO] = titolo del documento, [SAL], [FILE]), sostituzione in un solo passaggio,
+  calcolati ([DOCUMENTO] = titolo del documento, [SAL], [FILE]), sostituzione in un solo passaggio,
   equivalenza con la sostituzione storica di prepareHeaderFooter;
 - documento reale (opzionale, LEENO_TEST_UNO=1): valori letti dal vero S2 di
   tests/data/LeenO_Esempio.ods e testo delle firme uguale a quello del template.
@@ -101,10 +101,10 @@ class TestValoriSegnaposto(unittest.TestCase):
         self.assertEqual(self.valori(self.doc, lavoro={"progetto": "Progetto X"})["[PROGETTO]"], "Lavori di prova")
 
     def test_oggetto_e_il_titolo_del_documento_e_non_legge_s2(self):
-        self.assertEqual(self.valori(self.doc, lavoro={})["[OGGETTO]"], "")
+        self.assertEqual(self.valori(self.doc, lavoro={})["[DOCUMENTO]"], "")
         v = self.valori(self.doc, documento="Computo Metrico", lavoro={})
-        self.assertEqual(v["[OGGETTO]"], "Computo Metrico")
-        self.assertNotIn("[DOCUMENTO]", v)
+        self.assertEqual(v["[DOCUMENTO]"], "Computo Metrico")
+        self.assertNotIn("[OGGETTO]", v)  # il nome della versione precedente non e' piu' un segnaposto
 
     def test_etichetta_alternativa_del_direttore_dei_lavori(self):
         doc = _documento_finto({(1, 4): "Direttore dei Lavori:", (2, 4): "ing. Gialli"})
@@ -117,7 +117,7 @@ class TestValoriSegnaposto(unittest.TestCase):
 
     def test_documento_sal_e_file(self):
         v = self.valori(self.doc, documento="Libretto delle Misure", nSal=2, nomefile="lavori.ods", lavoro={})
-        self.assertEqual(v["[OGGETTO]"], "Libretto delle Misure")
+        self.assertEqual(v["[DOCUMENTO]"], "Libretto delle Misure")
         self.assertEqual(v["[SAL]"], "2")
         self.assertEqual(v["[FILE]"], "lavori.ods")
 
@@ -130,8 +130,8 @@ class TestValoriSegnaposto(unittest.TestCase):
         self.assertEqual(self.valori(self.doc, lavoro={})["[SAL]"], "")
 
     def test_extra_prevale_sui_valori_calcolati(self):
-        v = self.valori(self.doc, documento="A", extra={"[OGGETTO]": "B", "[NUMERO_DOCUMENTO]": "5"}, lavoro={})
-        self.assertEqual((v["[OGGETTO]"], v["[NUMERO_DOCUMENTO]"]), ("B", "5"))
+        v = self.valori(self.doc, documento="A", extra={"[DOCUMENTO]": "B", "[NUMERO_DOCUMENTO]": "5"}, lavoro={})
+        self.assertEqual((v["[DOCUMENTO]"], v["[NUMERO_DOCUMENTO]"]), ("B", "5"))
 
     def test_pagina_e_pagine_non_sono_valori(self):
         v = self.valori(self.doc, lavoro={})
@@ -139,7 +139,7 @@ class TestValoriSegnaposto(unittest.TestCase):
         self.assertNotIn("[PAGINE]", v)
 
     def test_insieme_dei_segnaposto(self):
-        atteso = {"[COMMITTENTE]", "[STAZIONE_APPALTANTE]", "[OGGETTO]", "[RUP]", "[PROGETTISTA]",
+        atteso = {"[COMMITTENTE]", "[STAZIONE_APPALTANTE]", "[DOCUMENTO]", "[RUP]", "[PROGETTISTA]",
                   "[DIRETTORE_LAVORI]", "[PROGETTO]", "[DATA]", "[REVISIONE]", "[DATA_REVISIONE]",
                   "[SAL]", "[FILE]"}
         self.assertEqual(set(self.valori(self.doc, lavoro={})), atteso)
@@ -168,8 +168,8 @@ class TestSostituisci(unittest.TestCase):
 
     def test_un_solo_passaggio_senza_ricorsione(self):
         # il valore contiene un segnaposto: non va espanso ne' deve bloccarsi
-        valori = {"[OGGETTO]": "lavori [OGGETTO]", "[SAL]": "[OGGETTO]"}
-        self.assertEqual(self.sostituisci("[OGGETTO] / [SAL]", valori), "lavori [OGGETTO] / [OGGETTO]")
+        valori = {"[DOCUMENTO]": "lavori [DOCUMENTO]", "[SAL]": "[DOCUMENTO]"}
+        self.assertEqual(self.sostituisci("[DOCUMENTO] / [SAL]", valori), "lavori [DOCUMENTO] / [DOCUMENTO]")
 
     def test_firme_resta_invariato_per_piede_con_firme(self):
         self.assertEqual(self.sostituisci("a [FIRME] [SAL]", {"[SAL]": "2"}), "a [FIRME] 2")
@@ -182,9 +182,9 @@ class TestSostituisci(unittest.TestCase):
         self.assertEqual(self.sostituisci("[TESTO]", {"[TESTO]": FIRME_TEMPLATE}), FIRME_TEMPLATE)
 
     def test_equivale_alla_sostituzione_storica(self):
-        valori = {"[COMMITTENTE]": "Comune di Matera", "[PROGETTO]": "Progetto X", "[OGGETTO]": "Libretto",
+        valori = {"[COMMITTENTE]": "Comune di Matera", "[PROGETTO]": "Progetto X", "[DOCUMENTO]": "Libretto",
                   "[DATA]": "", "[RUP]": "geom. Verdi"}
-        for testo in ("[COMMITTENTE]", "Pagina [PAGINA] di [PAGINE]", "[OGGETTO] - [PROGETTO] - [DATA]",
+        for testo in ("[COMMITTENTE]", "Pagina [PAGINA] di [PAGINE]", "[DOCUMENTO] - [PROGETTO] - [DATA]",
                       "[RUP][RUP]", "senza segnaposto", "", "[COMMITTENTE]\n[PROGETTO]"):
             with self.subTest(testo=testo):
                 self.assertEqual(self.sostituisci(testo, valori), _sostituisci_storico(testo, valori))
@@ -227,7 +227,7 @@ class TestDocumentoReale(unittest.TestCase):
     def test_valori_dal_vero_s2(self):
         v = self.ns["valori_segnaposto"](self.doc, "Libretto delle Misure", 2, "x.ods", lavoro={})
         self.assertEqual(v["[PROGETTO]"], "Lavori di prova")
-        self.assertEqual(v["[OGGETTO]"], "Libretto delle Misure")
+        self.assertEqual(v["[DOCUMENTO]"], "Libretto delle Misure")
         for segnaposto, inizio in (("[PROGETTISTA]", "Progettista"), ("[DIRETTORE_LAVORI]", "Direttore Lavori"),
                                    ("[RUP]", "Responsabile del Progetto")):
             with self.subTest(segnaposto=segnaposto):
@@ -245,7 +245,7 @@ class TestDocumentoReale(unittest.TestCase):
 
     def test_intestazione_completa_con_il_dato_reale(self):
         valori = self.ns["valori_segnaposto"](self.doc, "Computo Metrico", lavoro={})
-        testo = self.ns["sostituisci_segnaposto"]("[PROGETTO] ([OGGETTO]) Pagina [PAGINA]", valori)
+        testo = self.ns["sostituisci_segnaposto"]("[PROGETTO] ([DOCUMENTO]) Pagina [PAGINA]", valori)
         self.assertEqual(testo, "Lavori di prova (Computo Metrico) Pagina [PAGINA]")
 
 

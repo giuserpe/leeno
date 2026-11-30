@@ -10,7 +10,10 @@ Motore unico di impaginazione: applica a uno stile di pagina geometria, intestaz
 piè di pagina e font. Lo usano MENU_sistema_pagine (documento vivo) e l'esportazione PDF
 (copia del documento), cosi' schermo e PDF non possono divergere.
 '''
+import uno
 import LeenoSettings as LS
+import LeenoUtils
+import SheetUtils
 
 # Stili senza intestazione e piè di pagina comuni: la copertina e il CdP, che riporta nel
 # corpo i propri dati.
@@ -24,7 +27,7 @@ def contesto_stampa(oDoc, n_sal=None, extra=None, titolo=None):
     oDoc { UNO } : documento di LeenO da cui leggere dati (S2, impostazioni, colonne visibili)
     n_sal { str | None } : [SAL] degli atti contabili
     extra { dict | None } : altri segnaposto {'[NOME]': valore}, es. [NUMERO_DOCUMENTO] del PDF
-    titolo { str | None } : [OGGETTO] fisso; se None segue le colonne visibili (titolo_a_schermo)
+    titolo { str | None } : [DOCUMENTO] fisso; se None segue le colonne visibili (titolo_a_schermo)
     '''
     printSettings, dummy = LS.loadPrintSettings(oDoc)
     return {
@@ -76,3 +79,126 @@ def applica_stile_pagina(oDoc, oStile, foglio_attivo, ctx, oDocStili=None):
     if nome in LS.STILI_TESTATA:
         LS.set_page_borders(oStile)
     LS.scrivi_testata_stile(oDocStili, oStile, testata, htxt, con_firme)
+
+
+# Formato di stampa: A4 verticale per tutti gli elaborati, A4 orizzontale solo per il Quadro di Raffronto
+# (1/100 di mm).
+_A4 = (21000, 29700)
+
+
+def imposta_a4(oStile, orizzontale=False):
+    '''Porta lo stile di pagina al formato A4, verticale o orizzontale.'''
+    larghezza, altezza = _A4 if not orizzontale else _A4[::-1]
+    oStile.IsLandscape = orizzontale
+    oStile.Width = larghezza
+    oStile.Height = altezza
+
+
+# Area di stampa, righe da ripetere e salti pagina di ogni elaborato: unica definizione, usata da
+# set_area_stampa (MENU_sistema_pagine) e dalla copia da cui si produce il PDF.
+_FOGLI_CON_TITOLI = ('VARIANTE', 'COMPUTO', 'COMPUTO_print', 'Elenco Prezzi', 'CONTABILITA')
+_FOGLI_SENZA_TITOLI = ('Analisi di Prezzo', 'cP_Cop', 'CdP')
+_RIGA_TITOLI = 2
+_ALTEZZA_RIGA_TITOLI = 800
+
+
+def area_stampa(oSheet, raffronto=None, oDoc=None):
+    '''
+    Area di stampa del foglio come (riga iniziale, colonna finale, riga finale), colonna iniziale 0.
+    Non modifica nulla. None se il foglio non va toccato (CONTABILITA con i Libretti emessi).
+
+    raffronto { bool | None } : solo per Elenco Prezzi, True per il Quadro di Raffronto (fino alla
+        colonna Z); None segue le colonne L, M, N nascoste, come a schermo
+    oDoc { UNO | None } : documento vivo, per le aree con nome dei Libretti e del CdP
+    '''
+    ultima = SheetUtils.getLastUsedRow(oSheet)
+    nome = oSheet.Name
+    if nome in _FOGLI_CON_TITOLI:
+        inizio, colonna, fine = _RIGA_TITOLI, 41, ultima
+        if nome == 'Elenco Prezzi':
+            if raffronto is None:
+                colonne = oSheet.getColumns()
+                raffronto = any(colonne.getByIndex(i).IsVisible == False for i in (11, 12, 13))
+            if raffronto:
+                colonna, fine = 25, max(2, ultima)
+            else:
+                colonna, fine = 6, max(2, ultima - 1)
+        elif nome == 'CONTABILITA':
+            colonna = 15
+            if oDoc is not None and oDoc.NamedRanges.hasByName('_Lib_1'):
+                return None
+    elif nome == 'Analisi di Prezzo':
+        inizio, colonna, fine = 1, 6, max(1, ultima - 1)
+    elif nome == 'cP_Cop':
+        inizio, colonna, fine = 0, 7, max(0, ultima - 1)
+    elif nome == 'SAL':
+        inizio, colonna, fine = 2, 5, ultima
+    elif nome == 'CdP':
+        # l'area dati dell'ultimo CdP emesso ('_CdP_n'), esclusa l'intestazione 'segue CdP'
+        inizio, colonna, fine = 0, 5, ultima
+        try:
+            ultimo = 0
+            for n in oDoc.NamedRanges.ElementNames:
+                if n.startswith('_CdP_') and n[5:].isdigit() and int(n[5:]) > ultimo:
+                    ultimo = int(n[5:])
+            if not ultimo:
+                raise LookupError('nessun nome area _CdP_n')
+            area = oDoc.NamedRanges.getByName('_CdP_%d' % ultimo).ReferredCells.RangeAddress
+            inizio, fine, colonna = area.StartRow, area.EndRow, area.EndColumn
+        except Exception as _exc:
+            LeenoUtils.log_errore('area_stampa: area del CdP', _exc)
+    else:
+        inizio, colonna, fine = 0, SheetUtils.getLastUsedColumn(oSheet), ultima
+    return inizio, colonna, fine
+
+
+def configura_area_stampa(oSheet, raffronto=None, oDoc=None):
+    '''
+    Imposta sul foglio area di stampa, riga da ripetere e salti pagina automatici (cancella quelli
+    manuali), come MENU_sistema_pagine. Ritorna False se il foglio non va toccato.
+    '''
+    oSheet.removeAllManualPageBreaks()
+    nome = oSheet.Name
+    if nome in _FOGLI_CON_TITOLI:
+        if oSheet.getCellByPosition(0, _RIGA_TITOLI).Rows.Height != _ALTEZZA_RIGA_TITOLI:
+            oSheet.getCellByPosition(0, _RIGA_TITOLI).Rows.Height = _ALTEZZA_RIGA_TITOLI
+        titoli = oSheet.getTitleRows() if oSheet.getPrintTitleRows() else None
+        if not titoli or titoli.StartRow != _RIGA_TITOLI or titoli.EndRow != _RIGA_TITOLI:
+            oTitoli = uno.createUnoStruct('com.sun.star.table.CellRangeAddress')
+            oTitoli.Sheet = oSheet.RangeAddress.Sheet
+            oTitoli.StartRow = _RIGA_TITOLI
+            oTitoli.EndRow = _RIGA_TITOLI
+            oSheet.setTitleRows(oTitoli)
+            oSheet.setPrintTitleRows(True)
+    elif nome in _FOGLI_SENZA_TITOLI:
+        if oSheet.getPrintTitleRows():
+            oSheet.setPrintTitleRows(False)
+
+    area = area_stampa(oSheet, raffronto, oDoc)
+    if area is None:
+        return False
+    inizio, colonna, fine = area
+    attuali = oSheet.getPrintAreas()
+    if len(attuali) == 1:
+        a = attuali[0]
+        if a.StartColumn == 0 and a.StartRow == inizio and a.EndColumn == colonna and a.EndRow == fine:
+            return True
+    oStampa = uno.createUnoStruct('com.sun.star.table.CellRangeAddress')
+    oStampa.Sheet = oSheet.RangeAddress.Sheet
+    oStampa.StartColumn = 0
+    oStampa.StartRow = inizio
+    oStampa.EndColumn = colonna
+    oStampa.EndRow = fine
+    oSheet.setPrintAreas((oStampa,))
+    return True
+
+
+def imposta_interruzioni_analisi(oSheet):
+    '''Analisi di Prezzo: una nuova pagina dopo ogni scheda (riga '----'), salvo l'ultima.'''
+    ultima = SheetUtils.getLastUsedRow(oSheet) + 1
+    oSheet.removeAllManualPageBreaks()
+    for riga in range(1, ultima):
+        if oSheet.getCellByPosition(0, riga).String == '----':
+            prossima = oSheet.getCellByPosition(0, riga + 2)
+            if prossima.CellStyle != 'Ultimus_centro':
+                prossima.Rows.IsStartOfNewPage = True

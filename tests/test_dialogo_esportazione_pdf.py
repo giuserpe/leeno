@@ -40,7 +40,7 @@ class TestDialogoEsportazione(unittest.TestCase):
 
     def setUp(self):
         self.pdf = carica(PYTHONPATH_DIR / "LeenoPdf.py", (),
-                          ("_EXPORTSETTINGSITEMS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT"))
+                          ("_EXPORTSETTINGSITEMS", "_EXPORTCBDEFAULT", "_NUMERI_TAVOLA"))
         self.c = {i: e for i, _, e in _controlli()}
 
     def test_ogni_impostazione_ha_il_suo_controllo(self):
@@ -77,7 +77,9 @@ class TestDialogoEsportazione(unittest.TestCase):
 
     def test_numero_di_tavola_e_casella_sulla_stessa_riga(self):
         for k in self.ORDINE:
-            self.assertEqual(_geom(self.c["np" + k])["top"], _geom(self.c["cb" + k])["top"], k)
+            n, c = _geom(self.c["np" + k]), _geom(self.c["cb" + k])
+            self.assertGreaterEqual(n["top"], c["top"], k)
+            self.assertLessEqual(n["top"] + n["height"], c["top"] + c["height"], k)
 
     def test_righe_dentro_il_proprio_riquadro_e_senza_sovrapposizioni(self):
         for chiavi, box in ((self.ELABORATI, "boxElaborati"), (self.ATTI, "boxAtti")):
@@ -123,12 +125,21 @@ class TestDialogoEsportazione(unittest.TestCase):
         for i in ("btnElaboratiTutti", "btnElaboratiNessuno", "lblConteggio", "btnCartella", "listSal", "pathEdit"):
             self.assertIn(i, self.c)
 
-    def test_numeri_di_tavola_predefiniti_a_due_cifre_in_ordine(self):
-        previsti = {"np" + k: "%02d" % (i + 1) for i, k in enumerate(self.ORDINE)}
-        self.assertEqual({k: v for k, v in self.pdf["_EXPORTNPDEFAULT"].items()}, previsti)
+    def test_numeri_di_tavola_fissi_a_due_cifre_in_ordine(self):
+        previsti = {k: "%02d" % (i + 1) for i, k in enumerate(self.ORDINE)}
+        self.assertEqual(self.pdf["_NUMERI_TAVOLA"], previsti)
+
+    def test_il_numero_di_tavola_e_un_testo_fisso_non_modificabile(self):
+        for k, numero in self.pdf["_NUMERI_TAVOLA"].items():
+            e = self.c["np" + k]
+            self.assertEqual(e.tag, DLG + "text", k)  # etichetta, non campo di testo
+            self.assertEqual(e.get(DLG + "value"), numero, k)
+        self.assertFalse([i for i in self.c if i.startswith("np") and self.c[i].tag != DLG + "text"])
+
+    def test_i_numeri_di_tavola_non_sono_tra_le_impostazioni_salvate(self):
+        self.assertFalse([k for k in self.pdf["_EXPORTSETTINGSITEMS"] if k.startswith("np")])
         sorgente = (PYTHONPATH_DIR / "LeenoConfig.py").read_text(encoding="utf-8")
-        for chiave, valore in previsti.items():
-            self.assertIn("('ImpostazioniExport', '%s', '(str)%s')" % (chiave, valore), sorgente)
+        self.assertNotIn("'ImpostazioniExport', 'np", sorgente)
 
     def test_configurazione_predefinita(self):
         sorgente = (PYTHONPATH_DIR / "LeenoConfig.py").read_text(encoding="utf-8")
@@ -288,7 +299,7 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
                    "unohelper": SimpleNamespace(Base=base), "XActionListener": type("XA", (), {}),
                    "XItemListener": type("XI", (), {})}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", ("PdfDialog", "_leggiImpostazioniExport"),
-               ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT",
+               ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_NUMERI_TAVOLA",
                 "_DLG_ESPORTAZIONE_PDF", "_DOCUMENTI_SAL", "_SAL_FINALE", "_ELABORATI", "_ATTI_SENZA_FINALE"),
                self.ns, classi=("_AzioniDialogo",))
 
@@ -343,7 +354,7 @@ class TestLetturaImpostazioni(unittest.TestCase):
     def setUp(self):
         self.ns = {}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", ("_leggiImpostazioniExport",),
-               ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_EXPORTNPDEFAULT"), self.ns)
+               ("_EXPORTSETTINGSITEMS", "_EXPORTSETTINGSCHECKS", "_EXPORTCBDEFAULT", "_NUMERI_TAVOLA"), self.ns)
         self.model = _ModelloFinto(TestDialogoEsportazione.ORDINE)
         self.model.c["cbFondoBianco"] = _Ctl(State=1)
         self.dlg = SimpleNamespace(getModel=lambda: self.model)
@@ -353,17 +364,14 @@ class TestLetturaImpostazioni(unittest.TestCase):
 
     def test_valori_dal_dialogo(self):
         self.model.c["cbAnalisi"].State = 1
-        self.model.c["npAnalisi"].Text = "7"
         res = self._leggi()
         self.assertTrue(res["cbAnalisi"])
-        self.assertEqual(res["npAnalisi"], "7")
         self.assertFalse(res["cbElencoPrezzi"])
         self.assertTrue(res["cbFondoBianco"])
 
-    def test_il_numero_di_tavola_si_legge_anche_se_la_riga_e_disattivata(self):
-        self.model.c["npAnalisi"].Enabled = False
+    def test_il_numero_di_tavola_non_si_legge_dal_dialogo(self):
         self.model.c["npAnalisi"].Text = "09"
-        self.assertEqual(self._leggi({"npAnalisi": "01"})["npAnalisi"], "09")
+        self.assertNotIn("npAnalisi", self._leggi({"npAnalisi": "01"}))
 
     def test_casella_disattivata_conserva_il_valore_salvato(self):
         self.model.c["cbLibretto"].Enabled = False

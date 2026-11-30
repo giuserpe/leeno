@@ -28,7 +28,7 @@ PYTHONPATH_DIR = ROOT / "src/Ultimus.oxt/python/pythonpath"
 ESEMPIO = ROOT / "tests/data/LeenO_Esempio.ods"
 PYLEENO = PYTHONPATH_DIR / "pyleeno.py"
 
-FUNZIONI = ("testi_predefiniti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
+FUNZIONI = ("testi_predefiniti", "_migra_segnaposti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
             "piede_con_firme", "sostituisci_segnaposto", "titolo_documento", "documento_dello_stile",
             "dimensione_testata", "titolo_a_schermo", "testata_a_schermo", "scrivi_testata_stile")
 COSTANTI = ("_DOCUMENTI_STAMPA", "_DOCUMENTI_SENZA_TESTATA", "_TESTI_STAMPA", "_TESTI_PRECEDENTI",
@@ -150,7 +150,7 @@ class TestTitoloAschermo(unittest.TestCase):
 
 class TestTestataAschermo(unittest.TestCase):
     VALORI = {"[COMMITTENTE]": "Comune di Matera", "[PROGETTO]": "Lavori di prova",
-              "[OGGETTO]": "Computo Metrico Estimativo", "[FILE]": "lavori.ods", "[SAL]": ""}
+              "[DOCUMENTO]": "Computo Metrico Estimativo", "[FILE]": "lavori.ods", "[SAL]": ""}
 
     def setUp(self):
         self.ns = _carica()
@@ -167,13 +167,13 @@ class TestTestataAschermo(unittest.TestCase):
         self.assertEqual(t["ppDx"], "Pagina [PAGINA] di [PAGINE]")
 
     def test_analisi_con_una_sola_riga_vuota_a_destra(self):
-        valori = dict(self.VALORI, **{"[OGGETTO]": "Analisi di Prezzo"})
+        valori = dict(self.VALORI, **{"[DOCUMENTO]": "Analisi di Prezzo"})
         t = self.testata(self.pred("ANALISI"), valori, "ANALISI")
         self.assertEqual(t["intDx"], "\nAnalisi di Prezzo")
         self.assertEqual(t["intSx"], "\n\nCommittente: Comune di Matera")
 
     def test_atti_contabili_senza_righe_vuote_per_non_alzare_intestazione_e_piede(self):
-        valori = dict(self.VALORI, **{"[OGGETTO]": "Libretto delle Misure", "[SAL]": "3"})
+        valori = dict(self.VALORI, **{"[DOCUMENTO]": "Libretto delle Misure", "[SAL]": "3"})
         for chiave in ("LIBRETTO", "REGISTRO", "SAL"):
             t = self.testata(self.pred(chiave), valori, chiave)
             with self.subTest(chiave=chiave):
@@ -184,7 +184,7 @@ class TestTestataAschermo(unittest.TestCase):
                     self.assertNotIn("\n", t[parte], parte)
 
     def test_libretto_ha_le_firme_su_due_righe_per_parte(self):
-        valori = dict(self.VALORI, **{"[OGGETTO]": "Libretto delle Misure", "[SAL]": "3"})
+        valori = dict(self.VALORI, **{"[DOCUMENTO]": "Libretto delle Misure", "[SAL]": "3"})
         t = self.testata(self.pred("LIBRETTO"), valori, "LIBRETTO")
         self.assertEqual(t["ppSx"], "realizzato con LeenO: lavori.ods\n")
         self.assertEqual(t["ppCenter"], "\n" + FIRME)
@@ -301,7 +301,7 @@ def _riferimento_precedente(oDoc, foglio_attivo, nomefile):
             oFooter.CenterText.Text.String = ''
             oFooter.LeftText.Text.String = "\nrealizzato con LeenO: " + nomefile
             oFooter.LeftText.Text.Text.CharFontName = FONT
-            oFooter.LeftText.Text.Text.CharHeight = htxt * 0.5
+            oFooter.LeftText.Text.Text.CharHeight = 5.0  # "realizzato con LeenO:" e' sempre di 5 pt
             oFooter.RightText.Text.Text.CharFontName = FONT
             oFooter.RightText.Text.Text.CharHeight = htxt
             oAktPage.RightPageFooterContent = oFooter
@@ -375,7 +375,7 @@ class TestTestataReale(unittest.TestCase):
     def _valori(self, doc, titolo, nomefile, n_sal=""):
         s2 = doc.Sheets.getByName("S2")
         return {"[COMMITTENTE]": s2.getCellRangeByName("C6").String, "[PROGETTO]": s2.getCellRangeByName("C3").String,
-                "[OGGETTO]": titolo, "[FILE]": nomefile, "[SAL]": n_sal}
+                "[DOCUMENTO]": titolo, "[FILE]": nomefile, "[SAL]": n_sal}
 
     def test_computo_come_il_vecchio_codice(self):
         for visibile in (False, True):  # False: "Computo Metrico Estimativo", True: "Incidenza MdO"
@@ -530,16 +530,16 @@ class TestTestataReale(unittest.TestCase):
         parole = self._pdf(doc, "senza")
         altezza = lambda w: parole[w][0][1] - parole[w][0][0]
         self.assertAlmostEqual(altezza("Committente:"), altezza("Pagina"), delta=0.1)  # 8 pt
-        self.assertAlmostEqual(altezza("realizzato"), altezza("Pagina") / 2, delta=0.1)  # 4 pt: meta'
+        self.assertAlmostEqual(altezza("realizzato"), altezza("Pagina") * 5 / 8, delta=0.1)  # 5 pt contro 8 pt
 
     @unittest.skipUnless(shutil.which("pdftotext") is not None, "richiede pdftotext")
-    def test_con_le_firme_il_piede_ha_una_sola_dimensione_e_le_firme_sono_sotto(self):
+    def test_con_le_firme_realizzato_resta_a_5_pt_e_le_firme_sono_sotto(self):
         doc = self._doc()
         ps = {"documenti": json.dumps({"COMPUTO": {"ppCenter": "[FIRME]"}})}
         self._applica(doc, "COMPUTO", ps)
         parole = self._pdf(doc, "firme")
         altezza = lambda w: parole[w][0][1] - parole[w][0][0]
-        self.assertAlmostEqual(altezza("realizzato"), altezza("Pagina"), delta=0.1)
+        self.assertAlmostEqual(altezza("realizzato"), altezza("Pagina") * 5 / 8, delta=0.1)
         self.assertAlmostEqual(altezza("DIRETTORE"), altezza("Pagina"), delta=0.1)
         # le firme stanno una riga sotto "realizzato con" e sotto "Pagina N di M"
         for riferimento in ("realizzato", "Pagina"):

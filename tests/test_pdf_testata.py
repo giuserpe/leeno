@@ -35,7 +35,7 @@ def _impostazioni(ps):
     ns = carica(
         PYTHONPATH_DIR / "LeenoSettings.py",
         ("nome_file_documento", "valori_segnaposto", "sostituisci_segnaposto", "testi_predefiniti",
-         "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme", "piede_con_firme",
+         "_migra_segnaposti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme", "piede_con_firme",
          "titolo_documento", "titolo_a_schermo", "testata_a_schermo"),
         ("_SEGNAPOSTI_S2", "_SEGNAPOSTI_LAVORO", "_FIRME_TESTO", "_SEGNAPOSTO_FIRME", "_PARTI_PIEDE",
          "_DOCUMENTI_STAMPA", "_DOCUMENTI_SENZA_TESTATA", "_DOCUMENTI_CON_FIRME", "_TESTI_STAMPA",
@@ -72,7 +72,7 @@ def _carica_pdf(ps=None, **extra):
     ns.update(extra)
     return carica(
         PYTHONPATH_DIR / "LeenoPdf.py",
-        ("prepareCover", "_tavola", "_pagineFoglio", "_esportaPdfFoglio", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
+        ("prepareCover", "_tavola", "_pagineFoglio", "_esportaPdfFoglio", "_indirizzoArea", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
          "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa"),
         ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA", "_MESSAGGIO_ATTESA", "_SAL_FINALE"), ns)
@@ -90,14 +90,14 @@ class TestTestata(unittest.TestCase):
         ls = _impostazioni(ps or {})
         doc = _documento()
         valori = ls.valori_segnaposto(
-            doc, documento=docSubst.get("[OGGETTO]", ""), nSal=docSubst.get("[SAL]") or None,
+            doc, documento=docSubst.get("[DOCUMENTO]", ""), nSal=docSubst.get("[SAL]") or None,
             nomefile=ls.nome_file_documento(doc),
             extra={k: v for k, v in docSubst.items() if k == "[NUMERO_DOCUMENTO]"})
         testi = ls.impostazioni_documento(ls.loadPrintSettings(doc)[0], chiave)
         return ls.testata_a_schermo(testi, valori, chiave)
 
     def test_computo_come_la_stampa_a_schermo(self):
-        t = self._testata("COMPUTO", {"[OGGETTO]": "Computo Metrico", "[NUMERO_DOCUMENTO]": "1"})
+        t = self._testata("COMPUTO", {"[DOCUMENTO]": "Computo Metrico", "[NUMERO_DOCUMENTO]": "1"})
         self.assertEqual(t, {
             "intSx": "\n\nCommittente: Comune di Matera", "intCenter": "Lavori di prova\n\n",
             "intDx": "\n\nComputo Metrico",
@@ -105,19 +105,19 @@ class TestTestata(unittest.TestCase):
             "ppDx": "Pagina [PAGINA] di [PAGINE]"})
 
     def test_libretto_ha_le_firme_da_sole_in_fondo_e_il_numero_del_sal(self):
-        t = self._testata("LIBRETTO", {"[OGGETTO]": "Libretto delle Misure", "[SAL]": "2"})
+        t = self._testata("LIBRETTO", {"[DOCUMENTO]": "Libretto delle Misure", "[SAL]": "2"})
         self.assertEqual(t["ppCenter"], "\n" + FIRME)
         self.assertEqual(t["intDx"], "Libretto delle Misure n. 2")
 
     def test_le_firme_non_si_sovrappongono_a_realizzato_con_e_alle_pagine(self):
-        t = self._testata("LIBRETTO", {"[OGGETTO]": "Libretto delle Misure", "[SAL]": "2"})
+        t = self._testata("LIBRETTO", {"[DOCUMENTO]": "Libretto delle Misure", "[SAL]": "2"})
         # tutte e tre le parti hanno due righe: testo sulla prima, firme sulla seconda del centro
         self.assertEqual(t["ppSx"], "realizzato con LeenO: Prova Esempio.ods\n")
         self.assertEqual(t["ppDx"], "Pagina [PAGINA] di [PAGINE]\n")
         self.assertEqual(t["ppCenter"].split("\n"), ["", FIRME])
 
     def test_registro_senza_firme_salvo_scelta(self):
-        docSubst = {"[OGGETTO]": "Registro di Contabilità", "[SAL]": "3"}
+        docSubst = {"[DOCUMENTO]": "Registro di Contabilità", "[SAL]": "3"}
         self.assertEqual(self._testata("REGISTRO", docSubst)["ppCenter"], "")
         ps = {"documenti": json.dumps({"REGISTRO": {"ppCenter": "[FIRME]"}})}
         t = self._testata("REGISTRO", docSubst, ps)
@@ -125,12 +125,12 @@ class TestTestata(unittest.TestCase):
 
     def test_libretto_senza_firme_se_l_utente_le_toglie(self):
         ps = {"documenti": json.dumps({"LIBRETTO": {"ppCenter": ""}})}
-        t = self._testata("LIBRETTO", {"[OGGETTO]": "Libretto delle Misure"}, ps)
+        t = self._testata("LIBRETTO", {"[DOCUMENTO]": "Libretto delle Misure"}, ps)
         self.assertEqual(t["ppCenter"], "")
 
     def test_firme_sotto_un_piede_su_piu_righe(self):
         ps = {"documenti": json.dumps({"LIBRETTO": {"ppSx": "riga 1\nriga 2 [FILE]", "ppCenter": "Centro [FIRME]"}})}
-        t = self._testata("LIBRETTO", {"[OGGETTO]": "Libretto delle Misure"}, ps)
+        t = self._testata("LIBRETTO", {"[DOCUMENTO]": "Libretto delle Misure"}, ps)
         self.assertEqual(t["ppCenter"], "Centro\n\n" + FIRME)
         self.assertEqual(t["ppCenter"].split("\n")[-1], FIRME)
         self.assertEqual(len(t["ppSx"].split("\n")), 3)
@@ -138,27 +138,27 @@ class TestTestata(unittest.TestCase):
 
     def test_firme_da_sole_se_il_piede_e_vuoto(self):
         ps = {"documenti": json.dumps({"LIBRETTO": {"ppSx": "", "ppDx": ""}})}  # centro: [FIRME]
-        t = self._testata("LIBRETTO", {"[OGGETTO]": "Libretto delle Misure"}, ps)
+        t = self._testata("LIBRETTO", {"[DOCUMENTO]": "Libretto delle Misure"}, ps)
         self.assertEqual((t["ppSx"], t["ppCenter"], t["ppDx"]), ("", FIRME, ""))
 
     def test_certificato_di_pagamento_senza_testata(self):
-        t = self._testata("CDP", {"[OGGETTO]": "Certificato di Pagamento"}, {"intSx": "Mio ente"})
+        t = self._testata("CDP", {"[DOCUMENTO]": "Certificato di Pagamento"}, {"intSx": "Mio ente"})
         self.assertEqual(set(t.values()), {""})
         self.assertEqual(len(t), 6)
 
     def test_personalizzazione_del_documento(self):
-        ps = {"documenti": json.dumps({"ELENCO": {"ppSx": "Tavola [NUMERO_DOCUMENTO] - [OGGETTO]"}})}
-        t = self._testata("ELENCO", {"[OGGETTO]": "Elenco Prezzi", "[NUMERO_DOCUMENTO]": "2"}, ps)
+        ps = {"documenti": json.dumps({"ELENCO": {"ppSx": "Tavola [NUMERO_DOCUMENTO] - [DOCUMENTO]"}})}
+        t = self._testata("ELENCO", {"[DOCUMENTO]": "Elenco Prezzi", "[NUMERO_DOCUMENTO]": "2"}, ps)
         self.assertEqual(t["ppSx"], "\nTavola 2 - Elenco Prezzi")
 
     def test_stringhe_comuni_della_versione_precedente_restano_valide(self):
         ps = {"intSx": "Ente: [COMMITTENTE]", "ppDx": "Pag. [PAGINA]"}
-        t = self._testata("COMPUTO", {"[OGGETTO]": "Computo Metrico"}, ps)
+        t = self._testata("COMPUTO", {"[DOCUMENTO]": "Computo Metrico"}, ps)
         self.assertEqual((t["intSx"], t["ppDx"]), ("\n\nEnte: Comune di Matera", "Pag. [PAGINA]"))
 
     def test_firme_scritte_in_un_documento_senza_firme_predefinite(self):
         ps = {"documenti": json.dumps({"COMPUTO": {"ppSx": "realizzato con LeenO: [FILE] [FIRME]"}})}
-        t = self._testata("COMPUTO", {"[OGGETTO]": "Computo Metrico"}, ps)
+        t = self._testata("COMPUTO", {"[DOCUMENTO]": "Computo Metrico"}, ps)
         self.assertEqual(t["ppSx"], "\nrealizzato con LeenO: Prova Esempio.ods\n")
         # tre righe a sinistra (la prima vuota dell'impaginazione): le firme sulla terza del centro
         self.assertEqual(t["ppCenter"], "\n\n" + FIRME)
@@ -168,17 +168,17 @@ class TestTestata(unittest.TestCase):
                 ("REGISTRO", "Registro di Contabilità", "Registro di Contabilità n. 4"),
                 ("SAL", "Stato di Avanzamento Lavori", "Stato di Avanzamento Lavori n. 4")):
             with self.subTest(chiave=chiave):
-                t = self._testata(chiave, {"[OGGETTO]": oggetto, "[SAL]": "4"})
+                t = self._testata(chiave, {"[DOCUMENTO]": oggetto, "[SAL]": "4"})
                 self.assertEqual(t["intDx"], atteso)
 
     def test_il_segnaposto_firme_non_resta_nel_testo(self):
         for chiave in ("COMPUTO", "VARIANTE", "ELENCO", "ANALISI", "LIBRETTO", "REGISTRO", "SAL", "CDP"):
             with self.subTest(chiave=chiave):
-                t = self._testata(chiave, {"[OGGETTO]": "x"})
+                t = self._testata(chiave, {"[DOCUMENTO]": "x"})
                 self.assertNotIn("[FIRME]", "".join(t.values()))
 
     def test_pagina_e_pagine_restano_per_i_campi_numerici(self):
-        t = self._testata("COMPUTO", {"[OGGETTO]": "x", "[PAGINE]": "9"})
+        t = self._testata("COMPUTO", {"[DOCUMENTO]": "x", "[PAGINE]": "9"})
         self.assertIn("[PAGINA]", t["ppDx"])
         self.assertEqual(t["ppDx"], "Pagina [PAGINA] di [PAGINE]")
 
@@ -191,8 +191,12 @@ class TestEsportazione(unittest.TestCase):
             RowPageBreaks=[SimpleNamespace(Position=p) for p in (2, 50, 100, 150, 200)],
             getCellRangeByPosition=lambda *a: (self.range_chiesti.append(a)
                                                or SimpleNamespace(RangeAddress=_area(*a))))
-        self.doc.Sheets = SimpleNamespace(getByName=lambda nome: self.foglio if nome != "S2" else FoglioFinto(S2),
-                                          hasByName=lambda nome: nome == "S2")
+        def foglio(nome):
+            if nome == "S2":
+                return FoglioFinto(S2)
+            self.foglio.Name = nome  # un solo foglio finto: porta il nome dell'ultimo richiesto
+            return self.foglio
+        self.doc.Sheets = SimpleNamespace(getByName=foglio, hasByName=lambda nome: nome == "S2")
         self.prepareCover = MagicMock()
         self.sheet_utils = MagicMock()
         self.sheet_utils.getLastUsedRow.return_value = 120
@@ -200,6 +204,10 @@ class TestEsportazione(unittest.TestCase):
         self.ns["prepareCover"] = self.prepareCover  # sostituisce la funzione vera compilata dal sorgente
         self.ns["LeenoUtils"].getDocument.return_value = self.doc
         self.pagina = self.ns["LeenoPagina"]
+        # le aree di stampa sono quelle vere di LeenoPagina (le stesse di MENU_sistema_pagine)
+        vero = carica(PYTHONPATH_DIR / "LeenoPagina.py", ("area_stampa",), ("_FOGLI_CON_TITOLI", "_RIGA_TITOLI"),
+                      {"SheetUtils": self.sheet_utils, "LeenoUtils": MagicMock(), "LS": MagicMock(), "uno": MagicMock()})
+        self.pagina.area_stampa.side_effect = vero["area_stampa"]
         self.sbianca = self.ns["LeenoSheetUtils"].SbiancaCellePrintArea
 
     def _argomenti_pdfexport(self):
@@ -225,8 +233,8 @@ class TestEsportazione(unittest.TestCase):
         oDoc, fogli, dest, applicaStili, cover, aree = self._argomenti_pdfexport()
         self.assertEqual(dest, os.path.join("cartella", "03-ElencoPrezzi.pdf"))
         self.assertEqual(fogli, [self.foglio])
-        # colonne fino alla J (le nascoste non si stampano); righe come set_area_stampa: da 2 a ultima - 1
-        self.assertEqual(aree, {"Elenco Prezzi": _area(0, 2, 9, 119)})
+        # colonne fino alla G e righe da 2 a ultima - 1, come set_area_stampa (MENU_sistema_pagine)
+        self.assertEqual(aree, {"Elenco Prezzi": _area(0, 2, 6, 119)})
         self.pagina.contesto_stampa.assert_called_once_with(
             self.doc, None, {"[NUMERO_DOCUMENTO]": "03"}, "Elenco Prezzi")
         self._applica_stili("PageStyle_Elenco Prezzi", "Elenco Prezzi")
@@ -282,6 +290,79 @@ class TestEsportazione(unittest.TestCase):
         (args, _), = self.pagina.applica_stile_pagina.call_args_list
         self.assertEqual(args[2], "Elenco Prezzi")
         self.assertIs(args[4], copia)
+
+    # --- formato, impaginazione e altezza righe sulla copia
+
+    def _copia_preparata(self, stili=("PageStyle_COMPUTO_A4",)):
+        preparaCopia = self._argomenti_pdfexport()[3]
+        copia = MagicMock()
+        stile = copia.StyleFamilies.getByName.return_value.getByName.return_value
+        preparaCopia(copia, list(stili))
+        return copia, copia.Sheets.getByName.return_value, stile
+
+    def test_ogni_elaborato_e_a4_verticale(self):
+        for nome, fn in (("COMPUTO", "PdfComputoMetrico"), ("ELENCO", "PdfElencoPrezzi"), ("VARIANTE", "PdfVariante"),
+                         ("ANALISI", "PdfAnalisiPrezzo"), ("COSTI", "PdfCostiManodopera")):
+            with self.subTest(nome):
+                self.sheet_utils.pdfExport.reset_mock()
+                self.pagina.imposta_a4.reset_mock()
+                self.ns[fn]("c", 1)
+                copia, nSheet, stile = self._copia_preparata()
+                self.pagina.imposta_a4.assert_called_once_with(stile, False)
+
+    def test_solo_il_quadro_di_raffronto_e_a4_orizzontale(self):
+        self.ns["PdfQuadroRaffronto"]("c", 7)
+        copia, nSheet, stile = self._copia_preparata(("PageStyle_Elenco Prezzi",))
+        self.pagina.imposta_a4.assert_called_once_with(stile, True)
+
+    def test_aree_e_salti_pagina_come_menu_sistema_pagine(self):
+        casi = (("PdfComputoMetrico", None, False), ("PdfVariante", None, False), ("PdfCostiManodopera", None, False),
+                ("PdfElencoPrezzi", False, False), ("PdfQuadroRaffronto", True, False), ("PdfAnalisiPrezzo", None, True))
+        for fn, raffronto, analisi in casi:
+            with self.subTest(fn):
+                self.sheet_utils.pdfExport.reset_mock()
+                self.pagina.configura_area_stampa.reset_mock()
+                self.pagina.imposta_interruzioni_analisi.reset_mock()
+                self.ns[fn]("c", 1)
+                copia, nSheet, _ = self._copia_preparata(("PageStyle_Elenco Prezzi",))
+                self.pagina.configura_area_stampa.assert_called_once_with(nSheet, raffronto, self.doc)
+                self.assertEqual(self.pagina.imposta_interruzioni_analisi.called, analisi)
+
+    def test_lista_delle_lavorazioni_e_atti_contabili_non_riconfigurano_l_area(self):
+        self.ns["PdfRichiestaOfferta"]("c", 4)
+        self._copia_preparata()
+        self.pagina.configura_area_stampa.assert_not_called()
+        self.sheet_utils.pdfExport.reset_mock()
+        self._atto("SAL", 3, ["_SAL_3"])
+        self._copia_preparata()
+        self.pagina.configura_area_stampa.assert_not_called()  # le pagine degli atti emessi non si toccano
+
+    def test_altezza_righe_adattata_sulla_copia_dopo_l_impaginazione_e_prima_del_fondo_bianco(self):
+        ordine = []
+        self.pagina.configura_area_stampa.side_effect = lambda *a: ordine.append("area")
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = lambda *a, **k: ordine.append("altezza")
+        self.sbianca.side_effect = lambda *a: ordine.append("sfondo")
+        self.ns["PdfComputoMetrico"]("c", 1)
+        copia, nSheet, _ = self._copia_preparata()
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_called_once_with(nSheet, all=True)
+        self.assertEqual(ordine, ["area", "altezza", "sfondo"])
+
+    def test_altezza_righe_anche_negli_atti_contabili(self):
+        self._atto("SAL", 3, ["_SAL_3"])
+        copia, nSheet, _ = self._copia_preparata()
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_called_once_with(nSheet, all=True)
+
+    def test_un_errore_nell_altezza_righe_non_ferma_il_pdf(self):
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = RuntimeError("x")
+        self.ns["PdfComputoMetrico"]("c", 1)
+        copia, nSheet, _ = self._copia_preparata()
+        self.sbianca.assert_called_once_with(nSheet)
+        self.ns["LeenoUtils"].log_errore.assert_called()
+
+    def test_i_numeri_di_tavola_vengono_dalla_costante_fissa(self):
+        sorgente = (PYTHONPATH_DIR / "LeenoPdf.py").read_text(encoding="utf-8")
+        self.assertNotIn("es['np", sorgente)
+        self.assertNotIn("_EXPORTNPDEFAULT", sorgente)
 
     def test_variante_segue_le_colonne_visibili(self):
         self.ns["PdfVariante"](os.path.join("c", ""), 9)
@@ -377,7 +458,7 @@ class TestEsportazione(unittest.TestCase):
         (args, _), = self.prepareCover.call_args_list
         self.assertEqual(args[:2], ("documento", "nuovo"))
         self.assertEqual(args[2]["[PAGINE]"], 4)
-        self.assertEqual(args[2]["[OGGETTO]"], "Computo Metrico")
+        self.assertEqual(args[2]["[DOCUMENTO]"], "Computo Metrico")
         self.assertEqual(args[2]["[NUMERO_DOCUMENTO]"], "01")
 
     def _atto(self, tipo, nSal, aree_presenti):
@@ -486,32 +567,47 @@ class TestSalFinale(unittest.TestCase):
 
 
 class TestAttesa(unittest.TestCase):
-    """Dialogo di attesa durante la produzione dei PDF."""
+    """Dialogo di attesa durante la produzione dei PDF: non modale, aperto prima e chiuso sempre alla fine."""
 
     def setUp(self):
         self.ns = _carica_pdf()
         self.dlg = self.ns["DLG"]
-        self.attesa = self.dlg.dlg_attesa.return_value
+        self.attesa = self.dlg.attesa_apri.return_value
 
     def test_dialogo_mostrato_e_chiuso_a_lavori_finiti(self):
         eseguiti = []
         fallite = self.ns["_eseguiConAttesa"]([("A", lambda: eseguiti.append("A")), ("B", lambda: eseguiti.append("B"))])
         self.assertEqual((eseguiti, fallite), (["A", "B"], []))
-        self.dlg.attesa.return_value.start.assert_called_once()
-        self.attesa.endExecute.assert_called_once()
+        self.dlg.attesa_apri.assert_called_once()
+        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
+
+    def test_il_dialogo_e_aperto_prima_del_primo_lavoro_e_chiuso_dopo_l_ultimo(self):
+        ordine = []
+        self.dlg.attesa_apri.side_effect = lambda m: ordine.append("apri") or self.attesa
+        self.dlg.attesa_chiudi.side_effect = lambda d: ordine.append("chiudi")
+        self.ns["_eseguiConAttesa"]([("A", lambda: ordine.append("A")), ("B", lambda: ordine.append("B"))])
+        self.assertEqual(ordine, ["apri", "A", "B", "chiudi"])
+
+    def test_tra_un_lavoro_e_l_altro_lascia_ridisegnare_la_finestra(self):
+        self.ns["_eseguiConAttesa"]([("A", lambda: None), ("B", lambda: None), ("C", lambda: None)])
+        self.assertEqual(self.dlg.pompa_eventi.call_count, 3)
+
+    def test_senza_thread_ne_dialogo_modale(self):
+        self.ns["_eseguiConAttesa"]([("A", lambda: None)])
+        self.dlg.attesa.assert_not_called()  # il vecchio thread con execute() non si usa piu'
+        self.dlg.dlg_attesa.assert_not_called()
 
     def test_messaggio_statico_di_attesa(self):
         self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lambda: None), ("Variante", lambda: None)])
-        self.dlg.dlg_attesa.assert_called_once_with(
+        self.dlg.attesa_apri.assert_called_once_with(
             "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione...")
-        self.attesa.getControl.assert_not_called()  # il testo non cambia da un documento all'altro
 
     def test_errore_o_esito_falso_segnalati_e_dialogo_chiuso(self):
         def guasto():
             raise RuntimeError("x")
         fallite = self.ns["_eseguiConAttesa"]([("A", guasto), ("B", lambda: False), ("C", lambda: True)])
         self.assertEqual(fallite, ["A", "B"])
-        self.attesa.endExecute.assert_called_once()
+        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
         self.ns["LeenoUtils"].log_errore.assert_called_once()
 
     def test_dialogo_chiuso_anche_se_il_lavoro_solleva_un_errore_non_gestito(self):
@@ -522,7 +618,7 @@ class TestAttesa(unittest.TestCase):
             raise Fatale()
         with self.assertRaises(Fatale):
             self.ns["_eseguiConAttesa"]([("A", fatale)])
-        self.attesa.endExecute.assert_called_once()
+        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
 
 
 class TestCopertina(unittest.TestCase):
@@ -537,13 +633,13 @@ class TestCopertina(unittest.TestCase):
                          SheetUtils=sheet_utils, DocUtils=doc_utils)
         nDoc = MagicMock()
         nDoc.Sheets.Count = 1
-        docSubst = {"[OGGETTO]": "Libretto delle Misure", "[NUMERO_DOCUMENTO]": "5", "[PAGINE]": 7, "[SAL]": "2"}
+        docSubst = {"[DOCUMENTO]": "Libretto delle Misure", "[NUMERO_DOCUMENTO]": "5", "[PAGINE]": 7, "[SAL]": "2"}
         self.assertTrue(ns["prepareCover"](_documento(), nDoc, docSubst))
         (_, sostituzioni), _ = sheet_utils.replaceText.call_args
         self.assertEqual(sostituzioni["[PROGETTO]"], "Lavori di prova")
         self.assertEqual(sostituzioni["[COMMITTENTE]"], "Comune di Matera")
         self.assertEqual(sostituzioni["[FILE]"], "Prova Esempio.ods")
-        self.assertEqual((sostituzioni["[OGGETTO]"], sostituzioni["[PAGINE]"], sostituzioni["[SAL]"]),
+        self.assertEqual((sostituzioni["[DOCUMENTO]"], sostituzioni["[PAGINE]"], sostituzioni["[SAL]"]),
                          ("Libretto delle Misure", 7, "2"))
 
     def test_senza_copertina_non_fa_nulla(self):

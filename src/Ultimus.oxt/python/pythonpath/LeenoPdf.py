@@ -21,17 +21,6 @@ import LeenoDialogs as DLG
 
 
 _EXPORTSETTINGSITEMS = (
-    'npElencoPrezzi',
-    'npComputoMetrico',
-    'npCostiManodopera',
-    'npQuadroRaffronto',
-    'npVariante',
-    'npAnalisi',
-    'npRichiesta',
-    'npLibretto',
-    'npRegistro',
-    'npSAL',
-    'npCdP',
     'cbElencoPrezzi',
     'cbComputoMetrico',
     'cbCostiManodopera',
@@ -49,10 +38,11 @@ _EXPORTSETTINGSITEMS = (
 # caselle attive se il valore manca (documenti o config precedenti)
 _EXPORTCBDEFAULT = {'cbFondoBianco': True}
 
-# numero di tavola proposto se il valore manca (documenti o config precedenti), a due cifre, nell'ordine in cui compaiono gli elaborati
-_EXPORTNPDEFAULT = {'npAnalisi': '01', 'npElencoPrezzi': '02', 'npComputoMetrico': '03', 'npRichiesta': '04',
-                    'npVariante': '05', 'npCostiManodopera': '06', 'npQuadroRaffronto': '07',
-                    'npLibretto': '08', 'npRegistro': '09', 'npSAL': '10', 'npCdP': '11'}
+# Numero di tavola di ogni elaborato: fisso, a due cifre, progressivo nell'ordine del dialogo.
+# L'associazione elaborato-numero e' univoca e non si modifica.
+_NUMERI_TAVOLA = {'Analisi': '01', 'ElencoPrezzi': '02', 'ComputoMetrico': '03', 'Richiesta': '04',
+                  'Variante': '05', 'CostiManodopera': '06', 'QuadroRaffronto': '07',
+                  'Libretto': '08', 'Registro': '09', 'SAL': '10', 'CdP': '11'}
 
 # voce dell'elenco dei SAL per lo Stato Finale (area _SAL_FINALE del foglio SAL)
 _SAL_FINALE = 'Finale'
@@ -94,7 +84,7 @@ def prepareCover(oDoc, nDoc, docSubst):
     copy to nDoc document and fill it's data
     return true if we've got a cover, false otherwise
     docSubst is a dictionary with additional variable replacements
-    mostly used for [PAGINE], [OGGETTO] and [NUMERO_DOCUMENTO]
+    mostly used for [PAGINE], [DOCUMENTO] and [NUMERO_DOCUMENTO]
     which are document dependent data
     '''
     # load print settings and look for cover
@@ -134,6 +124,9 @@ def prepareCover(oDoc, nDoc, docSubst):
     # replaces all placeholders: dati di S2 (con ripiego sulle impostazioni di lavoro) e docSubst
     settings = LeenoSettings.valori_segnaposto(
         oDoc, nomefile=LeenoSettings.nome_file_documento(oDoc), extra=docSubst)
+    # le copertine scritte con la versione precedente usano [OGGETTO] per il titolo del documento
+    if '[DOCUMENTO]' in settings:
+        settings.setdefault('[OGGETTO]', settings['[DOCUMENTO]'])
     SheetUtils.replaceText(nDoc.Sheets[pos], settings)
 
     # close cover document and return
@@ -274,10 +267,11 @@ def PdfDialog(es, listaSal=(), salFinale=False):
         # il dialogo installato puo' essere piu' vecchio del codice: un controllo assente non blocca
         if not oModel.hasByName(key):
             continue
-        if key in _EXPORTSETTINGSCHECKS:
-            oModel.getByName(key).State = 1 if es.get(key, _EXPORTCBDEFAULT.get(key, False)) else 0
-        else:
-            oModel.getByName(key).Text = str(es.get(key, _EXPORTNPDEFAULT.get(key, '')))
+        oModel.getByName(key).State = 1 if es.get(key, _EXPORTCBDEFAULT.get(key, False)) else 0
+    # numero di tavola: testo fisso di ogni elaborato
+    for chiave, numero in _NUMERI_TAVOLA.items():
+        if oModel.hasByName('np' + chiave):
+            oModel.getByName('np' + chiave).Label = numero
 
     # elenco dei SAL: gli atti contabili sono disponibili solo se esiste almeno un SAL
     oList = oDlg.getControl('listSal')
@@ -312,8 +306,7 @@ def PdfDialog(es, listaSal=(), salFinale=False):
 def _leggiImpostazioniExport(oDlg, es, escluse=()):
     """
     Legge dal dialogo i valori elencati in _EXPORTSETTINGSITEMS.
-    I controlli disabilitati conservano il valore precedente di es; i numeri di tavola si leggono
-    sempre. escluse: caselle da dare come spente (foglio assente, Stato Finale).
+    I controlli disabilitati conservano il valore precedente di es. escluse: caselle da dare come spente (foglio assente, Stato Finale).
     """
     oModel = oDlg.getModel()
     res = {}
@@ -322,13 +315,10 @@ def _leggiImpostazioniExport(oDlg, es, escluse=()):
             res[key] = False
             continue
         if not oModel.hasByName(key):
-            res[key] = es.get(key, _EXPORTNPDEFAULT.get(key, _EXPORTCBDEFAULT.get(key, False)
-                                                        if key in _EXPORTSETTINGSCHECKS else ''))
+            res[key] = es.get(key, _EXPORTCBDEFAULT.get(key, False))
             continue
         oItem = oModel.getByName(key)
-        if key not in _EXPORTSETTINGSCHECKS:
-            res[key] = oItem.Text
-        elif not oItem.Enabled:
+        if not oItem.Enabled:
             res[key] = es.get(key, _EXPORTCBDEFAULT.get(key, False))
         else:
             res[key] = bool(oItem.State)
@@ -344,23 +334,20 @@ def _pagineFoglio(oSheet, area=None):
     return len([b for b in breaks if area.StartRow < b.Position <= area.EndRow]) + 1
 
 
+def _indirizzoArea(oSheet, raffronto=None):
+    """Area di stampa del foglio come in MENU_sistema_pagine (LeenoPagina.area_stampa), come indirizzo."""
+    inizio, colonna, fine = LeenoPagina.area_stampa(oSheet, raffronto)
+    return oSheet.getCellRangeByPosition(0, inizio, colonna, fine).RangeAddress
+
+
 def _areaElenco(oSheet, raffronto):
-    """
-    Area di stampa dell'Elenco Prezzi (colonne fino alla J: quelle nascoste non si stampano) o,
-    con raffronto, del Quadro di Raffronto (fino alla Z). Righe come in set_area_stampa.
-    """
-    ultima = SheetUtils.getLastUsedRow(oSheet)
-    if raffronto:
-        colonna, riga = 25, max(2, ultima)
-    else:
-        colonna, riga = 9, max(2, ultima - 1)
-    return oSheet.getCellRangeByPosition(0, 2, colonna, riga).RangeAddress
+    """Area di stampa dell'Elenco Prezzi o, con raffronto, del Quadro di Raffronto (fino alla colonna Z)."""
+    return _indirizzoArea(oSheet, bool(raffronto))
 
 
 def _areaAnalisi(oSheet):
-    """Area di stampa di Analisi di Prezzo: colonne A:G, righe come in set_area_stampa."""
-    ultima = SheetUtils.getLastUsedRow(oSheet)
-    return oSheet.getCellRangeByPosition(0, 1, 6, max(1, ultima - 1)).RangeAddress
+    """Area di stampa di Analisi di Prezzo, come in MENU_sistema_pagine."""
+    return _indirizzoArea(oSheet)
 
 
 # righe vuote stampate dopo l'ultima riga occupata della Richiesta offerta
@@ -389,17 +376,22 @@ def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
 
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
-                      vistaManodopera=False, tagliaPaginaVuota=False):
+                      vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
+                      analisi=False):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
     per gli atti contabili. Se area (CellRangeAddress) e' indicata esporta solo quell'area.
     fondoBianco: sfondo bianco delle celle nel PDF (come MENU_sistema_pagine), solo nella copia.
-    titolo: [OGGETTO] fisso (altrimenti segue le colonne visibili, come a schermo).
+    titolo: [DOCUMENTO] fisso (altrimenti segue le colonne visibili, come a schermo).
     areaDa: funzione che dal foglio ricava l'area da esportare, in alternativa ad area.
     stileOrizzontale: nome dello stile A4 orizzontale da creare nella copia per questo foglio.
     vistaManodopera: applica nella copia la vista Incidenza Manodopera, qualunque sia la vista del foglio vivo.
     tagliaPaginaVuota: nella copia toglie dall'area di stampa un'ultima pagina fatta di sole righe vuote.
+    impagina: nella copia area di stampa, riga da ripetere e salti pagina come MENU_sistema_pagine
+        (raffronto: Elenco Prezzi come Quadro di Raffronto o no; analisi: salti pagina fra le schede).
+    Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale), e sulla
+    copia si adatta l'altezza delle righe al contenuto (adattaAltezzaRiga).
     """
 
     if oDoc is None:
@@ -416,7 +408,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     ultimaOccupata = SheetUtils.getLastUsedRow(oSheet) if tagliaPaginaVuota else None
     # senza titolo fisso segue le colonne visibili del foglio, come a schermo
     docSubst = {
-        '[OGGETTO]': titolo or LeenoSettings.titolo_a_schermo(chiave, oDoc),
+        '[DOCUMENTO]': titolo or LeenoSettings.titolo_a_schermo(chiave, oDoc),
         '[NUMERO_DOCUMENTO]': str(nTavola),
         '[SAL]': '' if nSal is None else str(nSal),
     }
@@ -432,19 +424,28 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
             nSheet.PageStyle = stileOrizzontale
             nomiStili = [stileOrizzontale]
         for nomeStile in nomiStili:
-            LeenoPagina.applica_stile_pagina(oDoc, pageStyles.getByName(nomeStile),
-                                             nomeFoglio, ctx, nDocPdf)
+            oStile = pageStyles.getByName(nomeStile)
+            LeenoPagina.imposta_a4(oStile, bool(stileOrizzontale))
+            LeenoPagina.applica_stile_pagina(oDoc, oStile, nomeFoglio, ctx, nDocPdf)
+        nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
+        if impagina:
+            LeenoPagina.configura_area_stampa(nSheet, raffronto, oDoc)
+            if analisi:
+                LeenoPagina.imposta_interruzioni_analisi(nSheet)
         if vistaManodopera:
-            nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
             LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
+        try:
+            # le altezze cambiano le pagine: va fatto prima di leggere le interruzioni
+            LeenoSheetUtils.adattaAltezzaRiga(nSheet, all=True)
+        except Exception as _exc:
+            LeenoUtils.log_errore('MENU_Pdf: altezza righe di ' + nomeFoglio, _exc)
         if tagliaPaginaVuota:
-            nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
             fine = _ultimaRigaStampata(ultimaOccupata, area.EndRow, [b.Position for b in nSheet.RowPageBreaks])
             if fine < area.EndRow:
                 nSheet.PrintAreas = (nSheet.getCellRangeByPosition(
                     area.StartColumn, area.StartRow, area.EndColumn, fine).RangeAddress,)
         if fondoBianco:
-            LeenoSheetUtils.SbiancaCellePrintArea(nDocPdf.Sheets.getByName(nomeFoglio))
+            LeenoSheetUtils.SbiancaCellePrintArea(nSheet)
 
     docSubst['[PAGINE]'] = _pagineFoglio(oSheet, area)
     printAreas = {nomeFoglio: area} if area is not None else None
@@ -456,7 +457,7 @@ def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio Elenco Prezzi nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'ElencoPrezzi.pdf', 'ELENCO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('ELENCO'),
-                      areaDa=lambda oSheet: _areaElenco(oSheet, False))
+                      areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False)
 
 
 def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):
@@ -464,18 +465,20 @@ def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'QuadroRaffronto.pdf', 'RAFFRONTO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RAFFRONTO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, True),
-                      stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO)
+                      stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO, impagina=True, raffronto=True)
 
 
 def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio Analisi di Prezzo nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Analisi di Prezzo', 'AnalisiPrezzo.pdf', 'ANALISI',
-                      fondoBianco=fondoBianco, areaDa=_areaAnalisi)
+                      fondoBianco=fondoBianco, areaDa=_areaAnalisi,
+                      impagina=True, analisi=True)
 
 
 def PdfVariante(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio VARIANTE nella cartella specificata."""
-    _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco)
+    _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco,
+                      impagina=True)
 
 
 def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
@@ -484,7 +487,7 @@ def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
     _esportaPdfFoglio(destFolder, nTavola, foglio, 'CostiManodopera_Variante.pdf' if variante else 'CostiManodopera.pdf',
                       foglio, fondoBianco=fondoBianco,
                       titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
-                      vistaManodopera=True)
+                      vistaManodopera=True, impagina=True)
 
 
 def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True):
@@ -496,7 +499,8 @@ def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True):
 
 def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio COMPUTO nella cartella specificata."""
-    _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'ComputoMetrico.pdf', 'COMPUTO', fondoBianco=fondoBianco)
+    _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'ComputoMetrico.pdf', 'COMPUTO', fondoBianco=fondoBianco,
+                      impagina=True)
 
 
 def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
@@ -536,12 +540,13 @@ _MESSAGGIO_ATTESA = "L'operazione potrebbe richiedere qualche minuto. Elaborati 
 def _eseguiConAttesa(lavori):
     """
     Esegue i lavori mostrando il dialogo di attesa, cosi' l'utente non crede che il programma si sia bloccato.
+    Il dialogo e' non modale: si disegna subito, tra un lavoro e l'altro lascia a LibreOffice il tempo di
+    ridisegnarsi e viene sempre chiuso alla fine, anche in caso di errore.
     lavori: lista di (nome, funzione); una funzione che ritorna False o solleva un errore e' un lavoro fallito.
     Ritorna i nomi dei lavori falliti.
     """
     fallite = []
-    oAttesa = DLG.dlg_attesa(_MESSAGGIO_ATTESA)
-    DLG.attesa().start()
+    oAttesa = DLG.attesa_apri(_MESSAGGIO_ATTESA)
     try:
         for nome, funzione in lavori:
             try:
@@ -550,8 +555,9 @@ def _eseguiConAttesa(lavori):
             except Exception as _exc:
                 LeenoUtils.log_errore('MENU_Pdf: esportazione ' + nome, _exc)
                 fallite.append(nome)
+            DLG.pompa_eventi()
     finally:
-        oAttesa.endExecute()
+        DLG.attesa_chiudi(oAttesa)
     return fallite
 
 
@@ -583,30 +589,30 @@ def MENU_Pdf():
     lavori = []
     assenti = []
     if es['cbAnalisi']:
-        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, es['npAnalisi'], fb)))
+        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, _NUMERI_TAVOLA['Analisi'], fb)))
     if es['cbElencoPrezzi']:
-        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, es['npElencoPrezzi'], fb)))
+        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, _NUMERI_TAVOLA['ElencoPrezzi'], fb)))
     if es['cbComputoMetrico']:
-        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, es['npComputoMetrico'], fb)))
+        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, _NUMERI_TAVOLA['ComputoMetrico'], fb)))
     if es['cbRichiesta']:
         if ha('Richiesta offerta'):
             lavori.append(('Lista delle Lavorazioni e Forniture',
-                           lambda: PdfRichiestaOfferta(destFolder, es['npRichiesta'], fb)))
+                           lambda: PdfRichiestaOfferta(destFolder, _NUMERI_TAVOLA['Richiesta'], fb)))
         else:
             assenti.append('Lista delle Lavorazioni e Forniture (foglio assente)')
     if es['cbVariante']:
         if ha('VARIANTE'):
-            lavori.append(('Variante', lambda: PdfVariante(destFolder, es['npVariante'], fb)))
+            lavori.append(('Variante', lambda: PdfVariante(destFolder, _NUMERI_TAVOLA['Variante'], fb)))
         else:
             assenti.append('Variante (foglio assente)')
     if es['cbCostiManodopera']:
-        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb)))
+        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb)))
         # con la Variante selezionata anche i suoi costi di manodopera, con la stessa tavola
         if es['cbVariante'] and ha('VARIANTE'):
             lavori.append(('Costi Manodopera (Variante)',
-                           lambda: PdfCostiManodopera(destFolder, es['npCostiManodopera'], fb, 'VARIANTE')))
+                           lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, 'VARIANTE')))
     if es['cbQuadroRaffronto']:
-        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, es['npQuadroRaffronto'], fb)))
+        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, _NUMERI_TAVOLA['QuadroRaffronto'], fb)))
     # atti contabili del SAL scelto (o dello Stato Finale: esiste solo lo Stato di Avanzamento Lavori)
     if nSal:
         for tipo in _DOCUMENTI_SAL:
@@ -619,7 +625,7 @@ def MENU_Pdf():
                 nome += ' (SAL finale)'
             else:
                 nome += ' (SAL ' + str(nSal) + ')'
-            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, es['np' + tipo], tipo, nSal, oDoc, fb)))
+            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, _NUMERI_TAVOLA[tipo], tipo, nSal, oDoc, fb)))
 
     if not lavori and not assenti:
         return

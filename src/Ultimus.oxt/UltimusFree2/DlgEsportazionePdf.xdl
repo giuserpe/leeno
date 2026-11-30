@@ -18,30 +18,30 @@
   <dlg:button dlg:style-id="0" dlg:id="btnElaboratiNessuno" dlg:tab-index="4" dlg:left="142" dlg:top="16" dlg:width="36" dlg:height="12" dlg:value="~Nessuno"/>
   <dlg:text dlg:style-id="0" dlg:id="lblNTavolaE" dlg:tab-index="5" dlg:left="136" dlg:top="33" dlg:width="42" dlg:height="10" dlg:value="N. tavola" dlg:align="right"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbAnalisi" dlg:tab-index="6" dlg:left="16" dlg:top="46" dlg:width="122" dlg:height="13" dlg:value="Analisi di Prezzo" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npAnalisi" dlg:tab-index="7" dlg:left="144" dlg:top="46" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npAnalisi" dlg:tab-index="7" dlg:left="144" dlg:top="48" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="01" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbElencoPrezzi" dlg:tab-index="8" dlg:left="16" dlg:top="64" dlg:width="122" dlg:height="13" dlg:value="Elenco Prezzi" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npElencoPrezzi" dlg:tab-index="9" dlg:left="144" dlg:top="64" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npElencoPrezzi" dlg:tab-index="9" dlg:left="144" dlg:top="66" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="02" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbComputoMetrico" dlg:tab-index="10" dlg:left="16" dlg:top="82" dlg:width="122" dlg:height="13" dlg:value="Computo Metrico" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npComputoMetrico" dlg:tab-index="11" dlg:left="144" dlg:top="82" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npComputoMetrico" dlg:tab-index="11" dlg:left="144" dlg:top="84" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="03" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbRichiesta" dlg:tab-index="12" dlg:left="16" dlg:top="100" dlg:width="122" dlg:height="13" dlg:value="Lista delle Lavorazioni e Forniture" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npRichiesta" dlg:tab-index="13" dlg:left="144" dlg:top="100" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npRichiesta" dlg:tab-index="13" dlg:left="144" dlg:top="102" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="04" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbVariante" dlg:tab-index="14" dlg:left="16" dlg:top="118" dlg:width="122" dlg:height="13" dlg:value="Variante" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npVariante" dlg:tab-index="15" dlg:left="144" dlg:top="118" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npVariante" dlg:tab-index="15" dlg:left="144" dlg:top="120" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="05" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbCostiManodopera" dlg:tab-index="16" dlg:left="16" dlg:top="136" dlg:width="122" dlg:height="13" dlg:value="Costi Manodopera" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npCostiManodopera" dlg:tab-index="17" dlg:left="144" dlg:top="136" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npCostiManodopera" dlg:tab-index="17" dlg:left="144" dlg:top="138" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="06" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbQuadroRaffronto" dlg:tab-index="18" dlg:left="16" dlg:top="154" dlg:width="122" dlg:height="13" dlg:value="Quadro di Raffronto (A4 orizzontale)" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npQuadroRaffronto" dlg:tab-index="19" dlg:left="144" dlg:top="154" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npQuadroRaffronto" dlg:tab-index="19" dlg:left="144" dlg:top="156" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="07" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:text dlg:style-id="0" dlg:id="lblSal" dlg:tab-index="20" dlg:left="200" dlg:top="19" dlg:width="34" dlg:height="10" dlg:value="~SAL n.:"/>
   <dlg:menulist dlg:style-id="0" dlg:id="listSal" dlg:tab-index="21" dlg:left="236" dlg:top="17" dlg:width="52" dlg:height="13" dlg:spin="true" dlg:linecount="10"/>
   <dlg:text dlg:style-id="0" dlg:id="lblNTavolaA" dlg:tab-index="22" dlg:left="320" dlg:top="33" dlg:width="42" dlg:height="10" dlg:value="N. tavola" dlg:align="right"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbLibretto" dlg:tab-index="23" dlg:left="200" dlg:top="46" dlg:width="122" dlg:height="13" dlg:value="Libretto delle Misure" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npLibretto" dlg:tab-index="24" dlg:left="328" dlg:top="46" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npLibretto" dlg:tab-index="24" dlg:left="328" dlg:top="48" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="08" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbRegistro" dlg:tab-index="25" dlg:left="200" dlg:top="64" dlg:width="122" dlg:height="13" dlg:value="Registro di Contabilità" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npRegistro" dlg:tab-index="26" dlg:left="328" dlg:top="64" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npRegistro" dlg:tab-index="26" dlg:left="328" dlg:top="66" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="09" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbSAL" dlg:tab-index="27" dlg:left="200" dlg:top="82" dlg:width="122" dlg:height="13" dlg:value="Stato di Avanzamento Lavori" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npSAL" dlg:tab-index="28" dlg:left="328" dlg:top="82" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npSAL" dlg:tab-index="28" dlg:left="328" dlg:top="84" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="10" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbCdP" dlg:tab-index="29" dlg:left="200" dlg:top="100" dlg:width="122" dlg:height="13" dlg:value="Certificato di Pagamento" dlg:checked="false"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="npCdP" dlg:tab-index="30" dlg:left="328" dlg:top="100" dlg:width="32" dlg:height="13" dlg:align="center"/>
+  <dlg:text dlg:style-id="0" dlg:id="npCdP" dlg:tab-index="30" dlg:left="328" dlg:top="102" dlg:width="32" dlg:height="10" dlg:align="center" dlg:value="11" dlg:help-text="Numero di tavola dell&apos;elaborato (fisso)"/>
   <dlg:text dlg:style-id="0" dlg:id="lblNotaFinale" dlg:tab-index="31" dlg:left="200" dlg:top="120" dlg:width="162" dlg:height="22" dlg:multiline="true" dlg:value="Con lo Stato Finale è disponibile solo lo Stato di Avanzamento Lavori."/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbFondoBianco" dlg:tab-index="32" dlg:left="200" dlg:top="160" dlg:width="162" dlg:height="13" dlg:help-text="Sfondo bianco delle celle nel PDF; il documento di lavoro non viene modificato" dlg:value="Fondo bianco delle celle" dlg:checked="true"/>
   <dlg:text dlg:style-id="0" dlg:id="lblCartella" dlg:tab-index="33" dlg:left="8" dlg:top="187" dlg:width="38" dlg:height="10" dlg:value="~Cartella:"/>

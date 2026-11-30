@@ -28,7 +28,7 @@
   <dlg:text dlg:style-id="0" dlg:id="lblSegnaposto" dlg:tab-index="20" dlg:left="8" dlg:top="131" dlg:width="314" dlg:height="20" dlg:value="" dlg:multiline="true"/>
   <dlg:button dlg:style-id="0" dlg:id="chip_COMMITTENTE" dlg:tab-index="21" dlg:left="8" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [COMMITTENTE] nel campo attivo" dlg:value="[COMMITTENTE]"/>
   <dlg:button dlg:style-id="0" dlg:id="chip_PROGETTO" dlg:tab-index="22" dlg:left="88" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [PROGETTO] nel campo attivo" dlg:value="[PROGETTO]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_OGGETTO" dlg:tab-index="23" dlg:left="168" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [OGGETTO] nel campo attivo" dlg:value="[OGGETTO]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_DOCUMENTO" dlg:tab-index="23" dlg:left="168" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [DOCUMENTO] nel campo attivo" dlg:value="[DOCUMENTO]"/>
   <dlg:button dlg:style-id="0" dlg:id="chip_SAL" dlg:tab-index="24" dlg:left="248" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [SAL] nel campo attivo" dlg:value="[SAL]"/>
   <dlg:button dlg:style-id="0" dlg:id="chip_FILE" dlg:tab-index="25" dlg:left="8" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [FILE] nel campo attivo" dlg:value="[FILE]"/>
   <dlg:button dlg:style-id="0" dlg:id="chip_FIRME" dlg:tab-index="26" dlg:left="88" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [FIRME] nel campo attivo" dlg:value="[FIRME]"/>

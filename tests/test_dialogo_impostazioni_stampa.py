@@ -27,7 +27,7 @@ XDL = ROOT / "src/Ultimus.oxt/UltimusFree2/DlgImpostazioniStampa.xdl"
 ESEMPIO = ROOT / "tests/data/LeenO_Esempio.ods"
 
 TESTI = ("intSx", "intCenter", "intDx", "ppSx", "ppCenter", "ppDx")
-FUNZIONI = ("testi_predefiniti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
+FUNZIONI = ("testi_predefiniti", "_migra_segnaposti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
             "aggiorna_impostazioni_documenti", "documento_stampa_iniziale", "PrintSettingsDialog",
             "_leggiImpostazioniStampa", "inserisci_segnaposto")
 CLASSI = ("_ControlloImpostazioniStampa", "_AscoltatoreImpostazioniStampa")
@@ -313,7 +313,7 @@ class TestSegnapostiCliccabili(unittest.TestCase):
 
     def test_i_segnaposti_dei_pulsanti_sono_gli_otto_attesi(self):
         self.assertEqual(self.ns["_SEGNAPOSTI_CHIP"],
-                         ("COMMITTENTE", "PROGETTO", "OGGETTO", "SAL", "FILE", "FIRME", "PAGINA", "PAGINE"))
+                         ("COMMITTENTE", "PROGETTO", "DOCUMENTO", "SAL", "FILE", "FIRME", "PAGINA", "PAGINE"))
 
     def _ascoltatore(self, chiave="COMPUTO"):
         modello = ModelloFinto()
@@ -434,7 +434,7 @@ class TestDialogoReale(unittest.TestCase):
         m = oDlg.getModel()
         m.getByName("intSx").Text = "Ente"
         ascolt.itemStateChanged(self._evento(oDlg, "docSel", Selected=7))  # Registro
-        self.assertEqual(m.getByName("intDx").Text, "[OGGETTO] n. [SAL]")
+        self.assertEqual(m.getByName("intDx").Text, "[DOCUMENTO] n. [SAL]")
         ascolt.itemStateChanged(self._evento(oDlg, "docSel", Selected=0))
         self.assertEqual(m.getByName("intSx").Text, "Ente")
         self.assertEqual(self.errori, [])

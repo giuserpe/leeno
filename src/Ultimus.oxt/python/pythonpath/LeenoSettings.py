@@ -57,10 +57,10 @@ _DOCSTRINGS = (
     '[DATI_COMMITTENTE]',
     '[DATI_PROGETTISTA]',
     '[DIRETTORE_LAVORI]',
+    '[DOCUMENTO]',
     '[FILE]',
     '[FIRME]',
     '[NUMERO_DOCUMENTO]',
-    '[OGGETTO]',
     '[PAGINA]',
     '[PAGINE]',
     '[PROGETTISTA]',
@@ -107,13 +107,13 @@ def valori_segnaposto(oDoc, documento='', nSal=None, nomefile='', extra=None, la
     """
     Valori dei segnaposto di intestazione e piè di pagina per il documento oDoc.
 
-    documento : titolo del documento prodotto ([OGGETTO]), es. 'Computo Metrico', 'Libretto delle Misure'
+    documento : titolo del documento prodotto ([DOCUMENTO]), es. 'Computo Metrico', 'Libretto delle Misure'
     nSal      : numero del SAL ([SAL]); None se non pertinente
     nomefile  : nome del file ([FILE]), vedi nome_file_documento
     extra     : altri segnaposto {'[NOME]': valore} che prevalgono su quelli calcolati
     lavoro    : impostazioni di lavoro; se None si caricano con loadJobSettings
 
-    [PROGETTO] e' l'oggetto dei lavori (etichetta OGGETTO in S2); [OGGETTO] e' il titolo del
+    [PROGETTO] e' l'oggetto dei lavori (etichetta OGGETTO in S2); [DOCUMENTO] e' il titolo del
     documento. I dati di S2 si leggono per etichetta (colonna B, valore in colonna C) e
     prevalgono sulle impostazioni di lavoro. [PAGINA] e [PAGINE] non sono qui: diventano campi
     numerici del piè di pagina.
@@ -135,7 +135,7 @@ def valori_segnaposto(oDoc, documento='', nSal=None, nomefile='', extra=None, la
     for segnaposto, chiave in _SEGNAPOSTI_LAVORO:
         res[segnaposto] = str(lavoro.get(chiave, '') or '')
 
-    res['[OGGETTO]'] = documento
+    res['[DOCUMENTO]'] = documento
     res['[SAL]'] = '' if nSal is None else str(nSal)
     res['[FILE]'] = nomefile
     if extra:
@@ -153,7 +153,7 @@ def sostituisci_segnaposto(testo, valori):
 
 
 # Documenti per i quali si configurano intestazione e piè di pagina: (chiave, titolo).
-# Il titolo e' il valore di [OGGETTO].
+# Il titolo e' il valore di [DOCUMENTO].
 _DOCUMENTI_STAMPA = (
     ('COMPUTO', 'Computo Metrico'),
     ('VARIANTE', 'Variante'),
@@ -182,7 +182,7 @@ _TESTI_PRECEDENTI = {
     'intSx': '[COMMITTENTE]',
     'intCenter': '',
     'intDx': '[PROGETTO]',
-    'ppSx': '[OGGETTO]',
+    'ppSx': '[DOCUMENTO]',
     'ppCenter': '',
     'ppDx': 'Pagina [PAGINA] di [PAGINE]',
 }
@@ -193,18 +193,23 @@ def testi_predefiniti(chiave):
     testi = {
         'intSx': 'Committente: [COMMITTENTE]',
         'intCenter': '[PROGETTO]',
-        'intDx': '[OGGETTO]',
+        'intDx': '[DOCUMENTO]',
         'ppSx': 'realizzato con LeenO: [FILE]',
         'ppCenter': '',
         'ppDx': 'Pagina [PAGINA] di [PAGINE]',
     }
     if chiave in ('LIBRETTO', 'REGISTRO', 'SAL'):
-        testi['intDx'] = '[OGGETTO] n. [SAL]'
+        testi['intDx'] = '[DOCUMENTO] n. [SAL]'
     if chiave == 'LIBRETTO':
         testi['ppCenter'] = _SEGNAPOSTO_FIRME
     if chiave in _DOCUMENTI_SENZA_TESTATA:
         testi = dict.fromkeys(_TESTI_STAMPA, '')
     return testi
+
+
+def _migra_segnaposti(testo):
+    """Il segnaposto [OGGETTO] delle versioni precedenti si chiama ora [DOCUMENTO]."""
+    return testo.replace('[OGGETTO]', '[DOCUMENTO]')
 
 
 def _personalizzazioni(ps):
@@ -221,7 +226,8 @@ def _personalizzazioni(ps):
     res = {}
     for chiave, valori in dati.items():
         if isinstance(valori, dict):
-            res[chiave] = {k: v for k, v in valori.items() if k in _TESTI_STAMPA and isinstance(v, str)}
+            res[chiave] = {k: _migra_segnaposti(v) for k, v in valori.items()
+                           if k in _TESTI_STAMPA and isinstance(v, str)}
     return res
 
 
@@ -237,8 +243,10 @@ def impostazioni_documento(ps, chiave):
         return testi
     for k in _TESTI_STAMPA:
         valore = ps.get(k)
-        if isinstance(valore, str) and valore != _TESTI_PRECEDENTI[k]:
-            testi[k] = valore
+        if isinstance(valore, str):
+            valore = _migra_segnaposti(valore)
+            if valore != _TESTI_PRECEDENTI[k]:
+                testi[k] = valore
     testi.update(_personalizzazioni(ps).get(chiave, {}))
     return testi
 
@@ -293,7 +301,7 @@ def piede_con_firme(testi):
 
 
 def titolo_documento(chiave):
-    """Titolo del documento `chiave` (valore di [OGGETTO]); stringa vuota se sconosciuto."""
+    """Titolo del documento `chiave` (valore di [DOCUMENTO]); stringa vuota se sconosciuto."""
     return dict(_DOCUMENTI_STAMPA).get(chiave, '')
 
 
@@ -346,6 +354,8 @@ STILI_ATTI_CONTABILI = frozenset((
 _FONT_TESTATA = 'Liberation Sans Narrow'
 _HTXT_PREDEFINITO = 8.0
 _HTXT_ANALISI = 9.0
+# Dimensione fissa di "realizzato con LeenO:" (parte sinistra del piè di pagina), in tutti gli elaborati.
+_HTXT_REALIZZATO = 5.0
 
 _ATTI_CONTABILI = ('LIBRETTO', 'REGISTRO', 'SAL', 'CDP')
 
@@ -385,7 +395,7 @@ def dimensione_testata(chiave):
 
 def titolo_a_schermo(chiave, oDoc):
     """
-    Titolo del documento a schermo ([OGGETTO]): dipende dalle colonne visibili del suo foglio,
+    Titolo del documento a schermo ([DOCUMENTO]): dipende dalle colonne visibili del suo foglio,
     come prima di MENU_sistema_pagine ('Incidenza MdO', 'Quadro di Raffronto'...).
     Se il foglio manca ripiega su titolo_documento.
     """
@@ -427,12 +437,24 @@ def testata_a_schermo(testi, valori, chiave):
     return t
 
 
+def _altezza_paragrafi(oText, contenuto, vuoti):
+    """
+    Altezza dei caratteri paragrafo per paragrafo: `contenuto` per quelli con testo, `vuoti` per
+    quelli vuoti. Con le firme le righe vuote che riempiono la parte sinistra del piè di pagina
+    hanno l'altezza delle altre parti, cosi' il testo resta sulla stessa linea.
+    """
+    paragrafi = oText.createEnumeration()
+    while paragrafi.hasMoreElements():
+        paragrafo = paragrafi.nextElement()
+        paragrafo.CharHeight = contenuto if paragrafo.String.strip() else vuoti
+
+
 def scrivi_testata_stile(oDoc, oAktPage, testata, htxt, con_firme):
     """
     Scrive nello stile di pagina intestazione e piè di pagina `testata` (vedi testata_a_schermo)
     con font _FONT_TESTATA e dimensione `htxt`; [PAGINA] e [PAGINE] diventano campi numerici.
-    Con le firme tutto il piè di pagina ha la stessa dimensione, altrimenti le righe delle tre
-    parti non si allineano; senza firme la parte sinistra resta a meta' dimensione, come prima.
+    "realizzato con LeenO:" (parte sinistra) e' sempre di _HTXT_REALIZZATO punti; con le firme le
+    sue righe vuote hanno la dimensione delle altre parti, altrimenti le righe non si allineano.
     """
     oHeader = oAktPage.RightPageHeaderContent
     for oTesto, chiave in ((oHeader.LeftText, 'intSx'), (oHeader.CenterText, 'intCenter'),
@@ -444,14 +466,14 @@ def scrivi_testata_stile(oDoc, oAktPage, testata, htxt, con_firme):
     oAktPage.RightPageHeaderContent = oHeader
 
     oFooter = oAktPage.RightPageFooterContent
-    dimensioni = (htxt if con_firme else htxt * 0.5, htxt, htxt)
-    for oTesto, chiave, dimensione in ((oFooter.LeftText, 'ppSx', dimensioni[0]),
-                                       (oFooter.CenterText, 'ppCenter', dimensioni[1]),
-                                       (oFooter.RightText, 'ppDx', dimensioni[2])):
+    for oTesto, chiave in ((oFooter.LeftText, 'ppSx'), (oFooter.CenterText, 'ppCenter'),
+                           (oFooter.RightText, 'ppDx')):
         oTesto.Text.String = testata[chiave]
         oTesto.Text.Text.CharFontName = _FONT_TESTATA
-        oTesto.Text.Text.CharHeight = dimensione
+        oTesto.Text.Text.CharHeight = _HTXT_REALIZZATO if chiave == 'ppSx' else htxt
         SheetUtils.paginationFields(oDoc, oTesto.Text)
+        if chiave == 'ppSx' and con_firme:
+            _altezza_paragrafi(oTesto.Text, _HTXT_REALIZZATO, htxt)
     oAktPage.RightPageFooterContent = oFooter
 
 
@@ -668,7 +690,7 @@ _DLG_IMPOSTAZIONI_STAMPA = (
 
 # Segnaposto con il pulsante nel dialogo (controllo 'chip_<NOME>'), promemoria e nota per i
 # documenti senza intestazione.
-_SEGNAPOSTI_CHIP = ('COMMITTENTE', 'PROGETTO', 'OGGETTO', 'SAL', 'FILE', 'FIRME', 'PAGINA', 'PAGINE')
+_SEGNAPOSTI_CHIP = ('COMMITTENTE', 'PROGETTO', 'DOCUMENTO', 'SAL', 'FILE', 'FIRME', 'PAGINA', 'PAGINE')
 _LEGENDA_SEGNAPOSTI = 'Segnaposto: un clic inserisce il codice nel campo attivo.'
 _NOTA_SENZA_TESTATA = ('Il Certificato di Pagamento riporta i propri dati nel corpo: '
                        'nessuna intestazione e nessun piè di pagina.')

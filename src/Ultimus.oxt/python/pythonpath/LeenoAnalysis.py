@@ -330,19 +330,9 @@ def MENU_impagina_analisi():
     if oSheet.Name != 'Analisi di Prezzo':
         return
 
-    # Calcola l'ultima riga utilizzata
-    last_row = SheetUtils.getLastUsedRow(oSheet) + 1
-
-    # Rimuovi tutte le interruzioni di pagina manuali
-    oSheet.removeAllManualPageBreaks()
-
-    # Imposta una nuova interruzione di pagina dopo ogni sezione individuata
-    for row in range(1, last_row):
-        cell = oSheet.getCellByPosition(0, row)
-        if cell.String == '----':
-            next_cell = oSheet.getCellByPosition(0, row + 2)
-            if next_cell.CellStyle != 'Ultimus_centro':
-                next_cell.Rows.IsStartOfNewPage = True
+    # interruzioni di pagina dopo ogni scheda: definizione unica nel motore di impaginazione
+    import LeenoPagina
+    LeenoPagina.imposta_interruzioni_analisi(oSheet)
 
 ########################################################################
 

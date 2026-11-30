@@ -1,7 +1,11 @@
 import ast
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estrai_sorgente import carica
 
 PYTHONPATH_DIR = Path(__file__).resolve().parent.parent / "src/Ultimus.oxt/python/pythonpath"
 PYLEENO = PYTHONPATH_DIR / "pyleeno.py"
@@ -51,8 +55,9 @@ class TestAreaStampaCdP(unittest.TestCase):
         uno = MagicMock()
         uno.createUnoStruct.side_effect = lambda _: MagicMock()
         ns = {"LeenoUtils": leeno_utils, "SheetUtils": sheet_utils, "uno": uno, "LS": MagicMock()}
-        _compila(PYLEENO, "set_area_stampa", ns)
-        ns["set_area_stampa"]()
+        ns = carica(PAGINA, ("area_stampa", "configura_area_stampa"),
+                    ("_FOGLI_CON_TITOLI", "_FOGLI_SENZA_TITOLI", "_RIGA_TITOLI", "_ALTEZZA_RIGA_TITOLI"), ns)
+        ns["configura_area_stampa"](oSheet, oDoc=oDoc)
         return oSheet, leeno_utils
 
     def test_area_di_stampa_coincide_con_l_area_dati_dell_ultimo_cdp(self):

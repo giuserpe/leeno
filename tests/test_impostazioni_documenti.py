@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoSettings.py"
 CONFIG = ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoConfig.py"
 
-FUNZIONI = ("testi_predefiniti", "_personalizzazioni", "impostazioni_documento", "senza_firme",
+FUNZIONI = ("testi_predefiniti", "_migra_segnaposti", "_personalizzazioni", "impostazioni_documento", "senza_firme",
             "ha_firme", "piede_con_firme", "aggiorna_impostazioni_documenti")
 COSTANTI = ("_DOCUMENTI_STAMPA", "_DOCUMENTI_SENZA_TESTATA", "_DOCUMENTI_CON_FIRME", "_TESTI_STAMPA",
             "_TESTI_PRECEDENTI", "_PRINTSETTINGSITEMS", "_FIRME_TESTO", "_SEGNAPOSTO_FIRME", "_PARTI_PIEDE")
@@ -51,14 +51,14 @@ class TestPredefiniti(unittest.TestCase):
         for chiave in ("COMPUTO", "VARIANTE", "ELENCO", "ANALISI"):
             with self.subTest(chiave=chiave):
                 self.assertEqual(self.ns["testi_predefiniti"](chiave), {
-                    "intSx": "Committente: [COMMITTENTE]", "intCenter": "[PROGETTO]", "intDx": "[OGGETTO]",
+                    "intSx": "Committente: [COMMITTENTE]", "intCenter": "[PROGETTO]", "intDx": "[DOCUMENTO]",
                     "ppSx": "realizzato con LeenO: [FILE]", "ppCenter": "",
                     "ppDx": "Pagina [PAGINA] di [PAGINE]"})
 
     def test_atti_contabili_riportano_il_numero_del_sal(self):
         for chiave in ("LIBRETTO", "REGISTRO", "SAL"):
             with self.subTest(chiave=chiave):
-                self.assertEqual(self.ns["testi_predefiniti"](chiave)["intDx"], "[OGGETTO] n. [SAL]")
+                self.assertEqual(self.ns["testi_predefiniti"](chiave)["intDx"], "[DOCUMENTO] n. [SAL]")
 
     def test_firme_solo_nel_libretto_per_impostazione_predefinita(self):
         con_firme = [c for c in self.chiavi if self.ns["ha_firme"](self.ns["testi_predefiniti"](c))]

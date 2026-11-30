@@ -369,7 +369,20 @@
                         
             <tr>
                 <td class="col-name"><a href="https://dev.leeno.org/index.php/s/jLnxqWRzSD7MqFB/download?path=&files=
-/download?path=&files=LeenO-3.26.0.189-TESTING-20261129.oxt">LeenO-3.26.0.189-TESTING-20261129.oxt</a> <span class="badge">ULTIMA</span></td>
+/download?path=&files=LeenO-3.26.0.191-TESTING-20261201.oxt">LeenO-3.26.0.191-TESTING-20261201.oxt</a> <span class="badge">ULTIMA</span></td>
+                <td class="col-dim">4.6MB</td>
+                <td class="col-extra">2026-11-30 23:02</td>
+                <td style="text-align: right;">
+                    <a href="https://dev.leeno.org/index.php/s/jLnxqWRzSD7MqFB/download?path=&files=
+/download?path=&files=LeenO-3.26.0.191-TESTING-20261201.oxt" class="btn-download-link" download>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Scarica
+                    </a>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-name"><a href="https://dev.leeno.org/index.php/s/jLnxqWRzSD7MqFB/download?path=&files=
+/download?path=&files=LeenO-3.26.0.189-TESTING-20261129.oxt">LeenO-3.26.0.189-TESTING-20261129.oxt</a> </td>
                 <td class="col-dim">4.6MB</td>
                 <td class="col-extra">2026-11-29 18:31</td>
                 <td style="text-align: right;">
@@ -419,19 +432,6 @@
                     </a>
                 </td>
             </tr>
-            <tr>
-                <td class="col-name"><a href="https://dev.leeno.org/index.php/s/jLnxqWRzSD7MqFB/download?path=&files=
-/download?path=&files=LeenO-3.26.0.185-TESTING-20261121.oxt">LeenO-3.26.0.185-TESTING-20261121.oxt</a> </td>
-                <td class="col-dim">4.4MB</td>
-                <td class="col-extra">2026-11-21 16:53</td>
-                <td style="text-align: right;">
-                    <a href="https://dev.leeno.org/index.php/s/jLnxqWRzSD7MqFB/download?path=&files=
-/download?path=&files=LeenO-3.26.0.185-TESTING-20261121.oxt" class="btn-download-link" download>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Scarica
-                    </a>
-                </td>
-            </tr>
                     </tbody>
                 </table>
             </div>
@@ -452,6 +452,29 @@
                     <tbody>
                         
             <tr>
+                <td>2026-11-30 23:06</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/3c09014c61ba94f0687ac28758fe9672931821e1" target="_blank" rel="noopener"><code>3c09014</code></a></td>
+                <td class="commit-msg">chore(release): aggiorna la versione a 3.26.0.191-TESTING-20261201</td>
+            </tr>
+            <tr>
+                <td>2026-11-30 22:33</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/96eea6149206069b4bac8f92cbd9cfa0f87d0e05" target="_blank" rel="noopener"><code>96eea61</code></a></td>
+                <td class="commit-msg">feat(pdf): elaborati A4, aree e salti pagina come MENU_sistema_pagine, tavole fisse, attesa non modale
+
+- segnaposto [OGGETTO] rinominato [DOCUMENTO]; i testi salvati si migrano in lettura e le
+  copertine con [OGGETTO] continuano a funzionare
+- DlgEsportazionePdf: il numero di tavola e' un testo fisso (01-11), non piu' un campo
+  modificabile ne' una impostazione salvata
+- tutti gli elaborati A4 verticale, solo il Quadro di Raffronto A4 orizzontale
+- area di stampa, riga da ripetere e salti pagina: definizione unica in LeenoPagina
+  (area_stampa, configura_area_stampa, imposta_interruzioni_analisi), usata anche da
+  set_area_stampa; l'Elenco Prezzi nel PDF arriva alla colonna G come a schermo
+- 'realizzato con LeenO:' sempre di 5 pt, anche con le firme (Libretto, Registro)
+- dialogo di attesa non modale e senza thread, chiuso sempre alla fine; pompa_eventi tra gli elaborati
+- adattaAltezzaRiga(all=True) sulle copie, dopo l'impaginazione e prima delle interruzioni
+- manuale, tracking e lezioni aggiornati per il segnaposto</td>
+            </tr>
+            <tr>
                 <td>2026-11-30 18:07</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/3aee1ffb057963adb4d63c532d392d365b083419" target="_blank" rel="noopener"><code>3aee1ff</code></a></td>
                 <td class="commit-msg">feat(scorciatoie): aggiungi zoom ottimale e descrizioni chiare
@@ -460,23 +483,6 @@ Associa Ctrl+Shift+Z allo zoom ottimale della vista corrente e aggiungi
 descrizioni esplicite per le scorciatoie nel foglio dedicato.
 Aggiorna la documentazione della skill e porta la versione di testing
 alla 3.26.0.190.</td>
-            </tr>
-            <tr>
-                <td>2026-11-29 21:31</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/f9d840911f782e3e58f00335805912a419f0a950" target="_blank" rel="noopener"><code>f9d8409</code></a></td>
-                <td class="commit-msg">docs: manuale rev2.28 — stampa/PDF e dialoghi esportazione
-
-- Capitolo MANIPOLAZIONI FINALI E STAMPA: nuovi dialoghi Impostazioni
-  stampa / PDF ed Esportazione documenti PDF (SAL, Variante, LLFF, …)
-- Rimossa la documentazione del sottomenu STAMPA legacy e del vecchio
-  I metodo; aggiornati screenshot (Figure 32–33)
-- MENU_sistema_pagine e opzioni di esportazione allineati al codice
-- Rigenerati MAPPA_SEZIONI.md e TRACKING_MANUALE.md</td>
-            </tr>
-            <tr>
-                <td>2026-11-29 18:32</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/beeaa0930bfb8c2a8c2d6b8511c0635346b74be0" target="_blank" rel="noopener"><code>beeaa09</code></a></td>
-                <td class="commit-msg">feat(version): update version to 3.26.0.189-TESTING-20261129</td>
             </tr>
                     </tbody>
                 </table>
@@ -500,8 +506,8 @@ alla 3.26.0.190.</td>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>Generato automaticamente il 2026-11-30 18:07 UTC</p>
-                <p>Build Commit: <code>3aee1ff</code> — Server: GitHub Actions</p>
+                <p>Generato automaticamente il 2026-11-30 23:07 UTC</p>
+                <p>Build Commit: <code>3c09014</code> — Server: GitHub Actions</p>
             </div>
         </div>
     </footer>

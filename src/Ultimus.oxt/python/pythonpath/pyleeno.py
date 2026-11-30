@@ -1788,6 +1788,21 @@ def _primaCella(IDcol=0, IDrow=0):
 ########################################################################
 
 
+def zoom_ottimale(oDoc=None):
+    '''
+    Applica lo zoom ottimale alla vista corrente (adatta la selezione).
+    oDoc     { opzionale } : documento target; se None usa getDocument()
+    '''
+    oDoc = LeenoUtils.resolve_document(oDoc)
+    if not oDoc or not oDoc.CurrentController:
+        return
+    # com.sun.star.view.DocumentZoomType.OPTIMAL
+    oDoc.CurrentController.ZoomType = 0
+
+
+########################################################################
+
+
 def ordina_col(ncol):
     '''
     ncol { integer } : indice della colonna (0-based) su cui eseguire l'ordinamento.

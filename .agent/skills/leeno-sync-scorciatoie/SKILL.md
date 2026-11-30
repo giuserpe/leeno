@@ -13,6 +13,7 @@ Questa skill permette di mantenere allineata la documentazione delle scorciatoie
 ## Quando usarla
 - Dopo aver aggiunto, rimosso o modificato una scorciatoia in `Accelerators.xcu`.
 - Dopo aver cambiato il titolo o la descrizione di un comando in `Addons.xcu`.
+- Quando una scorciatoia produce una descrizione poco chiara o incompleta (es. "Hl") e richiede una voce in `CUSTOM_DESCRIPTIONS`.
 - Dopo aver aggiunto o modificato un uso di `GetModifiers()` in un file Python del progetto (vedi sotto: non solo `Accelerators.xcu`).
 - Prima di ogni rilascio ufficiale, per garantire che l'utente veda informazioni corrette.
 
@@ -25,13 +26,26 @@ python .agent/skills/leeno-sync-scorciatoie/scripts/sync_shortcuts.py
 
 ## Cosa fa lo script
 1. **Analisi**: Legge `Accelerators.xcu` per identificare le macro associate ai tasti.
-2. **Mapping**: Cerca i nomi leggibili dei comandi in `Addons.xcu`.
+2. **Risoluzione descrizioni**:
+   - Verifica prima la presenza nel dizionario `CUSTOM_DESCRIPTIONS` in `sync_shortcuts.py` (per comandi specifici, macro con parametri o privi di titolo nei menu).
+   - In subordine, cerca il titolo corrispondente in `Addons.xcu`.
+   - Se assente, applica un fallback pulito derivato dal nome della funzione senza parametri query.
 3. **Aggiornamento Template**:
    - Decomprime temporaneamente `Computo_LeenO.ods`.
    - Modifica `content.xml` per rigenerare la tabella dei tasti nel foglio "Scorciatoie".
    - Riorganizza le righe per categoria (CTRL, SHIFT, CTRL+SHIFT, ALT, Combinazioni toolbar + tastiera).
    - Ricomprime il pacchetto ODS.
 4. **Backup**: Crea automaticamente una copia `.bak` del template prima di sovrascriverlo.
+
+## Gestione descrizioni esplicite (CUSTOM_DESCRIPTIONS)
+
+Diversi comandi associati a scorciatoie da tastiera in `Accelerators.xcu` non hanno una voce corrispondente in `Addons.xcu`, oppure utilizzano parametri query (es. script Basic con `?language=Basic&location=application`) o nomi interni sintetici (come `pyleeno.MENU_hl` o `pyleeno.vai_a_S2`) che genererebbero etichette criptiche per l'utente finale.
+
+Per questi comandi, `sync_shortcuts.py` definisce il dizionario `CUSTOM_DESCRIPTIONS`:
+- Chiave: nome pulito della macro (es. `pyleeno.MENU_hl`, `Finale.Prepara_un_Doc_per_la_stampa`) oppure URL completo del comando.
+- Valore: descrizione in italiano, chiara e comprensibile per l'utente del foglio di calcolo.
+
+Quando si introduce una nuova scorciatoia in `Accelerators.xcu` o si rileva una descrizione poco descrittiva, aggiungere o perfezionare la voce nel dizionario prima di eseguire lo script.
 
 ## Copertura di `GetModifiers()` oltre `Accelerators.xcu`
 

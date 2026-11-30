@@ -16,6 +16,27 @@ TEMPLATE_FILE = os.path.join(BASE_DIR, "template", "leeno", "Computo_LeenO.ods")
 # Temporary working directory inside the repo (standard practice for LeenO tools)
 TEMP_DIR = os.path.join(REPO_ROOT, "temp_sync_shortcuts")
 
+# Descrizioni esplicite per comandi che non hanno un'etichetta parlante in Addons.xcu
+# o la cui descrizione di fallback automatica risulterebbe criptica o incompleta.
+CUSTOM_DESCRIPTIONS = {
+    'pyleeno.MENU_hl': 'Converti testo cella in collegamento ipertestuale (file, web, email)',
+    'pyleeno.vai_a_S2': 'Vai al foglio Situazione Contabile (S2)',
+    'pyleeno.MENU_taglia_x': 'Taglia selezione (senza formattazione)',
+    'pyleeno.MENU_undo': 'Annulla ultima operazione (Undo veloce)',
+    'pyleeno.MENU_redo': 'Ripristina operazione annullata (Redo veloce)',
+    'pyleeno.vai_a_Scorciatoie': 'Vai al foglio Scorciatoie (guida rapida)',
+    'pyleeno.scelta_viste': 'Gestione e scelta viste del foglio (Viste)',
+    'LeenoBasicBridge.Rinumera_TUTTI_Capitoli2': 'Rinumera capitoli/sottocapitoli e aggiorna subtotali',
+    'pyleeno.MENU_colora_intera_voce': 'Colora intera voce con il colore della cella attiva',
+    'pyleeno.MENU_numera_colonna': 'Inserisci/rimuovi numeri colonna guida',
+    'pyleeno.MENU_filtro_descrizione': 'Filtra e raggruppa voci per testo nella descrizione',
+    'pyleeno.MENU_copia_sorgente_per_git': 'Copia sorgenti nel repo locale e avvia interfaccia Git (DEV)',
+    'Finale.Prepara_un_Doc_per_la_stampa': 'Prepara documento per la stampa (anteprima e impaginazione)',
+    'pyleeno.MENU_avvia_IDE': 'Apri codice sorgente nell\'IDE esterno (DEV)',
+    'pyleeno.zoom_ottimale': 'Zoom ottimale sulla selezione corrente',
+    'pyleeno.paste_smart': 'Incolla speciale multi-rigo (crea righe di misura automatiche)',
+}
+
 # We dynamically register all namespaces later, but we need these for XPath queries in this script
 NS = {
     'oor': 'http://openoffice.org/2001/registry',
@@ -98,8 +119,16 @@ def sync():
     for s in accel_shortcuts:
         name, cmd = s['name'], s['cmd']
         readable = format_shortcut_name(name)
-        desc = labels.get(cmd, cmd.split('.')[-1].replace('MENU_', '').replace('_', ' ').capitalize())
         macro = cmd.replace("service:org.giuseppe-vizziello.leeno.dispatcher?", "").replace("vnd.sun.star.script:UltimusFree2.", "").split('?')[0]
+        if macro in CUSTOM_DESCRIPTIONS:
+            desc = CUSTOM_DESCRIPTIONS[macro]
+        elif cmd in CUSTOM_DESCRIPTIONS:
+            desc = CUSTOM_DESCRIPTIONS[cmd]
+        elif cmd in labels:
+            desc = labels[cmd]
+        else:
+            clean_cmd = cmd.split('?')[0]
+            desc = clean_cmd.split('.')[-1].replace('MENU_', '').replace('_', ' ').capitalize()
 
         target = 'OTHER'
         if 'MOD1' in name and 'SHIFT' in name: target = 'CTRL+SHIFT'

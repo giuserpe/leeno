@@ -276,6 +276,12 @@
                     </prop>
                 </node>
                 <!-- CTRL-SHIFT-Z -->
+                <node oor:name="Z_SHIFT_MOD1"
+                      oor:op="replace">
+                    <prop oor:name="Command">
+                        <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.zoom_ottimale</value>
+                    </prop>
+                </node>
                 <!-- CTRL-SHIFT-9 -->
                 <!-- CTRL-ALT-V -->
                 <node oor:name="V_MOD1_MOD2"

@@ -1069,9 +1069,11 @@ def annota_categorie_voci(oSheet=None, lrow=None):
         # num_cat = sotto_cat_num or cat_num or super_cat_num
 
         # Annota nei campi del primo rigo della voce (start_row)
-        oSheet.getCellByPosition(2, start_row).String = "[" + str_titoli + "]"
-        if ver_tmpl >= 219:
-            oSheet.getCellByPosition(2, start_row).CellStyle = "Comp-Bianche sopraS"
+        # solo se la cella sottostante ha stile che inizia per "Comp-Bianche in mezzo Descr"
+        if oSheet.getCellByPosition(2, start_row + 1).CellStyle.startswith("Comp-Bianche in mezzo Descr"):
+            oSheet.getCellByPosition(2, start_row).String = "[" + str_titoli + "]"
+            if ver_tmpl >= 219:
+                oSheet.getCellByPosition(2, start_row).CellStyle = "Comp-Bianche sopraS"
         # oSheet.getCellByPosition(1, start_row).String = num_cat
 
         row = LeenoSheetUtils.prossimaVoce(oSheet, start_row, 1)

@@ -17,7 +17,6 @@ import LeenoSettings
 import LeenoPagina
 import LeenoSheetUtils
 import LeenoConfig
-import LeenoDialogs as DLG
 
 
 _EXPORTSETTINGSITEMS = (
@@ -543,25 +542,32 @@ _MESSAGGIO_ATTESA = "L'operazione potrebbe richiedere qualche minuto. Elaborati 
 
 def _eseguiConAttesa(lavori):
     """
-    Esegue i lavori mostrando il dialogo di attesa, cosi' l'utente non crede che il programma si sia bloccato.
-    Il dialogo e' non modale: si disegna subito, tra un lavoro e l'altro lascia a LibreOffice il tempo di
-    ridisegnarsi e viene sempre chiuso alla fine, anche in caso di errore.
+    Esegue i lavori mostrando l'avanzamento nella barra di stato (indicatore di stato del documento),
+    come il resto di LeenO: si ridisegna a ogni aggiornamento, quindi l'utente vede che il programma lavora.
+    L'indicatore viene sempre chiuso alla fine, anche in caso di errore.
     lavori: lista di (nome, funzione); una funzione che ritorna False o solleva un errore e' un lavoro fallito.
     Ritorna i nomi dei lavori falliti.
     """
     fallite = []
-    oAttesa = DLG.attesa_apri(_MESSAGGIO_ATTESA)
+    indicator = LeenoUtils.getDocument().getCurrentController().getStatusIndicator()
+    if indicator:
+        indicator.start(_MESSAGGIO_ATTESA, len(lavori))
     try:
-        for nome, funzione in lavori:
+        for n, (nome, funzione) in enumerate(lavori):
+            if indicator:
+                indicator.Text = 'Esportazione PDF %d di %d: %s...' % (n + 1, len(lavori), nome)
+                indicator.Value = n
             try:
                 if funzione() is False:
                     fallite.append(nome)
             except Exception as _exc:
                 LeenoUtils.log_errore('MENU_Pdf: esportazione ' + nome, _exc)
                 fallite.append(nome)
-            DLG.pompa_eventi()
+        if indicator:
+            indicator.Value = len(lavori)
     finally:
-        DLG.attesa_chiudi(oAttesa)
+        if indicator:
+            indicator.end()
     return fallite
 
 

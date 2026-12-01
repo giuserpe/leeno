@@ -12,9 +12,9 @@ La proprietà del page style `PrintAnnotations` controlla solo l'elenco testuale
 
 - su un documento temporaneo usa-e-getta (come `nDoc` in `pdfExport()`): rimuovere le annotazioni con `Annotations.removeByIndex()` prima dell'export, nessun ripristino necessario.
 
-## Dialogo di attesa: non modale e senza thread
+## Avanzamento: indicatore di stato, non un dialogo
 
-`DLG.attesa_apri` mostra `DlgAttesa` con `setVisible(True)` e lo disegna subito con `processEventsToIdle`; `DLG.attesa_chiudi` lo chiude e lo rilascia sempre (blocco `finally`). Il vecchio schema, `execute()` modale in un thread mentre il thread principale lavora, lasciava il dialogo grigio e vuoto (il thread principale non lascia ridisegnare) e, se l'elaborazione finiva prima dell'`execute()`, un dialogo che nessuno chiudeva piu'. Tra un elaborato e l'altro si chiama `DLG.pompa_eventi()`. Dentro `storeToURL` la finestra non si ridisegna comunque.
+`_eseguiConAttesa` mostra l'avanzamento con `getStatusIndicator()` del documento (`start`, `Text`, `Value`, `end`, chiuso sempre in `finally`), come il resto di LeenO. Lo schema `dlg_attesa()` + `attesa().start()` (`execute()` modale in un thread mentre il thread principale lavora) lasciava il dialogo grigio e vuoto, perche' il thread principale non lascia ridisegnare, e, se l'elaborazione finiva prima dell'`execute()`, un dialogo che nessuno chiudeva piu'. Dentro `storeToURL` la finestra non si ridisegna comunque.
 
 ## Formato, area di stampa e altezza righe sulla copia
 

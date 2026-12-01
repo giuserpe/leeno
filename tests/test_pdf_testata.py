@@ -588,50 +588,47 @@ class TestSalFinale(unittest.TestCase):
 
 
 class TestAttesa(unittest.TestCase):
-    """Dialogo di attesa durante la produzione dei PDF: non modale, aperto prima e chiuso sempre alla fine."""
+    """Avanzamento della produzione dei PDF nella barra di stato: sempre chiuso alla fine."""
 
     def setUp(self):
         self.ns = _carica_pdf()
-        self.dlg = self.ns["DLG"]
-        self.attesa = self.dlg.attesa_apri.return_value
+        self.leeno_utils = self.ns["LeenoUtils"]
+        self.indicator = self.leeno_utils.getDocument.return_value.getCurrentController.return_value.getStatusIndicator.return_value
 
-    def test_dialogo_mostrato_e_chiuso_a_lavori_finiti(self):
+    def test_indicatore_aperto_con_il_numero_di_lavori_e_chiuso_alla_fine(self):
         eseguiti = []
         fallite = self.ns["_eseguiConAttesa"]([("A", lambda: eseguiti.append("A")), ("B", lambda: eseguiti.append("B"))])
         self.assertEqual((eseguiti, fallite), (["A", "B"], []))
-        self.dlg.attesa_apri.assert_called_once()
-        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
+        self.indicator.start.assert_called_once_with(
+            "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione...", 2)
+        self.indicator.end.assert_called_once_with()
 
-    def test_il_dialogo_e_aperto_prima_del_primo_lavoro_e_chiuso_dopo_l_ultimo(self):
-        ordine = []
-        self.dlg.attesa_apri.side_effect = lambda m: ordine.append("apri") or self.attesa
-        self.dlg.attesa_chiudi.side_effect = lambda d: ordine.append("chiudi")
-        self.ns["_eseguiConAttesa"]([("A", lambda: ordine.append("A")), ("B", lambda: ordine.append("B"))])
-        self.assertEqual(ordine, ["apri", "A", "B", "chiudi"])
+    def test_testo_e_avanzamento_per_ogni_elaborato(self):
+        testi = []
+        valori = []
 
-    def test_tra_un_lavoro_e_l_altro_lascia_ridisegnare_la_finestra(self):
-        self.ns["_eseguiConAttesa"]([("A", lambda: None), ("B", lambda: None), ("C", lambda: None)])
-        self.assertEqual(self.dlg.pompa_eventi.call_count, 3)
+        def lavoro():
+            testi.append(self.indicator.Text)
+            valori.append(self.indicator.Value)
+        self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lavoro), ("Variante", lavoro)])
+        self.assertEqual(testi, ["Esportazione PDF 1 di 2: Elenco Prezzi...", "Esportazione PDF 2 di 2: Variante..."])
+        self.assertEqual(valori, [0, 1])
+        self.assertEqual(self.indicator.Value, 2)  # finito
 
-    def test_senza_thread_ne_dialogo_modale(self):
+    def test_nessuna_finestra_modale_ne_thread(self):
         self.ns["_eseguiConAttesa"]([("A", lambda: None)])
-        self.dlg.attesa.assert_not_called()  # il vecchio thread con execute() non si usa piu'
-        self.dlg.dlg_attesa.assert_not_called()
+        self.ns["DLG"].assert_not_called()
+        self.assertEqual(self.ns["DLG"].mock_calls, [])
 
-    def test_messaggio_statico_di_attesa(self):
-        self.ns["_eseguiConAttesa"]([("Elenco Prezzi", lambda: None), ("Variante", lambda: None)])
-        self.dlg.attesa_apri.assert_called_once_with(
-            "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione...")
-
-    def test_errore_o_esito_falso_segnalati_e_dialogo_chiuso(self):
+    def test_errore_o_esito_falso_segnalati_e_indicatore_chiuso(self):
         def guasto():
             raise RuntimeError("x")
         fallite = self.ns["_eseguiConAttesa"]([("A", guasto), ("B", lambda: False), ("C", lambda: True)])
         self.assertEqual(fallite, ["A", "B"])
-        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
-        self.ns["LeenoUtils"].log_errore.assert_called_once()
+        self.indicator.end.assert_called_once_with()
+        self.leeno_utils.log_errore.assert_called_once()
 
-    def test_dialogo_chiuso_anche_se_il_lavoro_solleva_un_errore_non_gestito(self):
+    def test_indicatore_chiuso_anche_se_il_lavoro_solleva_un_errore_non_gestito(self):
         class Fatale(BaseException):
             pass
 
@@ -639,7 +636,13 @@ class TestAttesa(unittest.TestCase):
             raise Fatale()
         with self.assertRaises(Fatale):
             self.ns["_eseguiConAttesa"]([("A", fatale)])
-        self.dlg.attesa_chiudi.assert_called_once_with(self.attesa)
+        self.indicator.end.assert_called_once_with()
+
+    def test_senza_indicatore_i_lavori_si_eseguono_lo_stesso(self):
+        self.leeno_utils.getDocument.return_value.getCurrentController.return_value.getStatusIndicator.return_value = None
+        eseguiti = []
+        fallite = self.ns["_eseguiConAttesa"]([("A", lambda: eseguiti.append(1))])
+        self.assertEqual((eseguiti, fallite), ([1], []))
 
 
 class TestCopertina(unittest.TestCase):

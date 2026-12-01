@@ -198,43 +198,6 @@ def dlg_attesa(msg=''):
     return oDialogo_attesa
 
 
-def pompa_eventi():
-    '''
-    Lascia a LibreOffice il tempo di ridisegnare le finestre durante un'elaborazione lunga:
-    senza, il dialogo di attesa resta grigio e la finestra risulta "non risponde".
-    '''
-    try:
-        toolkit = LeenoUtils.getComponentContext().ServiceManager.createInstance('com.sun.star.awt.Toolkit')
-        toolkit.processEventsToIdle()
-    except Exception as _exc:
-        LeenoUtils.log_errore('pompa_eventi', _exc)
-
-
-def attesa_apri(msg=''):
-    '''
-    Mostra il dialogo di attesa (non modale, senza thread) con il messaggio msg e lo disegna subito.
-    Va chiuso con attesa_chiudi, anche in caso di errore. Ritorna il dialogo.
-    '''
-    oDlg = dlg_attesa(msg)
-    oModel = oDlg.getModel()
-    oEtichetta = oModel.getByName('Label2')
-    oEtichetta.Label = msg
-    oEtichetta.MultiLine = True
-    oEtichetta.Height = 30  # il messaggio occupa piu' righe
-    oModel.Height = oEtichetta.PositionY + oEtichetta.Height + 8
-    oDlg.setVisible(True)
-    pompa_eventi()
-    return oDlg
-
-
-def attesa_chiudi(oDlg):
-    '''Chiude e rilascia il dialogo aperto da attesa_apri.'''
-    try:
-        oDlg.setVisible(False)
-    finally:
-        oDlg.dispose()
-
-
 class attesa(threading.Thread):
     '''
     avvia il dialogo di attesa

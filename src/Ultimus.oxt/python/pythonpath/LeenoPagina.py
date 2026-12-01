@@ -61,6 +61,8 @@ def applica_stile_pagina(oDoc, oStile, foglio_attivo, ctx, oDocStili=None):
 
     # margini, scala e centratura: definizione unica in LeenoSettings
     LS.set_page_margins(oStile)
+    if nome in LS.STILI_CON_LINEA_PIEDE:
+        LS.set_linea_piede(oStile, oDocStili.StyleFamilies.getByName('PageStyles'))
 
     if nome not in LS.STILI_TESTATA and nome not in LS.STILI_ATTI_CONTABILI:
         return
@@ -202,3 +204,32 @@ def imposta_interruzioni_analisi(oSheet):
             prossima = oSheet.getCellByPosition(0, riga + 2)
             if prossima.CellStyle != 'Ultimus_centro':
                 prossima.Rows.IsStartOfNewPage = True
+
+
+# Colonna della descrizione nell'Elenco Prezzi; tolleranza (1/100 di mm) che evita di superare la
+# larghezza utile per arrotondamenti, perche' la scala "adatta alla larghezza" rimpicciolirebbe la stampa.
+_COLONNA_DESCRIZIONE = 1
+_TOLLERANZA_LARGHEZZA = 20
+
+
+def riempi_larghezza(oSheet, oStile, colonna=_COLONNA_DESCRIZIONE):
+    '''
+    Allarga la colonna della descrizione perche' le colonne visibili dell'area di stampa riempiano la
+    larghezza utile della pagina (larghezza meno margini). Non restringe mai: se le colonne sono gia'
+    piu' larghe, ci pensa la scala automatica. Va applicata alla copia da stampare, non al foglio vivo.
+    Ritorna di quanto ha allargato la colonna (1/100 di mm).
+    '''
+    aree = oSheet.getPrintAreas()
+    if not aree:
+        return 0
+    colonne = oSheet.getColumns()
+    utile = oStile.Width - oStile.LeftMargin - oStile.RightMargin
+    occupata = sum(colonne.getByIndex(i).Width
+                   for i in range(aree[0].StartColumn, aree[0].EndColumn + 1)
+                   if colonne.getByIndex(i).IsVisible)
+    extra = utile - occupata - _TOLLERANZA_LARGHEZZA
+    if extra <= 0:
+        return 0
+    oColonna = colonne.getByIndex(colonna)
+    oColonna.Width = oColonna.Width + extra
+    return extra

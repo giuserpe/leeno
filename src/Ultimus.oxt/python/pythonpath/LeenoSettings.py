@@ -350,6 +350,12 @@ STILI_ATTI_CONTABILI = frozenset((
     'PageStyle_SAL_A4',
 ))
 
+# Stili di pagina il cui piè di pagina e' separato dal corpo da una linea, come nello stile del Computo.
+STILI_CON_LINEA_PIEDE = frozenset((
+    'Page_Style_Libretto_Misure2',
+))
+_STILE_MODELLO_LINEA_PIEDE = 'PageStyle_COMPUTO_A4'
+
 # Font e dimensioni (punti) del testo di intestazione e piè di pagina.
 _FONT_TESTATA = 'Liberation Sans Narrow'
 _HTXT_PREDEFINITO = 8.0
@@ -1099,6 +1105,28 @@ def set_page_margins(oAktPage):
 def set_page_scale(oAktPage):
     """Imposta solo scala automatica e centratura orizzontale dello stile oAktPage."""
     _imposta_proprieta(oAktPage, _PAGINA_SCALA)
+
+
+def set_linea_piede(oAktPage, oStili=None):
+    """
+    Linea fra il corpo e il piè di pagina di oAktPage, uguale a quella dello stile del Computo
+    (se manca o e' nulla, una linea nera sottilissima).
+
+    oStili { UNO | None } : famiglia degli stili di pagina del documento
+    """
+    linea = None
+    try:
+        if oStili is not None:
+            linea = oStili.getByName(_STILE_MODELLO_LINEA_PIEDE).FooterTopBorder
+    except Exception as _exc:
+        LeenoUtils.log_errore('set_linea_piede: stile del Computo', _exc)
+    if linea is None or not (linea.LineWidth or linea.OuterLineWidth):
+        linea = uno.createUnoStruct('com.sun.star.table.BorderLine2')
+        linea.Color = 0
+        linea.LineStyle = 0  # continua
+        linea.LineWidth = 2
+        linea.OuterLineWidth = 2
+    _imposta_proprieta(oAktPage, {'FooterTopBorder': linea})
 
 
 def set_page_borders(oAktPage):

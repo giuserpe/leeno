@@ -377,7 +377,7 @@ def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
                       vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
-                      analisi=False):
+                      analisi=False, riempiLarghezza=False):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -390,6 +390,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     tagliaPaginaVuota: nella copia toglie dall'area di stampa un'ultima pagina fatta di sole righe vuote.
     impagina: nella copia area di stampa, riga da ripetere e salti pagina come MENU_sistema_pagine
         (raffronto: Elenco Prezzi come Quadro di Raffronto o no; analisi: salti pagina fra le schede).
+    riempiLarghezza: nella copia allarga la colonna della descrizione fino a riempire la larghezza della pagina.
     Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale), e sulla
     copia si adatta l'altezza delle righe al contenuto (adattaAltezzaRiga).
     """
@@ -432,6 +433,8 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
             LeenoPagina.configura_area_stampa(nSheet, raffronto, oDoc)
             if analisi:
                 LeenoPagina.imposta_interruzioni_analisi(nSheet)
+        if riempiLarghezza:
+            LeenoPagina.riempi_larghezza(nSheet, oStile)
         if vistaManodopera:
             LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
         try:
@@ -457,7 +460,8 @@ def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio Elenco Prezzi nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'ElencoPrezzi.pdf', 'ELENCO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('ELENCO'),
-                      areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False)
+                      areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False,
+                      riempiLarghezza=True)
 
 
 def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):

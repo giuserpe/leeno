@@ -97,6 +97,20 @@ class TestApplicaStilePagina(unittest.TestCase):
         self.ls.scrivi_testata_stile.assert_called_once_with(
             "doc", stile, {"chiave": "SAL"}, 8.0, False)
 
+    def test_il_libretto_ha_la_linea_sopra_il_piede_come_il_computo(self):
+        self.ls.STILI_CON_LINEA_PIEDE = frozenset(("Page_Style_Libretto_Misure2",))
+        doc = SimpleNamespace(StyleFamilies=SimpleNamespace(
+            getByName=lambda n: "stili-di-pagina" if n == "PageStyles" else None))
+        stile = _stile("Page_Style_Libretto_Misure2")
+        self.ns["applica_stile_pagina"](doc, stile, "CONTABILITA", self.ctx)
+        self.ls.set_linea_piede.assert_called_once_with(stile, "stili-di-pagina")
+
+    def test_gli_altri_stili_non_ricevono_la_linea(self):
+        self.ls.STILI_CON_LINEA_PIEDE = frozenset(("Page_Style_Libretto_Misure2",))
+        for nome in (COMPUTO, SAL, "PageStyle_REGISTRO_A4"):
+            self._applica(nome)
+        self.ls.set_linea_piede.assert_not_called()
+
     def test_foglio_attivo_sceglie_il_documento_dello_stile_condiviso(self):
         self._applica(COMPUTO, foglio="VARIANTE")
         args = self.ls.scrivi_testata_stile.call_args[0]

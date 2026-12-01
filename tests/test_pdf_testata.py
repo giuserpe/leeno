@@ -359,6 +359,27 @@ class TestEsportazione(unittest.TestCase):
         self.sbianca.assert_called_once_with(nSheet)
         self.ns["LeenoUtils"].log_errore.assert_called()
 
+    def test_solo_l_elenco_prezzi_riempie_la_larghezza_della_pagina(self):
+        for fn, atteso in (("PdfElencoPrezzi", True), ("PdfQuadroRaffronto", False), ("PdfComputoMetrico", False),
+                           ("PdfVariante", False), ("PdfAnalisiPrezzo", False)):
+            with self.subTest(fn):
+                self.sheet_utils.pdfExport.reset_mock()
+                self.pagina.riempi_larghezza.reset_mock()
+                self.ns[fn]("c", 1)
+                copia, nSheet, stile = self._copia_preparata(("PageStyle_Elenco Prezzi",))
+                if atteso:
+                    self.pagina.riempi_larghezza.assert_called_once_with(nSheet, stile)
+                else:
+                    self.pagina.riempi_larghezza.assert_not_called()
+
+    def test_la_larghezza_si_adatta_prima_dell_altezza_righe(self):
+        ordine = []
+        self.pagina.riempi_larghezza.side_effect = lambda *a: ordine.append("larghezza")
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = lambda *a, **k: ordine.append("altezza")
+        self.ns["PdfElencoPrezzi"]("c", 2)
+        self._copia_preparata(("PageStyle_Elenco Prezzi",))
+        self.assertEqual(ordine, ["larghezza", "altezza"])  # una descrizione piu' larga va a capo meno
+
     def test_i_numeri_di_tavola_vengono_dalla_costante_fissa(self):
         sorgente = (PYTHONPATH_DIR / "LeenoPdf.py").read_text(encoding="utf-8")
         self.assertNotIn("es['np", sorgente)

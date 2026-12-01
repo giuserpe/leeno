@@ -71,8 +71,10 @@ def _pagina(ultima=100):
     sheet_utils.getLastUsedColumn.return_value = 9
     uno = MagicMock()
     uno.createUnoStruct.side_effect = lambda _n: SimpleNamespace()
-    return carica(PAGINA, ("imposta_a4", "area_stampa", "configura_area_stampa", "imposta_interruzioni_analisi"),
-                  ("_A4", "_FOGLI_CON_TITOLI", "_FOGLI_SENZA_TITOLI", "_RIGA_TITOLI", "_ALTEZZA_RIGA_TITOLI"),
+    return carica(PAGINA, ("imposta_a4", "area_stampa", "configura_area_stampa", "imposta_interruzioni_analisi",
+                   "riempi_larghezza"),
+                  ("_A4", "_FOGLI_CON_TITOLI", "_FOGLI_SENZA_TITOLI", "_RIGA_TITOLI", "_ALTEZZA_RIGA_TITOLI",
+                   "_COLONNA_DESCRIZIONE", "_TOLLERANZA_LARGHEZZA"),
                   {"SheetUtils": sheet_utils, "LeenoUtils": MagicMock(), "LS": MagicMock(), "uno": uno})
 
 
@@ -161,6 +163,100 @@ class TestConfiguraAreaStampa(unittest.TestCase):
         f = FoglioFinto("CONTABILITA")
         self.assertFalse(self.configura(f, None, oDoc))
         self.assertEqual(f.stampa, [])
+
+
+class Colonna:
+    def __init__(self, larghezza, visibile=True):
+        self.Width, self.IsVisible = larghezza, visibile
+
+
+class FoglioColonne:
+    def __init__(self, colonne, area=(0, 6)):
+        self.colonne = colonne
+        self.aree = [SimpleNamespace(StartColumn=area[0], EndColumn=area[1])] if area else []
+
+    def getPrintAreas(self):
+        return tuple(self.aree)
+
+    def getColumns(self):
+        return SimpleNamespace(getByIndex=lambda i: self.colonne[i])
+
+
+class TestRiempiLarghezza(unittest.TestCase):
+    """Elenco Prezzi: la colonna della descrizione si allarga fino a riempire la larghezza utile."""
+
+    def setUp(self):
+        self.riempi = _pagina()["riempi_larghezza"]
+        self.stile = SimpleNamespace(Width=21000, LeftMargin=1000, RightMargin=1000)  # utile 19000
+
+    def _elenco(self):
+        # A 1.6 cm, B 10 cm (descrizione), C 1.5 cm, D-G: una visibile da 1.6 cm e le altre nascoste
+        return FoglioColonne([Colonna(1600), Colonna(9999), Colonna(1499), Colonna(1499, False),
+                              Colonna(1600), Colonna(1499, False), Colonna(1499, False)])
+
+    def test_la_descrizione_si_allarga_della_larghezza_che_manca(self):
+        f = self._elenco()
+        extra = self.riempi(f, self.stile)
+        visibili = 1600 + 9999 + 1499 + 1600  # = 14698
+        self.assertEqual(extra, 19000 - visibili - 20)
+        self.assertEqual(f.colonne[1].Width, 9999 + extra)
+
+    def test_le_colonne_nascoste_non_contano(self):
+        f = self._elenco()
+        self.riempi(f, self.stile)
+        somma = sum(c.Width for c in f.colonne if c.IsVisible)
+        self.assertEqual(somma, 19000 - 20)
+        self.assertTrue(all(c.Width == 1499 for c in (f.colonne[3], f.colonne[5], f.colonne[6])))
+
+    def test_non_restringe_mai(self):
+        f = FoglioColonne([Colonna(1600), Colonna(20000), Colonna(1499)], area=(0, 2))
+        self.assertEqual(self.riempi(f, self.stile), 0)
+        self.assertEqual(f.colonne[1].Width, 20000)
+
+    def test_senza_area_di_stampa_non_fa_nulla(self):
+        f = FoglioColonne([Colonna(1600), Colonna(5000)], area=None)
+        self.assertEqual(self.riempi(f, self.stile), 0)
+        self.assertEqual(f.colonne[1].Width, 5000)
+
+    def test_conta_solo_le_colonne_dell_area(self):
+        f = FoglioColonne([Colonna(1600), Colonna(5000), Colonna(3000), Colonna(9999)], area=(0, 2))
+        self.riempi(f, self.stile)
+        self.assertEqual(f.colonne[3].Width, 9999)  # fuori area: invariata
+        self.assertEqual(1600 + f.colonne[1].Width + 3000, 19000 - 20)
+
+
+class TestLineaPiede(unittest.TestCase):
+    def setUp(self):
+        self.uno = MagicMock()
+        self.uno.createUnoStruct.side_effect = lambda _n: SimpleNamespace()
+        self.leeno_utils = MagicMock()
+        self.ns = carica(SETTINGS, ("set_linea_piede", "_imposta_proprieta"), ("_STILE_MODELLO_LINEA_PIEDE",),
+                         {"uno": self.uno, "LeenoUtils": self.leeno_utils})
+        self.stile = MagicMock()
+
+    def _scritta(self):
+        nomi, valori = self.stile.setPropertyValues.call_args[0]
+        return dict(zip(nomi, valori))["FooterTopBorder"]
+
+    def test_copia_la_linea_dello_stile_del_computo(self):
+        linea = SimpleNamespace(LineWidth=3, OuterLineWidth=3, Color=0)
+        stili = SimpleNamespace(getByName=lambda n: SimpleNamespace(FooterTopBorder=linea)
+                                if n == "PageStyle_COMPUTO_A4" else None)
+        self.ns["set_linea_piede"](self.stile, stili)
+        self.assertIs(self._scritta(), linea)
+
+    def test_senza_stile_del_computo_una_linea_nera_sottile(self):
+        stili = SimpleNamespace(getByName=lambda n: (_ for _ in ()).throw(KeyError(n)))
+        self.ns["set_linea_piede"](self.stile, stili)
+        linea = self._scritta()
+        self.assertEqual((linea.Color, linea.LineWidth, linea.OuterLineWidth), (0, 2, 2))
+        self.leeno_utils.log_errore.assert_called_once()
+
+    def test_linea_nulla_nel_computo_ripiega_sulla_predefinita(self):
+        stili = SimpleNamespace(getByName=lambda n: SimpleNamespace(
+            FooterTopBorder=SimpleNamespace(LineWidth=0, OuterLineWidth=0)))
+        self.ns["set_linea_piede"](self.stile, stili)
+        self.assertEqual(self._scritta().LineWidth, 2)
 
 
 class TestInterruzioniAnalisi(unittest.TestCase):

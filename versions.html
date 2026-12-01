@@ -452,31 +452,28 @@
                     <tbody>
                         
             <tr>
+                <td>2026-12-01 11:48</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/8ab3b3d97f50468d91ac779c975e536b1584fd5e" target="_blank" rel="noopener"><code>8ab3b3d</code></a></td>
+                <td class="commit-msg">fix(annota): conditionally annotate categories based on cell style</td>
+            </tr>
+            <tr>
+                <td>2026-12-01 10:45</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/3494475e762cd3a9eb9b0ba4826c9f9a907af192" target="_blank" rel="noopener"><code>3494475</code></a></td>
+                <td class="commit-msg">fix(pdf): atti contabili senza altezza righe, CdP senza riga da ripetere, [PAGINE] dalla copia
+
+- adattaAltezzaRiga solo sui fogli di progetto: negli atti contabili (Libretto, Registro,
+  SAL, CdP) altezze, righe di riempimento e salti pagina sono fissati all'emissione; riadattarli
+  creava pagine quasi vuote nel Libretto e testi sovrapposti nel CdP
+- CdP: nella copia non si ripete la riga 'segue CdP' in testa alla pagina
+- [PAGINE] della copertina dalle interruzioni della copia, dopo adattaAltezzaRiga, e salti pagina
+  dell'Analisi dopo l'altezza righe</td>
+            </tr>
+            <tr>
                 <td>2026-12-01 10:56</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/dc8a8a768e95bb6b64b97b77c09fb881bb4c851f" target="_blank" rel="noopener"><code>dc8a8a7</code></a></td>
                 <td class="commit-msg">fix(scorciatoie): instrada la gestione pagine al dispatcher
 Aggiorna Ctrl+Shift+P e Alt+P per usare pyleeno.MENU_sistema_pagine
 e allinea la descrizione personalizzata e la documentazione.</td>
-            </tr>
-            <tr>
-                <td>2026-12-01 06:11</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/3d215312bdc9236e9cd34f2d1a5dd833928dae52" target="_blank" rel="noopener"><code>3d21531</code></a></td>
-                <td class="commit-msg">fix(pdf): avanzamento nella barra di stato al posto del dialogo di attesa
-
-Il dialogo di attesa restava vuoto e aperto durante l'esportazione PDF. Si usa l'indicatore di
-stato del documento, come negli altri script di LeenO, con testo e avanzamento per elaborato,
-chiuso sempre in finally. Tolte da LeenoDialogs le macro attesa_apri, attesa_chiudi e
-pompa_eventi, non piu' usate.</td>
-            </tr>
-            <tr>
-                <td>2026-12-01 05:49</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/d56391a424e71b8516cf16c69a839cadf76a22a5" target="_blank" rel="noopener"><code>d56391a</code></a></td>
-                <td class="commit-msg">feat(pdf): Elenco Prezzi a tutta pagina e linea sopra il piede del Libretto
-
-- Elenco Prezzi: nella copia la colonna della descrizione si allarga fino a riempire la
-  larghezza utile della pagina (riempi_larghezza), prima dell'altezza righe
-- Libretto delle Misure: il piede di pagina e' separato dal corpo da una linea, copiata dallo
-  stile del Computo (set_linea_piede, STILI_CON_LINEA_PIEDE)</td>
             </tr>
                     </tbody>
                 </table>
@@ -500,8 +497,8 @@ pompa_eventi, non piu' usate.</td>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>Generato automaticamente il 2026-12-01 10:56 UTC</p>
-                <p>Build Commit: <code>dc8a8a7</code> — Server: GitHub Actions</p>
+                <p>Generato automaticamente il 2026-12-01 11:49 UTC</p>
+                <p>Build Commit: <code>8ab3b3d</code> — Server: GitHub Actions</p>
             </div>
         </div>
     </footer>

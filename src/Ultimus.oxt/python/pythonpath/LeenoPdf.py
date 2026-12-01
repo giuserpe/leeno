@@ -376,7 +376,7 @@ def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
                       vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
-                      analisi=False, riempiLarghezza=False):
+                      analisi=False, riempiLarghezza=False, adattaAltezze=True, senzaRigheRipetute=False):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -390,8 +390,11 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     impagina: nella copia area di stampa, riga da ripetere e salti pagina come MENU_sistema_pagine
         (raffronto: Elenco Prezzi come Quadro di Raffronto o no; analisi: salti pagina fra le schede).
     riempiLarghezza: nella copia allarga la colonna della descrizione fino a riempire la larghezza della pagina.
-    Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale), e sulla
-    copia si adatta l'altezza delle righe al contenuto (adattaAltezzaRiga).
+    adattaAltezze: sulla copia adatta l'altezza delle righe al contenuto (adattaAltezzaRiga); non per gli atti
+        contabili, le cui altezze, righe di riempimento e salti pagina sono fissati all'emissione.
+    senzaRigheRipetute: nella copia non ripete in ogni pagina le righe da ripetere del foglio (CdP).
+    Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale).
+    I salti pagina, e il numero di pagine [PAGINE] della copertina, si leggono dalla copia dopo l'altezza righe.
     """
 
     if oDoc is None:
@@ -430,26 +433,35 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
         nSheet = nDocPdf.Sheets.getByName(nomeFoglio)
         if impagina:
             LeenoPagina.configura_area_stampa(nSheet, raffronto, oDoc)
-            if analisi:
-                LeenoPagina.imposta_interruzioni_analisi(nSheet)
+        if senzaRigheRipetute and nSheet.getPrintTitleRows():
+            nSheet.setPrintTitleRows(False)
         if riempiLarghezza:
             LeenoPagina.riempi_larghezza(nSheet, oStile)
         if vistaManodopera:
             LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
-        try:
-            # le altezze cambiano le pagine: va fatto prima di leggere le interruzioni
-            LeenoSheetUtils.adattaAltezzaRiga(nSheet, all=True)
-        except Exception as _exc:
-            LeenoUtils.log_errore('MENU_Pdf: altezza righe di ' + nomeFoglio, _exc)
+        if adattaAltezze:
+            try:
+                # le altezze cambiano le pagine: i salti pagina si calcolano dopo
+                LeenoSheetUtils.adattaAltezzaRiga(nSheet, all=True)
+            except Exception as _exc:
+                LeenoUtils.log_errore('MENU_Pdf: altezza righe di ' + nomeFoglio, _exc)
+        if impagina and analisi:
+            LeenoPagina.imposta_interruzioni_analisi(nSheet)
         if tagliaPaginaVuota:
             fine = _ultimaRigaStampata(ultimaOccupata, area.EndRow, [b.Position for b in nSheet.RowPageBreaks])
             if fine < area.EndRow:
                 nSheet.PrintAreas = (nSheet.getCellRangeByPosition(
                     area.StartColumn, area.StartRow, area.EndColumn, fine).RangeAddress,)
+        # numero di pagine dalle interruzioni della copia, a layout definitivo
+        copertine = [foglio for foglio in nDocPdf.Sheets if foglio.Name != nomeFoglio]
+        if copertine:
+            aree = nSheet.getPrintAreas()
+            SheetUtils.replaceText(copertine[0], {'[PAGINE]': str(_pagineFoglio(nSheet, aree[0] if aree else area))})
         if fondoBianco:
             LeenoSheetUtils.SbiancaCellePrintArea(nSheet)
 
-    docSubst['[PAGINE]'] = _pagineFoglio(oSheet, area)
+    # [PAGINE] resta com'e' nella copertina fino a preparaCopia, che lo sostituisce con il numero reale
+    docSubst['[PAGINE]'] = '[PAGINE]'
     printAreas = {nomeFoglio: area} if area is not None else None
     SheetUtils.pdfExport(oDoc, selection, destPath, preparaCopia,
                          lambda oDoc, nDoc: prepareCover(oDoc, nDoc, docSubst), printAreas)
@@ -533,7 +545,8 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
     area.EndColumn = colFine
     nomeFile, chiave = _DOCUMENTI_SAL[tipo]
     _esportaPdfFoglio(destFolder, nTavola, nomeFoglio,
-                      f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco)
+                      f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco,
+                      adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'))
     return True
 
 

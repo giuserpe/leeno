@@ -347,10 +347,52 @@ class TestEsportazione(unittest.TestCase):
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_called_once_with(nSheet, all=True)
         self.assertEqual(ordine, ["area", "altezza", "sfondo"])
 
-    def test_altezza_righe_anche_negli_atti_contabili(self):
-        self._atto("SAL", 3, ["_SAL_3"])
+    def test_gli_atti_contabili_conservano_altezze_e_salti_pagina_dell_emissione(self):
+        for tipo in ("Libretto", "Registro", "SAL", "CdP"):
+            with self.subTest(tipo):
+                self.sheet_utils.pdfExport.reset_mock()
+                self.ns["LeenoSheetUtils"].adattaAltezzaRiga.reset_mock()
+                self._atto(tipo, 3, [self.ns["LeenoContab"].AREE_SAL[tipo][1] + "3"])
+                self._copia_preparata()
+                self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_not_called()
+
+    def test_il_cdp_non_ripete_la_riga_segue_cdp_in_ogni_pagina(self):
+        self._atto("CdP", 3, [self.ns["LeenoContab"].AREE_SAL["CdP"][1] + "3"])
+        preparaCopia = self._argomenti_pdfexport()[3]
+        copia = MagicMock()
+        nSheet = copia.Sheets.getByName.return_value
+        nSheet.getPrintTitleRows.return_value = True
+        preparaCopia(copia, ["PageStyle_COMPUTO_A4"])
+        nSheet.setPrintTitleRows.assert_called_once_with(False)
+
+    def test_gli_altri_atti_mantengono_le_righe_da_ripetere(self):
+        self._atto("Libretto", 3, [self.ns["LeenoContab"].AREE_SAL["Libretto"][1] + "3"])
         copia, nSheet, _ = self._copia_preparata()
-        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_called_once_with(nSheet, all=True)
+        nSheet.setPrintTitleRows.assert_not_called()
+
+    def test_pagine_della_copertina_dalle_interruzioni_della_copia_dopo_l_altezza_righe(self):
+        ordine = []
+        self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = lambda *a, **k: ordine.append("altezza")
+        self.sheet_utils.replaceText.side_effect = lambda *a: ordine.append("pagine")
+        self.ns["PdfComputoMetrico"]("c", 1)
+        preparaCopia = self._argomenti_pdfexport()[3]
+        copia = MagicMock()
+        cover = SimpleNamespace(Name="cT_Cop")
+        nSheet = copia.Sheets.getByName.return_value
+        nSheet.Name = "COMPUTO"
+        nSheet.getPrintAreas.return_value = (_area(0, 2, 41, 119),)
+        nSheet.RowPageBreaks = [SimpleNamespace(Position=p) for p in (0, 40, 80, 130)]
+        copia.Sheets.__iter__ = lambda self: iter([cover, nSheet])
+        preparaCopia(copia, ["PageStyle_COMPUTO_A4"])
+        self.sheet_utils.replaceText.assert_called_once_with(cover, {"[PAGINE]": "3"})  # 2 interne all'area + 1
+        self.assertEqual(ordine, ["altezza", "pagine"])
+
+    def test_la_copertina_riceve_il_segnaposto_pagine_intatto(self):
+        self.ns["PdfComputoMetrico"]("c", 1)
+        coverBuilder = self._argomenti_pdfexport()[4]
+        self.ns["prepareCover"] = MagicMock(return_value=True)
+        coverBuilder(self.doc, MagicMock())
+        self.assertEqual(self.ns["prepareCover"].call_args[0][2]["[PAGINE]"], "[PAGINE]")
 
     def test_un_errore_nell_altezza_righe_non_ferma_il_pdf(self):
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = RuntimeError("x")
@@ -478,7 +520,7 @@ class TestEsportazione(unittest.TestCase):
         cover("documento", "nuovo")
         (args, _), = self.prepareCover.call_args_list
         self.assertEqual(args[:2], ("documento", "nuovo"))
-        self.assertEqual(args[2]["[PAGINE]"], 4)
+        self.assertEqual(args[2]["[PAGINE]"], "[PAGINE]")  # il numero reale si legge dalla copia, a layout definitivo
         self.assertEqual(args[2]["[DOCUMENTO]"], "Computo Metrico")
         self.assertEqual(args[2]["[NUMERO_DOCUMENTO]"], "01")
 

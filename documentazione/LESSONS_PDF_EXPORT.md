@@ -23,3 +23,6 @@ La proprietà del page style `PrintAnnotations` controlla solo l'elenco testuale
 - `LeenoSheetUtils.adattaAltezzaRiga(foglio, all=True)` va chiamata sulla copia dopo l'impaginazione e prima di leggere le interruzioni (`RowPageBreaks`): le altezze cambiano le pagine.
 - Elenco Prezzi: la scala "adatta alla larghezza" non ingrandisce mai, quindi con meno colonne visibili la stampa resta stretta. Sulla copia `LeenoPagina.riempi_larghezza` allarga la colonna della descrizione fino alla larghezza utile (pagina meno margini), prima di `adattaAltezzaRiga`.
 - Piè di pagina del Libretto: la linea sopra il piè e' la `FooterTopBorder` dello stile del Computo, copiata da `LS.set_linea_piede` (elenco `STILI_CON_LINEA_PIEDE`).
+- `adattaAltezzaRiga` non va applicata alle copie degli atti contabili (Libretto, Registro, SAL, CdP): altezze, righe di riempimento e salti pagina sono fissati all'emissione, e riadattarle sposta i salti (pagine quasi vuote nel Libretto) e fa sovrapporre i testi del CdP.
+- CdP: la riga gialla "segue CdP" e' una riga da ripetere del foglio (blocco del primo CdP) e si stampava in ogni pagina: nella copia si tolgono le righe da ripetere.
+- `[PAGINE]` della copertina si legge dalle interruzioni della copia (`RowPageBreaks`), dopo l'altezza righe: la copertina lo riceve intatto e `preparaCopia` lo sostituisce.

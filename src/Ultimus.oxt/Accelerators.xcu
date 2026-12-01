@@ -256,7 +256,7 @@
                 <node oor:name="P_SHIFT_MOD1"
                       oor:op="replace">
                     <prop oor:name="Command">
-                        <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Finale.Prepara_un_Doc_per_la_stampa?language=Basic&amp;location=application</value>
+                        <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_sistema_pagine</value>
                     </prop>
                 </node>
                 <!-- CTRL-SHIFT-Q -->
@@ -351,8 +351,7 @@
                 <node oor:name="P_MOD2"
                       oor:op="replace">
                     <prop oor:name="Command">
-                        <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Finale.Prepara_un_Doc_per_la_stampa?language=Basic&amp;location=application</value>
-                    </prop>
+                    <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_sistema_pagine</value>                     </prop>
                 </node>
                 <!-- ALT-Z -->
             </node>

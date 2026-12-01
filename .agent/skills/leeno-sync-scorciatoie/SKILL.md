@@ -42,7 +42,7 @@ python .agent/skills/leeno-sync-scorciatoie/scripts/sync_shortcuts.py
 Diversi comandi associati a scorciatoie da tastiera in `Accelerators.xcu` non hanno una voce corrispondente in `Addons.xcu`, oppure utilizzano parametri query (es. script Basic con `?language=Basic&location=application`) o nomi interni sintetici (come `pyleeno.MENU_hl` o `pyleeno.vai_a_S2`) che genererebbero etichette criptiche per l'utente finale.
 
 Per questi comandi, `sync_shortcuts.py` definisce il dizionario `CUSTOM_DESCRIPTIONS`:
-- Chiave: nome pulito della macro (es. `pyleeno.MENU_hl`, `Finale.Prepara_un_Doc_per_la_stampa`) oppure URL completo del comando.
+- Chiave: nome pulito della macro (es. `pyleeno.MENU_hl`, `pyleeno.MENU_sistema_pagine`) oppure URL completo del comando.
 - Valore: descrizione in italiano, chiara e comprensibile per l'utente del foglio di calcolo.
 
 Quando si introduce una nuova scorciatoia in `Accelerators.xcu` o si rileva una descrizione poco descrittiva, aggiungere o perfezionare la voce nel dizionario prima di eseguire lo script.

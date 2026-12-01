@@ -31,7 +31,7 @@ CUSTOM_DESCRIPTIONS = {
     'pyleeno.MENU_numera_colonna': 'Inserisci/rimuovi numeri colonna guida',
     'pyleeno.MENU_filtro_descrizione': 'Filtra e raggruppa voci per testo nella descrizione',
     'pyleeno.MENU_copia_sorgente_per_git': 'Copia sorgenti nel repo locale e avvia interfaccia Git (DEV)',
-    'Finale.Prepara_un_Doc_per_la_stampa': 'Prepara documento per la stampa (anteprima e impaginazione)',
+    'pyleeno.MENU_sistema_pagine': 'Prepara documento per la stampa (anteprima e impaginazione)',
     'pyleeno.MENU_avvia_IDE': 'Apri codice sorgente nell\'IDE esterno (DEV)',
     'pyleeno.zoom_ottimale': 'Zoom ottimale sulla selezione corrente',
     'pyleeno.paste_smart': 'Incolla speciale multi-rigo (crea righe di misura automatiche)',

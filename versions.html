@@ -452,37 +452,29 @@
                     <tbody>
                         
             <tr>
+                <td>2026-12-01 06:11</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/3d215312bdc9236e9cd34f2d1a5dd833928dae52" target="_blank" rel="noopener"><code>3d21531</code></a></td>
+                <td class="commit-msg">fix(pdf): avanzamento nella barra di stato al posto del dialogo di attesa
+
+Il dialogo di attesa restava vuoto e aperto durante l'esportazione PDF. Si usa l'indicatore di
+stato del documento, come negli altri script di LeenO, con testo e avanzamento per elaborato,
+chiuso sempre in finally. Tolte da LeenoDialogs le macro attesa_apri, attesa_chiudi e
+pompa_eventi, non piu' usate.</td>
+            </tr>
+            <tr>
+                <td>2026-12-01 05:49</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/d56391a424e71b8516cf16c69a839cadf76a22a5" target="_blank" rel="noopener"><code>d56391a</code></a></td>
+                <td class="commit-msg">feat(pdf): Elenco Prezzi a tutta pagina e linea sopra il piede del Libretto
+
+- Elenco Prezzi: nella copia la colonna della descrizione si allarga fino a riempire la
+  larghezza utile della pagina (riempi_larghezza), prima dell'altezza righe
+- Libretto delle Misure: il piede di pagina e' separato dal corpo da una linea, copiata dallo
+  stile del Computo (set_linea_piede, STILI_CON_LINEA_PIEDE)</td>
+            </tr>
+            <tr>
                 <td>2026-11-30 23:06</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/3c09014c61ba94f0687ac28758fe9672931821e1" target="_blank" rel="noopener"><code>3c09014</code></a></td>
                 <td class="commit-msg">chore(release): aggiorna la versione a 3.26.0.191-TESTING-20261201</td>
-            </tr>
-            <tr>
-                <td>2026-11-30 22:33</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/96eea6149206069b4bac8f92cbd9cfa0f87d0e05" target="_blank" rel="noopener"><code>96eea61</code></a></td>
-                <td class="commit-msg">feat(pdf): elaborati A4, aree e salti pagina come MENU_sistema_pagine, tavole fisse, attesa non modale
-
-- segnaposto [OGGETTO] rinominato [DOCUMENTO]; i testi salvati si migrano in lettura e le
-  copertine con [OGGETTO] continuano a funzionare
-- DlgEsportazionePdf: il numero di tavola e' un testo fisso (01-11), non piu' un campo
-  modificabile ne' una impostazione salvata
-- tutti gli elaborati A4 verticale, solo il Quadro di Raffronto A4 orizzontale
-- area di stampa, riga da ripetere e salti pagina: definizione unica in LeenoPagina
-  (area_stampa, configura_area_stampa, imposta_interruzioni_analisi), usata anche da
-  set_area_stampa; l'Elenco Prezzi nel PDF arriva alla colonna G come a schermo
-- 'realizzato con LeenO:' sempre di 5 pt, anche con le firme (Libretto, Registro)
-- dialogo di attesa non modale e senza thread, chiuso sempre alla fine; pompa_eventi tra gli elaborati
-- adattaAltezzaRiga(all=True) sulle copie, dopo l'impaginazione e prima delle interruzioni
-- manuale, tracking e lezioni aggiornati per il segnaposto</td>
-            </tr>
-            <tr>
-                <td>2026-11-30 18:07</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/3aee1ffb057963adb4d63c532d392d365b083419" target="_blank" rel="noopener"><code>3aee1ff</code></a></td>
-                <td class="commit-msg">feat(scorciatoie): aggiungi zoom ottimale e descrizioni chiare
-
-Associa Ctrl+Shift+Z allo zoom ottimale della vista corrente e aggiungi
-descrizioni esplicite per le scorciatoie nel foglio dedicato.
-Aggiorna la documentazione della skill e porta la versione di testing
-alla 3.26.0.190.</td>
             </tr>
                     </tbody>
                 </table>
@@ -506,8 +498,8 @@ alla 3.26.0.190.</td>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>Generato automaticamente il 2026-11-30 23:07 UTC</p>
-                <p>Build Commit: <code>3c09014</code> — Server: GitHub Actions</p>
+                <p>Generato automaticamente il 2026-12-01 07:24 UTC</p>
+                <p>Build Commit: <code>3d21531</code> — Server: GitHub Actions</p>
             </div>
         </div>
     </footer>

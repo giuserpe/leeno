@@ -458,7 +458,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
             aree = nSheet.getPrintAreas()
             SheetUtils.replaceText(copertine[0], {'[PAGINE]': str(_pagineFoglio(nSheet, aree[0] if aree else area))})
         if fondoBianco:
-            LeenoSheetUtils.SbiancaCellePrintArea(nSheet)
+            LeenoSheetUtils.SbiancaCellePrintArea(nSheet, conservaAltezze=True)
 
     # [PAGINE] resta com'e' nella copertina fino a preparaCopia, che lo sostituisce con il numero reale
     docSubst['[PAGINE]'] = '[PAGINE]'

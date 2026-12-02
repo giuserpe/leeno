@@ -487,6 +487,83 @@ class _FoglioFinto:
         return SimpleNamespace(CellStyle=self._stili.get(riga, "Normale"))
 
 
+class _Riga:
+    """Riga con un'altezza: assegnarla non e' un'operazione gratuita, la si conta."""
+
+    def __init__(self, altezza):
+        self._h = altezza
+        self.scritture = 0
+
+    @property
+    def Height(self):
+        return self._h
+
+    @Height.setter
+    def Height(self, v):
+        self._h = v
+        self.scritture += 1
+
+
+class _FoglioConAltezze(_FoglioFinto):
+    """Come LibreOffice: cambiare lo sfondo ricalcola le righe ad altezza ottimale (qui +22)."""
+
+    def __init__(self, aree, stili, altezze):
+        super().__init__(aree, stili)
+        self.righe = [_Riga(h) for h in altezze]
+        self.ricalcolate = set(range(len(altezze)))
+
+    def getRows(self):
+        return SimpleNamespace(getByIndex=lambda i: self.righe[i])
+
+    def getCellRangeByPosition(self, c1, r1, c2, r2):
+        intervallo = super().getCellRangeByPosition(c1, r1, c2, r2)
+        for y in range(r1, r2 + 1):
+            if y in self.ricalcolate:
+                self.righe[y]._h += 22
+        return intervallo
+
+
+class TestSbiancaCelleAltezze(unittest.TestCase):
+    """Il fondo bianco non deve cambiare le altezze delle righe della copia (testi sovrapposti nel CdP)."""
+
+    def _sbianca(self):
+        ns = {"LeenoUtils": MagicMock(), "LeenoGlobals": MagicMock(), "COLORE_BIANCO_SFONDO": 0xFFFFFF}
+        ns["LeenoGlobals"].getGlobalVar.return_value = ["Cat"]
+        carica(PYTHONPATH_DIR / "LeenoSheetUtils.py", ("SbiancaCellePrintArea",), ns=ns)
+        return ns["SbiancaCellePrintArea"]
+
+    def _foglio(self):
+        area = SimpleNamespace(StartColumn=0, StartRow=1, EndColumn=5, EndRow=4)
+        return _FoglioConAltezze([area], {3: "Cat"}, [452, 452, 570, 684, 452, 452])
+
+    def test_senza_la_cautela_le_altezze_cambiano(self):
+        foglio = self._foglio()
+        self._sbianca()(foglio)
+        self.assertNotEqual([r.Height for r in foglio.righe[:5]], [452, 452, 570, 684, 452])
+
+    def test_con_conservaAltezze_tornano_quelle_di_prima(self):
+        foglio = self._foglio()
+        self._sbianca()(foglio, conservaAltezze=True)
+        self.assertEqual([r.Height for r in foglio.righe[:5]], [452, 452, 570, 684, 452])
+
+    def test_colore_applicato_anche_con_conservaAltezze(self):
+        foglio = self._foglio()
+        self._sbianca()(foglio, conservaAltezze=True)
+        self.assertEqual(foglio.intervalli[(0, 1, 5, 4)].CellBackColor, 0xFFFFFF)
+        self.assertEqual(foglio.intervalli[(0, 3, 40, 3)].CellBackColor, int("eeeeee", 16))
+
+    def test_le_righe_oltre_l_area_non_si_toccano(self):
+        foglio = self._foglio()
+        self._sbianca()(foglio, conservaAltezze=True)
+        self.assertEqual(foglio.righe[5].scritture, 0)
+
+    def test_di_default_non_rilegge_le_altezze(self):
+        foglio = self._foglio()
+        foglio.getRows = MagicMock()
+        self._sbianca()(foglio)
+        foglio.getRows.assert_not_called()  # il foglio vivo non cambia comportamento
+
+
 class TestSbiancaCelle(unittest.TestCase):
     def _funzione(self):
         utils = MagicMock()

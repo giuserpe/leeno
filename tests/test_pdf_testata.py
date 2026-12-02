@@ -255,7 +255,7 @@ class TestEsportazione(unittest.TestCase):
         self.ns["PdfComputoMetrico"]("c", 1)
         copia = self._prepara_copia()
         copia.Sheets.getByName.assert_called_once_with("COMPUTO")
-        self.sbianca.assert_called_once_with(copia.Sheets.getByName.return_value)
+        self.sbianca.assert_called_once_with(copia.Sheets.getByName.return_value, conservaAltezze=True)
 
     def test_fondo_bianco_predefinito_attivo_e_disattivabile(self):
         self.ns["PdfElencoPrezzi"]("c", 1, False)
@@ -341,7 +341,7 @@ class TestEsportazione(unittest.TestCase):
         ordine = []
         self.pagina.configura_area_stampa.side_effect = lambda *a: ordine.append("area")
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = lambda *a, **k: ordine.append("altezza")
-        self.sbianca.side_effect = lambda *a: ordine.append("sfondo")
+        self.sbianca.side_effect = lambda *a, **k: ordine.append("sfondo")
         self.ns["PdfComputoMetrico"]("c", 1)
         copia, nSheet, _ = self._copia_preparata()
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.assert_called_once_with(nSheet, all=True)
@@ -398,7 +398,7 @@ class TestEsportazione(unittest.TestCase):
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = RuntimeError("x")
         self.ns["PdfComputoMetrico"]("c", 1)
         copia, nSheet, _ = self._copia_preparata()
-        self.sbianca.assert_called_once_with(nSheet)
+        self.sbianca.assert_called_once_with(nSheet, conservaAltezze=True)
         self.ns["LeenoUtils"].log_errore.assert_called()
 
     def test_solo_l_elenco_prezzi_riempie_la_larghezza_della_pagina(self):

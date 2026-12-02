@@ -73,11 +73,14 @@ def ScriviNomeDocumentoPrincipaleInFoglio(oSheet):
 
 # ###############################################################
 
-def SbiancaCellePrintArea(oSheet=None):
+def SbiancaCellePrintArea(oSheet=None, conservaAltezze=False):
     '''
     Attribuisce lo sfondo bianco alle celle dell'area di stampa (grigio alle righe di categoria).
     oSheet { UNO | None } : foglio da trattare; se None il foglio attivo del documento corrente.
         Senza area di stampa non fa nulla.
+    conservaAltezze { bool } : cambiare lo sfondo fa ricalcolare le righe ad altezza ottimale e le altezze
+        cambiano (testi sovrapposti negli atti contabili); con True le righe cambiate tornano all'altezza che
+        avevano (che le rende fisse). Solo per una copia da stampare, mai per il foglio vivo.
     '''
     if oSheet is None:
         oDoc = LeenoUtils.getDocument()
@@ -86,6 +89,10 @@ def SbiancaCellePrintArea(oSheet=None):
     oPrintArea = oSheet.getPrintAreas()
     if len(oPrintArea) == 0:
         return
+
+    if conservaAltezze:
+        oRighe = oSheet.getRows()
+        altezze = [oRighe.getByIndex(y).Height for y in range(oPrintArea[0].EndRow + 1)]
 
     oSheet.getCellRangeByPosition(
         oPrintArea[0].StartColumn, oPrintArea[0].StartRow,
@@ -99,6 +106,11 @@ def SbiancaCellePrintArea(oSheet=None):
             # ~ oSheet.getCellRangeByPosition(0, y, 40, y).clearContents(HARDATTR)
             # attribuisce il grigio
             oSheet.getCellRangeByPosition(0, y, 40, y).CellBackColor = int('eeeeee', 16)
+    if conservaAltezze:
+        for y, altezza in enumerate(altezze):
+            oRiga = oRighe.getByIndex(y)
+            if oRiga.Height != altezza:
+                oRiga.Height = altezza
     return
 
 ########################################################################

@@ -10,9 +10,11 @@ Ruolo macchina: **attiva** — qui si gestiscono task Jules, review, merge, push
 git config user.name "Il tuo nome"
 git config user.email "tua-email@esempio.com"
 git config core.pager cat
+git config core.autocrlf true
+git config core.fileMode false
 ```
 
-> Nota: `core.autocrlf`/`core.fileMode` NON servono qui se non editi mai file manualmente — servono su PC TEST dove i pull generano rumore.
+> Nota: `core.autocrlf` e `core.fileMode` vanno impostati anche qui, come su PC TEST: con i `.ods` e i fine riga CRLF/LF misti il rumore compare anche in commit locali (vedi `AGENTS.md`).
 
 ## Ciclo di lavoro standard
 

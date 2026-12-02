@@ -1518,6 +1518,14 @@ def GeneraLibretto(oDoc):
                     curr_i += num_righe_filler
                     ultimariga += num_righe_filler
 
+                    # Riga finale di chiusura pagina (senza tratteggio, stile "Ultimus_")
+                    oSheet.getRows().insertByIndex(curr_i, 1)
+                    oEndRange = oSheet.getCellRangeByPosition(0, curr_i, 32, curr_i)
+                    oEndRange.CellStyle = "Ultimus_"
+                    oEndRange.Rows.Height = 500
+                    curr_i += 1
+                    ultimariga += 1
+
                 oSheet.getRows().insertByIndex(curr_i, 1)
                 oSheet.getRows().getByIndex(curr_i).IsStartOfNewPage = True
 
@@ -1570,8 +1578,10 @@ def GeneraLibretto(oDoc):
         daRiga = oNamedRange.StartRow
         aRiga = oNamedRange.EndRow
 
-        # Stili firme + filler
-        oSheet.getCellRangeByPosition(0, inizioFirme, 32, aRiga).CellStyle = "Ultimus_centro_bordi_lati"
+        # Stili firme + filler (l'ultima riga chiude con stile "Ultimus_")
+        if aRiga > inizioFirme:
+            oSheet.getCellRangeByPosition(0, inizioFirme, 32, aRiga - 1).CellStyle = "Ultimus_centro_bordi_lati"
+        oSheet.getCellRangeByPosition(0, aRiga, 32, aRiga).CellStyle = "Ultimus_"
         oSheet.getCellByPosition(2, inizioFirme + 1).CellStyle = "Ultimus_destra"
 
         # 8. IMPOSTAZIONE PAGINA (Omissis intestazioni standard)

@@ -74,8 +74,8 @@ def _carica_pdf(ps=None, **extra):
         PYTHONPATH_DIR / "LeenoPdf.py",
         ("prepareCover", "_tavola", "_pagineFoglio", "_esportaPdfFoglio", "_indirizzoArea", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
-         "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa"),
-        ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA", "_MESSAGGIO_ATTESA", "_SAL_FINALE"), ns)
+         "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa", "MENU_Pdf"),
+        ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA", "_MESSAGGIO_ATTESA", "_SAL_FINALE", "_NUMERI_TAVOLA"), ns)
 
 
 def _area(colonna_iniziale, riga_iniziale, colonna_finale, riga_finale):
@@ -685,6 +685,45 @@ class TestAttesa(unittest.TestCase):
         eseguiti = []
         fallite = self.ns["_eseguiConAttesa"]([("A", lambda: eseguiti.append(1))])
         self.assertEqual((eseguiti, fallite), ([1], []))
+
+
+class TestAvvisiEsportazione(unittest.TestCase):
+    """MENU_Pdf avvisa all'avvio che ci vorra' tempo e a conclusione, con Dialogs.Info."""
+
+    def _menu(self, lavori, fallite=()):
+        import collections
+        ordine = []
+        dialogs = MagicMock()
+        dialogs.Info.side_effect = lambda **k: ordine.append(("Info", k["Text"]))
+        dialogs.Exclamation.side_effect = lambda **k: ordine.append(("Exclamation", k["Text"]))
+        oDlg = MagicMock()
+        oDlg.execute.return_value = 1
+        oDlg.getModel.return_value.getByName.return_value.Text = "W:/pdf"
+        oDlg.getControl.return_value.getSelectedItem.return_value = 0
+        es = collections.defaultdict(bool, lavori)
+        contab = SimpleNamespace(AREE_SAL={}, ultimo_sal=lambda: 5, sal_finale_emesso=lambda d: False)
+        ns = _carica_pdf(Dialogs=dialogs, loadExportSettings=lambda d: es, storeExportSettings=lambda d, e: None,
+                         PdfDialog=lambda *a: (oDlg, MagicMock()), _leggiImpostazioniExport=lambda *a: es,
+                         LeenoContab=contab)
+        ns["_eseguiConAttesa"] = lambda l: ordine.append(("lavori", [n for n, _ in l])) or list(fallite)
+        ns["MENU_Pdf"]()
+        return ordine
+
+    def test_avviso_all_avvio_prima_dei_lavori_e_a_conclusione_dopo(self):
+        ordine = self._menu({"cbAnalisi": True, "cbElencoPrezzi": True})
+        self.assertEqual([o[0] for o in ordine], ["Info", "lavori", "Info"])
+        self.assertIn("2 elaborati", ordine[0][1])
+        self.assertIn("qualche minuto", ordine[0][1])
+        self.assertIn("completata", ordine[2][1])
+        self.assertIn("W:/pdf", ordine[2][1])
+
+    def test_con_elaborati_non_esportati_il_messaggio_finale_e_di_avvertimento(self):
+        ordine = self._menu({"cbAnalisi": True}, fallite=("Analisi di Prezzo",))
+        self.assertEqual([o[0] for o in ordine], ["Info", "lavori", "Exclamation"])
+        self.assertIn("Analisi di Prezzo", ordine[2][1])
+
+    def test_nessun_elaborato_nessun_avviso(self):
+        self.assertEqual(self._menu({}), [])
 
 
 class TestCopertina(unittest.TestCase):

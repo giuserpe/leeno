@@ -21,11 +21,20 @@ SHEETUTILS = ROOT / "src/Ultimus.oxt/python/pythonpath/SheetUtils.py"
 class Stile:
     """Stile di cella: proprieta' in un dizionario, alcune di sola lettura o che si rifiutano."""
 
-    def __init__(self, props, sola_lettura=(), rifiuta=()):
+    def __init__(self, props, sola_lettura=(), rifiuta=(), ereditate=()):
         self.p = dict(props)
         self.sola_lettura = set(sola_lettura)
         self.rifiuta = set(rifiuta)
+        self.ereditate = set(ereditate)  # non impostate nello stile: ereditano dal genitore
         self.scritte = []
+        self.azzerate = []
+
+    def getPropertyState(self, nome):
+        return SimpleNamespace(value="DEFAULT_VALUE" if nome in self.ereditate else "DIRECT_VALUE")
+
+    def setPropertyToDefault(self, nome):
+        self.ereditate.add(nome)
+        self.azzerate.append(nome)
 
     def getPropertySetInfo(self):
         return SimpleNamespace(getProperties=lambda: [
@@ -38,6 +47,7 @@ class Stile:
         if nome in self.rifiuta:
             raise RuntimeError(nome)
         self.p[nome] = valore
+        self.ereditate.discard(nome)
         self.scritte.append(nome)
 
 
@@ -84,7 +94,7 @@ def _doc(stili, formati=None):
 
 def _carica():
     ns = {"LeenoUtils": MagicMock(), "uno": MagicMock(), "DocUtils": MagicMock()}
-    carica(SHEETUTILS, ("copiaStiliCella", "copiaValoriFormule"), ("_ATTRIBUTO_SOLA_LETTURA",), ns)
+    carica(SHEETUTILS, ("copiaStiliCella", "copiaValoriFormule"), ("_ATTRIBUTO_SOLA_LETTURA", "_PROPRIETA_NON_COPIATE"), ns)
     return ns
 
 
@@ -116,6 +126,34 @@ class TestCopiaStiliCella(unittest.TestCase):
         self.ns["copiaStiliCella"](_doc(src), _doc(dst))
         self.assertEqual((dst["A"].p["CharHeight"], dst["B"].p["CharHeight"]), (8.0, 9.0))
         self.ns["LeenoUtils"].log_errore.assert_called_once()
+
+    def test_si_copiano_solo_le_proprieta_impostate_nello_stile_sorgente(self):
+        src = {"Default": Stile({"CharHeight": 8.0, "CharWeight": 100.0}, ereditate=("CharWeight",))}
+        dst = {"Default": Stile({"CharHeight": 10.0, "CharWeight": 150.0})}
+        self.ns["copiaStiliCella"](_doc(src), _doc(dst))
+        self.assertEqual(dst["Default"].scritte, ["CharHeight"])
+
+    def test_una_proprieta_impostata_solo_nella_copia_torna_al_valore_predefinito(self):
+        src = {"Default": Stile({"CharFontName": "X"}, ereditate=("CharFontName",))}
+        dst = {"Default": Stile({"CharFontName": "Liberation Sans"})}
+        self.ns["copiaStiliCella"](_doc(src), _doc(dst))
+        self.assertEqual(dst["Default"].azzerate, ["CharFontName"])
+        self.assertEqual(dst["Default"].scritte, [])
+
+    def test_gli_alias_dell_allineamento_non_si_copiano(self):
+        # scrivere ParaAdjust o ParaLastLineAdjust forza HoriJustify a sinistra: i numeri non sarebbero a destra
+        props = {"HoriJustify": "STANDARD", "ParaAdjust": 0, "ParaLastLineAdjust": 0, "CharHeight": 8.0}
+        src = {"Default": Stile(props)}
+        dst = {"Default": Stile({"HoriJustify": "LEFT", "ParaAdjust": 0, "ParaLastLineAdjust": 0, "CharHeight": 10.0})}
+        self.ns["copiaStiliCella"](_doc(src), _doc(dst))
+        self.assertNotIn("ParaAdjust", dst["Default"].scritte)
+        self.assertNotIn("ParaLastLineAdjust", dst["Default"].scritte)
+
+    def test_l_allineamento_si_scrive_per_ultimo(self):
+        src = {"Default": Stile({"HoriJustify": "STANDARD", "CharHeight": 8.0, "CharWeight": 100.0})}
+        dst = {"Default": Stile({"HoriJustify": "LEFT", "CharHeight": 10.0, "CharWeight": 150.0})}
+        self.ns["copiaStiliCella"](_doc(src), _doc(dst))
+        self.assertEqual(dst["Default"].scritte[-1], "HoriJustify")
 
     def test_il_formato_numerico_si_ricrea_nel_documento_copia(self):
         src = _doc({"Default": Stile({"NumberFormat": 7})}, {7: "#.##0,00"})

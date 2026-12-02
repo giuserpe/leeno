@@ -297,12 +297,19 @@ def paginationFields(oDoc, oTxt):
 _ATTRIBUTO_SOLA_LETTURA = 16  # com.sun.star.beans.PropertyAttribute.READONLY
 
 
+# Proprieta' di stile che non si copiano: sono alias di HoriJustify e scriverle forza l'allineamento a
+# sinistra (i numeri non sarebbero piu' a destra).
+_PROPRIETA_NON_COPIATE = ('ParaAdjust', 'ParaLastLineAdjust')
+
+
 def copiaStiliCella(oDocSrc, oDocDst):
     '''
     Allinea agli stili di cella di oDocSrc quelli di oDocDst con lo stesso nome. Un documento nuovo ha
     gia' gli stili predefiniti (Default, Heading, Text, Note...) e importSheet non li sovrascrive: le
     celle che li usano, o che ne derivano, perdono carattere e dimensione di LeenO. Va chiamata sul
     documento appena creato, prima di importare i fogli.
+    Si copiano solo le proprieta' impostate nello stile sorgente; quelle che sono impostate solo nella
+    copia tornano al valore predefinito (cosi' restano ereditate, come nel sorgente).
     '''
     stiliSrc = oDocSrc.StyleFamilies.getByName('CellStyles')
     stiliDst = oDocDst.StyleFamilies.getByName('CellStyles')
@@ -314,10 +321,15 @@ def copiaStiliCella(oDocSrc, oDocDst):
             continue
         src = stiliSrc.getByName(nome)
         dst = stiliDst.getByName(nome)
-        for prop in src.getPropertySetInfo().getProperties():
-            if prop.Attributes & _ATTRIBUTO_SOLA_LETTURA:
+        proprieta = sorted(src.getPropertySetInfo().getProperties(), key=lambda p: p.Name == 'HoriJustify')
+        for prop in proprieta:  # HoriJustify per ultima: altre proprieta' di paragrafo la sovrascrivono
+            if prop.Attributes & _ATTRIBUTO_SOLA_LETTURA or prop.Name in _PROPRIETA_NON_COPIATE:
                 continue
             try:
+                if prop.Name != 'ParentStyle' and src.getPropertyState(prop.Name).value != 'DIRECT_VALUE':
+                    if dst.getPropertyState(prop.Name).value == 'DIRECT_VALUE':
+                        dst.setPropertyToDefault(prop.Name)
+                    continue
                 valore = src.getPropertyValue(prop.Name)
                 if prop.Name == 'NumberFormat':
                     # la chiave di formato vale solo nel suo documento: si ricrea dal codice

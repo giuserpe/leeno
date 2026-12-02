@@ -653,7 +653,13 @@ def MENU_Pdf():
 
     if not lavori and not assenti:
         return
+    Dialogs.Info(Title='Esportazione PDF',
+                 Text="Inizia l'esportazione di %d elaborati.\n"
+                      "L'operazione potrebbe richiedere qualche minuto: attendere il messaggio di fine lavoro." % len(lavori))
     fallite = _eseguiConAttesa(lavori) + assenti
     if fallite:
         Dialogs.Exclamation(Title='Esportazione PDF',
                             Text='Non sono stati esportati: ' + ', '.join(fallite) + '.')
+    else:
+        Dialogs.Info(Title='Esportazione PDF',
+                     Text='Esportazione completata: %d elaborati salvati in\n%s' % (len(lavori), destFolder))

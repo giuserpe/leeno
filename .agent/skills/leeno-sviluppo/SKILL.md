@@ -8,19 +8,21 @@ description: >
 
 # LeenO – Ambiente di Sviluppo
 
-## Prerequisiti (una tantum)
+Fonte di verità: `AGENTS.md` (sezione "Ambiente di sviluppo e macchine") e `documentazione/workflow_leeno_unificato.md`. In caso di conflitto prevalgono quelli.
 
-1. Configurare Git per rispettare i fine riga esistenti:
+## Prerequisiti (una tantum, su ogni macchina)
+
+1. Il repository sta in `W:\_dwg\ULTIMUSFREE\_SRC\leeno` (percorso fisso, non modificabile). Se manca:
    ```
-   git config --global core.autocrlf false
+   git clone --branch dev https://github.com/giuserpe/leeno W:\_dwg\ULTIMUSFREE\_SRC\leeno
    ```
 
-2. Clonare il repository:
+2. Configurare Git nel repository (NON globale), identico su tutte le macchine:
    ```
-   git clone https://gitlab.com/giuserpe/leeno
-   cd leeno
-   git checkout dev
+   git config core.autocrlf true
+   git config core.fileMode false
    ```
+   Verificare con `git config --get core.autocrlf`. Con `false` un `pull` segna centinaia di file come modificati.
 
 3. Creare il symlink all'estensione installata in LibreOffice:
 
@@ -42,29 +44,20 @@ description: >
 
 ## Procedura per ogni sessione di sviluppo
 
-1. Passare al branch `dev`:
-   ```
-   git checkout dev
-   ```
+1. Allinearsi a `dev` con `leeno_pull.bat` (o `leeno_restore_dev.bat`). Chiudere prima in LibreOffice i `.ods` tracciati.
 
 2. Cancellare la cache Python (se presente):
    ```
    rm -rf src/Ultimus.oxt/python/pythonpath/__pycache__
    ```
 
-3. Aggiornare la versione in `src/Ultimus.oxt/python/pythonpath/LeenoGlobals.py`:
-   - **`Lmajor`** → incrementare per INCOMPATIBILITÀ
-   - **`Lminor`** → incrementare per NUOVE FUNZIONALITÀ
-   - **`Lsubv`** → incrementare per CORREZIONE BUG
+3. Pacchettizzare con **CTRL-SHIFT-G** in LibreOffice (`make_pack()`): il bump di `description.xml` e `leeno_version_code` è automatico. Non modificare a mano la versione, salvo `Lmajor`/`Lminor` in `LeenoGlobals.py` quando la release lo richiede (vedi skill `leeno-rilascio`):
+   - **`Lmajor`**: incompatibilità
+   - **`Lminor`**: nuove funzionalità
 
-   > Questi valori influiscono su `su_apertura_doc` e `aggiorniamoli`.
+4. Testare il pacchetto generato.
 
-4. Nella funzione `make_pack()` in `pyleeno.py`:
-   - **Attivare** la chiamata a `description_upd()`
-
-5. Pacchettizzare con **CTRL-SHIFT-G** in LibreOffice
-
-6. Testare il pacchetto generato
+5. Commit e push solo su PC `giuserpe`, dopo revisione del diff (vedi `AGENTS.md`). Da PC TEST non si committa.
 
 ## File di riferimento
 
@@ -74,3 +67,4 @@ description: >
 | `src/Ultimus.oxt/python/pythonpath/pyleeno.py` | Funzione `make_pack()` |
 | `src/Ultimus.oxt/description.xml` | Metadata estensione |
 | `src/Ultimus.oxt/leeno_version_code` | Codice versione |
+| `documentazione/workflow_leeno_unificato.md` | Workflow completo |

@@ -452,6 +452,17 @@
                     <tbody>
                         
             <tr>
+                <td>2026-12-02 05:33</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/2dfc37fc3642c1a09a3964ec7b746ab908194b30" target="_blank" rel="noopener"><code>2dfc37f</code></a></td>
+                <td class="commit-msg">fix(pdf): il fondo bianco non cambia le altezze delle righe della copia
+
+Cambiare lo sfondo di un intervallo fa ricalcolare le righe ad altezza ottimale: nella copia
+le altezze cambiavano rispetto al foglio vivo e nel CdP i testi si sovrapponevano (il calcolo
+ignora le celle unite). SbiancaCellePrintArea(conservaAltezze=True) rilegge le altezze prima e
+ripristina quelle cambiate; usato solo sulla copia da stampare. Riprodotto e verificato con
+LibreOffice su LeenO_Esempio.ods.</td>
+            </tr>
+            <tr>
                 <td>2026-12-02 07:11</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/98c345eb8f460bb23075d1c43b91fcc78d1ff15d" target="_blank" rel="noopener"><code>98c345e</code></a></td>
                 <td class="commit-msg">test: add LeenO_Esempio.ods test data file</td>
@@ -460,11 +471,6 @@
                 <td>2026-12-01 14:26</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/ad614cfa1192e4fad1d1f8d5f0c2cc9f544b488d" target="_blank" rel="noopener"><code>ad614cf</code></a></td>
                 <td class="commit-msg">update</td>
-            </tr>
-            <tr>
-                <td>2026-12-01 11:48</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/8ab3b3d97f50468d91ac779c975e536b1584fd5e" target="_blank" rel="noopener"><code>8ab3b3d</code></a></td>
-                <td class="commit-msg">fix(annota): conditionally annotate categories based on cell style</td>
             </tr>
                     </tbody>
                 </table>
@@ -488,8 +494,8 @@
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>Generato automaticamente il 2026-12-02 07:12 UTC</p>
-                <p>Build Commit: <code>98c345e</code> — Server: GitHub Actions</p>
+                <p>Generato automaticamente il 2026-12-02 07:13 UTC</p>
+                <p>Build Commit: <code>2dfc37f</code> — Server: GitHub Actions</p>
             </div>
         </div>
     </footer>

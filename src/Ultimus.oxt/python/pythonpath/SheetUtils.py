@@ -294,6 +294,57 @@ def paginationFields(oDoc, oTxt):
         LeenoUtils.replacePatternWithField(oTxt, '[PAGINE]', oField)
 
 
+_ATTRIBUTO_SOLA_LETTURA = 16  # com.sun.star.beans.PropertyAttribute.READONLY
+
+
+def copiaStiliCella(oDocSrc, oDocDst):
+    '''
+    Allinea agli stili di cella di oDocSrc quelli di oDocDst con lo stesso nome. Un documento nuovo ha
+    gia' gli stili predefiniti (Default, Heading, Text, Note...) e importSheet non li sovrascrive: le
+    celle che li usano, o che ne derivano, perdono carattere e dimensione di LeenO. Va chiamata sul
+    documento appena creato, prima di importare i fogli.
+    '''
+    stiliSrc = oDocSrc.StyleFamilies.getByName('CellStyles')
+    stiliDst = oDocDst.StyleFamilies.getByName('CellStyles')
+    formatiSrc = oDocSrc.NumberFormats
+    formatiDst = oDocDst.NumberFormats
+    nonCopiate = 0
+    for nome in stiliDst.ElementNames:
+        if not stiliSrc.hasByName(nome):
+            continue
+        src = stiliSrc.getByName(nome)
+        dst = stiliDst.getByName(nome)
+        for prop in src.getPropertySetInfo().getProperties():
+            if prop.Attributes & _ATTRIBUTO_SOLA_LETTURA:
+                continue
+            try:
+                valore = src.getPropertyValue(prop.Name)
+                if prop.Name == 'NumberFormat':
+                    # la chiave di formato vale solo nel suo documento: si ricrea dal codice
+                    formato = formatiSrc.getByKey(valore)
+                    chiave = formatiDst.queryKey(formato.FormatString, formato.Locale, False)
+                    valore = chiave if chiave != -1 else formatiDst.addNew(formato.FormatString, formato.Locale)
+                dst.setPropertyValue(prop.Name, valore)
+            except Exception:
+                nonCopiate += 1
+    if nonCopiate:
+        LeenoUtils.log_errore('copiaStiliCella: %d proprieta non copiabili' % nonCopiate,
+                              RuntimeError('proprieta di stile non copiate'))
+
+
+def copiaValoriFormule(oSheetSrc, oSheetDst):
+    '''
+    Nel foglio copiato oSheetDst sostituisce con i valori di oSheetSrc le celle che nel sorgente
+    sono formule. importSheet copia le formule, ma in un documento che non ha gli altri fogli ne i
+    nomi delle aree danno #RIF! o risultati diversi: la copia da stampare deve avere i valori.
+    '''
+    formule = oSheetSrc.queryContentCells(16)  # com.sun.star.sheet.CellFlags.FORMULA
+    for area in formule.getRangeAddresses():
+        src = oSheetSrc.getCellRangeByPosition(area.StartColumn, area.StartRow, area.EndColumn, area.EndRow)
+        dst = oSheetDst.getCellRangeByPosition(area.StartColumn, area.StartRow, area.EndColumn, area.EndRow)
+        dst.setDataArray(src.getDataArray())
+
+
 def pdfExport(oDoc, sheets, destPath, preparaCopia=None, coverBuilder = None, printAreas=None):
     '''
     export a sequence of spreadsheets to a PDF file
@@ -308,6 +359,7 @@ def pdfExport(oDoc, sheets, destPath, preparaCopia=None, coverBuilder = None, pr
     '''
     # create an empty document, senza mostrarlo all'utente
     nDoc = DocUtils.createSheetDocument(Hidden=True)
+    copiaStiliCella(oDoc, nDoc)
 
     # if there's a cover, copy it inside the new document
     # and fill it
@@ -340,6 +392,7 @@ def pdfExport(oDoc, sheets, destPath, preparaCopia=None, coverBuilder = None, pr
     for sheet in sheets:
         pos = nDoc.Sheets.Count
         nDoc.Sheets.importSheet(oDoc, sheet.Name, pos)
+        copiaValoriFormule(sheet, nDoc.Sheets[pos])
         nDoc.Sheets[pos].PageStyle = sheet.PageStyle
         if len(sheet.PrintAreas) > 0:
             nDoc.Sheets[pos].PrintAreas = sheet.PrintAreas

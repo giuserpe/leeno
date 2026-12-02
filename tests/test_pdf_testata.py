@@ -708,6 +708,21 @@ class TestCopertina(unittest.TestCase):
         self.assertEqual((sostituzioni["[DOCUMENTO]"], sostituzioni["[PAGINE]"], sostituzioni["[SAL]"]),
                          ("Libretto delle Misure", 7, "2"))
 
+    def test_la_copertina_importata_ha_i_valori_al_posto_delle_formule(self):
+        sheet_utils = MagicMock()
+        doc_utils = MagicMock()
+        cover_doc = MagicMock()
+        cover_doc.Sheets.__contains__.return_value = True
+        foglio = SimpleNamespace(PageStyle="", PrintAreas=())
+        cover_doc.Sheets.__getitem__.return_value = foglio
+        doc_utils.loadDocument.return_value = cover_doc
+        ns = _carica_pdf({"fileCopertine": "c.ods", "copertina": "Copertina 1"},
+                         SheetUtils=sheet_utils, DocUtils=doc_utils)
+        nDoc = MagicMock()
+        nDoc.Sheets.Count = 1
+        ns["prepareCover"](_documento(), nDoc, {})
+        sheet_utils.copiaValoriFormule.assert_called_once_with(foglio, nDoc.Sheets[1])
+
     def test_senza_copertina_non_fa_nulla(self):
         ns = _carica_pdf({"fileCopertine": "", "copertina": ""})
         self.assertFalse(ns["prepareCover"](_documento(), MagicMock(), {}))

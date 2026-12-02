@@ -114,6 +114,7 @@ def prepareCover(oDoc, nDoc, docSubst):
     # cover is OK, copy to new document
     pos = nDoc.Sheets.Count
     nDoc.Sheets.importSheet(cDoc, copertina, pos)
+    SheetUtils.copiaValoriFormule(sheet, nDoc.Sheets[pos])  # la copertina non ha gli altri fogli: valori, non formule
 
     # if page has a print area, copy it too...
     nDoc.Sheets[pos].PageStyle = sheet.PageStyle

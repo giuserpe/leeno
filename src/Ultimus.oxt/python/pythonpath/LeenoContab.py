@@ -1292,6 +1292,18 @@ def aggiorna_S2_libretto(oDoc, nSal, aVoce, nPag):
 
 
 
+def _voce_successiva(oSheet, lrow):
+    '''
+    Come prossimaVoce, ma avanza sempre: su una riga di stile non previsto
+    prossimaVoce restituisce la riga stessa e il chiamante resterebbe in ciclo.
+    '''
+    nuova = LeenoSheetUtils.prossimaVoce(oSheet, lrow, saltaCat=True)
+    if nuova > lrow:
+        return nuova
+    LeenoUtils.log_errore('Libretto: riga %d non riconosciuta, saltata' % (lrow + 1))
+    return lrow + 1
+
+
 def _raccogli_voci_sal(oSheet, r_start, r_end):
     '''
     Raccoglie le voci di CONTABILITA tra le righe r_start e r_end (cumulative,
@@ -1313,7 +1325,7 @@ def _raccogli_voci_sal(oSheet, r_start, r_end):
                 else:
                     SAL.append(d_v)
                 voci_coll.add(num_v)
-        c_i = LeenoSheetUtils.prossimaVoce(oSheet, c_i, saltaCat=True)
+        c_i = _voce_successiva(oSheet, c_i)
     return SAL, SAL_VDS
 
 
@@ -1474,7 +1486,7 @@ def GeneraLibretto(oDoc):
 
         num_voce = str(res[1][0]).strip()
         if num_voce in voci_elaborate:
-            curr_i = LeenoSheetUtils.prossimaVoce(oSheet, curr_i, saltaCat=True)
+            curr_i = _voce_successiva(oSheet, curr_i)
             continue
         voci_elaborate.add(num_voce)
 
@@ -1548,7 +1560,7 @@ def GeneraLibretto(oDoc):
             if res_after:
                 datiVoce = res_after[1]
 
-        curr_i = LeenoSheetUtils.prossimaVoce(oSheet, curr_i, saltaCat=True)
+        curr_i = _voce_successiva(oSheet, curr_i)
 
     try:
         datiSAL, datiSAL_VDS, tot_sic, tot_mdo = _aggrega_dati_sal(SAL, SAL_VDS)

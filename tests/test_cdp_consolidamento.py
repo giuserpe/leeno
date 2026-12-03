@@ -65,6 +65,7 @@ class TestGeneraCdPComportamento(unittest.TestCase):
             "_leggi_infortuni_da_S2": lambda s: 0.005,
             "_leggi_dato_anagrafico": lambda s, l: "Dato",
             "_col_letter": lambda c: chr(65 + c),
+            "_riferimento_anticipazione_S2": lambda s: None,
             "date": MagicMock(),
             "CDP_RIGHE_BLOCCO": 45,
             "VALUE": 1, "DATETIME": 2, "STRING": 4, "FORMULA": 16,

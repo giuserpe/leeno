@@ -28,6 +28,7 @@ def _carica_core(registro, uf_find=None):
         "ultimo_sal": lambda: ["1"],
         "GeneraCdP": lambda *a, **k: None,
         "_rimuovi_blocco_cdp": MagicMock(),
+        "_rimuovi_sal_finale": MagicMock(),
     }
     if uf_find is not None:
         ns["SheetUtils"].uFindString.side_effect = uf_find

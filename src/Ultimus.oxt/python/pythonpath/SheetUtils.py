@@ -355,6 +355,11 @@ def copiaValoriFormule(oSheetSrc, oSheetDst):
         src = oSheetSrc.getCellRangeByPosition(area.StartColumn, area.StartRow, area.EndColumn, area.EndRow)
         dst = oSheetDst.getCellRangeByPosition(area.StartColumn, area.StartRow, area.EndColumn, area.EndRow)
         dst.setDataArray(src.getDataArray())
+    # le formule in errore non sopravvivono a setDataArray (restano formule con #N/D): si copia il testo dell'errore
+    for area in oSheetSrc.queryFormulaCells(4).getRangeAddresses():  # FormulaResult.ERROR
+        for y in range(area.StartRow, area.EndRow + 1):
+            for x in range(area.StartColumn, area.EndColumn + 1):
+                oSheetDst.getCellByPosition(x, y).String = oSheetSrc.getCellByPosition(x, y).String
 
 
 def pdfExport(oDoc, sheets, destPath, preparaCopia=None, coverBuilder = None, printAreas=None):

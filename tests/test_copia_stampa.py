@@ -186,10 +186,20 @@ class Intervallo:
 class FoglioFormule:
     """Foglio con alcune aree di formule; gli intervalli si ricordano per posizione."""
 
-    def __init__(self, aree, dati=None):
+    def __init__(self, aree, dati=None, errori=(), testi=None):
         self.aree = aree
         self.dati = dati or {}
+        self.errori = list(errori)
+        self.testi = testi or {}  # (colonna, riga) -> testo mostrato (anche degli errori)
+        self.celle = {}
         self.intervalli = {}
+
+    def queryFormulaCells(self, flag):
+        self.flag_errori = flag
+        return SimpleNamespace(getRangeAddresses=lambda: self.errori)
+
+    def getCellByPosition(self, x, y):
+        return self.celle.setdefault((x, y), SimpleNamespace(String=self.testi.get((x, y), "")))
 
     def queryContentCells(self, flag):
         self.flag = flag
@@ -220,6 +230,16 @@ class TestCopiaValoriFormule(unittest.TestCase):
         src = FoglioFormule([])
         self.copia(src, FoglioFormule([]))
         self.assertEqual(src.flag, 16)  # CellFlags.FORMULA
+
+    def test_le_formule_in_errore_diventano_il_testo_dell_errore(self):
+        # setDataArray non le converte: restano formule (con #N/D invece di #DIV/0!)
+        src = FoglioFormule([], errori=[_area(1, 5, 2, 6)],
+                            testi={(1, 5): "#DIV/0!", (2, 5): "#DIV/0!", (1, 6): "#DIV/0!", (2, 6): "#DIV/0!"})
+        dst = FoglioFormule([])
+        self.copia(src, dst)
+        self.assertEqual(src.flag_errori, 4)  # FormulaResult.ERROR
+        self.assertEqual(sorted(k for k, c in dst.celle.items() if c.String == "#DIV/0!"),
+                         [(1, 5), (1, 6), (2, 5), (2, 6)])
 
     def test_senza_formule_non_scrive_niente(self):
         dst = FoglioFormule([])

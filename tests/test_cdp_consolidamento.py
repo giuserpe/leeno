@@ -161,6 +161,114 @@ class TestGeneraCdPComportamento(unittest.TestCase):
         self.assertEqual(args[1], "CdP")
         self.assertEqual(args[3], "_CdP_2")
 
+    # Anchors CdP con righe distinte: nessuna altra scrittura su (val_col, riga)
+    # deve sovrascrivere la formula del recupero anticipazione.
+    _ANCORE = {
+        'COMMITTENTE': 1,
+        'IMPRESA': 2,
+        'Provincia': 3,
+        'oggetto': 4,
+        'N°': 5,
+        'Per lavori e somministrazioni': 6,
+        'SOMMANO importi soggetti': 7,
+        'SOMMANO importi NON soggetti': 8,
+        'Ritenuta per infortuni': 9,
+        'Ammontare dei Certificati': 10,
+        'TOTALE DETRAZIONE': 11,
+        'RISULTA IL CREDITO': 12,
+        'I.V.A.': 13,
+        'TOTALE GENERALE': 14,
+        'assicurato': 15,
+        'C E R T I F I C A': 16,
+        'Luogo e data': 17,
+        'b) Recupero anticipazione': 18,
+    }
+    _RIGA_ANTICIPO_CDP = 18
+    _RIGA_SOGG = 7
+    _RIGA_R2_ANTICIPO = 30
+    _VAL_COL = 5  # tutte le celle hanno Type=EMPTY, quindi val_col resta 5 (v='F')
+
+    def _esegui_recupero_anticipazione(self, aliquota_anticipo, ref_anticipazione,
+                                       r2_anticipo_row):
+        """Esegue GeneraCdP (SAL 1) con valori controllati e ritorna le celle CdP."""
+        oDoc = MagicMock()
+        oCdP = MagicMock()
+        oS2 = MagicMock()
+
+        def get_sheet(name):
+            if name == 'CdP':
+                return oCdP
+            if name == 'S2':
+                return oS2
+            raise KeyError(name)
+
+        oDoc.getSheets().getByName.side_effect = get_sheet
+        oDoc.Sheets.getByName.side_effect = get_sheet
+
+        cells = {}
+
+        def get_cell(col, row):
+            key = (col, row)
+            if key not in cells:
+                c = MagicMock()
+                c.Value = 0.0
+                c.String = ""
+                c.Formula = ""
+                c.Type.value = "EMPTY"
+                cells[key] = c
+            return cells[key]
+
+        oCdP.getCellByPosition.side_effect = get_cell
+        oS2.getCellByPosition.side_effect = get_cell
+
+        # Percorso controllato: niente import del template e valori S2 noti.
+        self.ns["setup_foglio_CdP"] = lambda _doc, force_clean=False: oCdP
+        self.ns["_leggi_anticipo_da_S2"] = lambda _s2: aliquota_anticipo
+        self.ns["_riferimento_anticipazione_S2"] = lambda _s2: ref_anticipazione
+        self.ns["_cerca_riga_S2"] = (
+            lambda _s2, testo, _xS2, start_offset=0, max_righe=40:
+            r2_anticipo_row if testo.lower() == "recupero anticipazione" else 5
+        )
+        self.ns["SheetUtils"].uFindStringCol.side_effect = (
+            lambda testo, col, _cdp, start=0, equal=0: self._ANCORE.get(testo)
+        )
+        self.ns["SheetUtils"].uFindString.return_value = (5, 10)
+        self.ns["SheetUtils"].getLastUsedRow.return_value = 45
+        self.ns["SheetUtils"].getLastUsedColumn.return_value = 9
+
+        self.ns["GeneraCdP"](oDoc, dati=(1, 1, 30, 0, 0, [], 0, 0, []))
+        return cells
+
+    def test_recupero_anticipazione_aliquota_con_tetto(self):
+        """Ramo aliquota_anticipo > 0: con riferimento, la formula usa MIN con quel riferimento."""
+        cells = self._esegui_recupero_anticipazione(0.2, "$S2.$C$85", None)
+        formula = cells[(self._VAL_COL, self._RIGA_ANTICIPO_CDP)].Formula
+        self.assertIn("MIN", formula)
+        self.assertIn("$S2.$C$85", formula)
+        self.assertEqual(formula, "=MIN(F8*0.2;$S2.$C$85)")
+
+    def test_recupero_anticipazione_aliquota_senza_tetto(self):
+        """Ramo aliquota_anticipo > 0: senza riferimento, nessun MIN nella formula."""
+        cells = self._esegui_recupero_anticipazione(0.2, None, None)
+        formula = cells[(self._VAL_COL, self._RIGA_ANTICIPO_CDP)].Formula
+        self.assertNotIn("MIN", formula)
+        self.assertEqual(formula, "=F8*0.2")
+
+    def test_recupero_anticipazione_r2_anticipo_con_tetto(self):
+        """Ramo r2_anticipo: con riferimento, la formula usa MIN con quel riferimento."""
+        cells = self._esegui_recupero_anticipazione(0.0, "$S2.$C$85", self._RIGA_R2_ANTICIPO)
+        formula = cells[(self._VAL_COL, self._RIGA_ANTICIPO_CDP)].Formula
+        self.assertIn("MIN", formula)
+        self.assertIn("$S2.$C$85", formula)
+        self.assertEqual(formula, '=IF($S2.$G$31=0;"";MIN($S2.$G$31;$S2.$C$85))')
+
+    def test_recupero_anticipazione_r2_anticipo_senza_tetto(self):
+        """Ramo r2_anticipo: senza riferimento, nessun MIN nella formula."""
+        cells = self._esegui_recupero_anticipazione(0.0, None, self._RIGA_R2_ANTICIPO)
+        formula = cells[(self._VAL_COL, self._RIGA_ANTICIPO_CDP)].Formula
+        self.assertNotIn("MIN", formula)
+        self.assertEqual(formula, '=IF($S2.$G$31=0;"";$S2.$G$31)')
+
 
 class TestCopiaBloccoTemplateCdP(unittest.TestCase):
     """La copia del blocco CdP deve venire dal template, non da coordinate scritte a mano."""

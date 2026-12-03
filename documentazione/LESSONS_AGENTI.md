@@ -35,3 +35,12 @@ Esperienza di ottobre-novembre 2026 con Jules (Google) su pulizia del codice, te
 ## Consegna di patch
 
 Se uno zip contiene un file che un agente sta ancora creando su `origin/dev`, fare `git pull` prima di estrarlo, altrimenti `both added`: procedura in `documentazione/LESSONS_GIT.md`.
+
+Quando la consegna richiesta è una patch da applicare con `git am` (uno zip con un solo `.patch`):
+
+1. **Base e duplicati.** Partire dall'ultimo `origin/dev` e controllare che il lavoro non sia già su `dev` (`git log origin/dev --oneline`). Una patch già applicata fa fallire il secondo `git am` ("patch does not apply") e chi la riprova la crede senza effetto: se l'utente dice "nessun effetto", si controlla prima questo, poi si riproduce il difetto.
+2. **Generazione.** `git format-patch -1 -o <cartella fuori dal repository>`, mai dentro e mai con `git add -A` a cartella presente: un `.patch` è finito per errore dentro il commit. Dopo un `--amend` si rigenera la patch.
+3. **Prova.** `git am` su un clone fresco di `dev` prima di consegnare, più la suite di test. Le funzioni nuove vanno aggiunte agli elenchi dei test che estraggono il codice con `carica` (sintomo: `NameError` in decine di test).
+4. **Istruzioni.** Nome reale del file (`unzip -l`, mai a memoria: il nome troncato da `format-patch` è già stato sbagliato), cartella di estrazione (la root del repository, dove gira il comando) e comandi PowerShell: `dir *.patch`, `git am .\<nome>`, `git log --oneline -2`, poi si elimina il `.patch`.
+5. **Se `git am` si blocca.** `git am --abort` ripulisce; "Resolve operation not in progress" significa che non c'è più nulla in corso e basta `git status`. In caso di errore diverso si chiede `git am --show-current-patch=diff` e si rifà la patch sull'ultimo `dev`.
+6. **Messaggio di commit.** Segue `AGENTS.md`: intestazione, corpo omesso o di una riga. Non un elenco di punti.

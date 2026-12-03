@@ -39,3 +39,19 @@ Provato su LibreOffice 24.2 con il PDF del Libretto: sinistra, centro e destra d
 ## Intestazione e piè di pagina: String e CharHeight non dicono cosa viene stampato
 
 Provato su LibreOffice 24.2: `contenuto.LeftText.String` restituisce gli "a capo" come spazi, e i paragrafi enumerati mostrano `CharHeight` 10 anche dopo `Text.Text.CharHeight = 8` (la dimensione e' applicata, ma l'enumerazione non la riflette). Per verificare testo e disposizione leggere i paragrafi con `createEnumeration()`, e per le dimensioni misurare il PDF con `pdftotext -bbox` (altezza della parola: 9 pt per un font da 8 pt). Vedi `tests/test_testata_a_schermo.py`.
+
+## Cambiare un attributo di cella ricalcola l'altezza delle righe
+
+Provato su LibreOffice 24.2 con `LeenO_Esempio.ods`: `CellBackColor = ...` su un intervallo con righe ad altezza ottimale (flag `OptimalHeight`) fa ricalcolare quelle righe. Nella copia di stampa del CdP una riga passava da 684 a 841 e altre da 452 a 474, e le celle unite (il titolo) non contano nel calcolo: testi sovrapposti. `Rows.OptimalHeight = False` non toglie il flag (viene ignorato). Rimedio: leggere le altezze prima, applicare l'attributo e riassegnare `Height` alle righe cambiate (assegnare l'altezza toglie il flag). Su un foglio vivo non va fatto: si perderebbe l'altezza automatica.
+
+## `ParaAdjust` e `ParaLastLineAdjust` sono alias di `HoriJustify`
+
+Nello stile di cella scrivere una delle due, anche con il valore letto dallo stile sorgente (0, sinistra), porta `HoriJustify` da STANDARD a LEFT, e i numeri delle celle che ereditano lo stile non sono più allineati a destra. Copiando le proprietà di uno stile si saltano entrambe e `HoriJustify` si scrive per ultima.
+
+## `importSheet` non importa gli stili che esistono già
+
+Un documento nuovo ha già `Default`, `Heading`, `Text`, `Note`... con la propria definizione (Liberation Sans 10): `importSheet` non li sovrascrive, e gli stili LeenO che ne ereditano (`ULTIMUS`, `ULTIMUS_1`...) cambiano carattere, dimensione e allineamento. Si copiano le proprietà impostate (`getPropertyState` = `DIRECT_VALUE`) degli stili omonimi subito dopo la creazione del documento; le chiavi di `NumberFormat` valgono solo nel proprio documento e si ricreano dal codice formato.
+
+## Formule nelle copie
+
+`importSheet` copia le formule: in un documento senza gli altri fogli danno `#RIF!` o risultati diversi. Per tenere i valori: `queryContentCells(16)` sul foglio vivo, poi `setDataArray(getDataArray())` sulle stesse aree della copia. Le formule in errore non sopravvivono a `setDataArray` (restano formule con `#N/D`): si ricerca con `queryFormulaCells(4)` e si copia il testo dell'errore (`String`).

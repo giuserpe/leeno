@@ -59,6 +59,20 @@ Fonte di verità: `AGENTS.md` (sezione "Ambiente di sviluppo e macchine") e `doc
 
 5. Commit e push solo su PC `giuserpe`, dopo revisione del diff (vedi `AGENTS.md`). Da PC TEST non si committa.
 
+## Applicare una patch consegnata da un agente (zip con `git am`)
+
+Su PC `giuserpe`, dalla root del repository (`W:\_dwg\ULTIMUSFREE\_SRC\leeno`):
+
+1. Estrarre lo zip nella root del repository e controllare che il file ci sia: `dir *.patch`.
+2. `git status` pulito e `git pull` su `dev`.
+3. `git am .\<nome-reale-del-file>.patch`, poi `git log --oneline -2`: il commit deve essere in cima.
+4. Eliminare il `.patch` (non si committa).
+5. Se compare "patch does not apply", controllare prima che la patch non sia già su `dev` (`git log --oneline`); altrimenti `git am --abort` e mandare `git am --show-current-patch=diff`. "Resolve operation not in progress" significa che non c'è più nulla in corso.
+
+## Riprodurre un difetto con LibreOffice headless
+
+Per un difetto di stampa o di stile si riproduce prima di correggere: `LEENO_TEST_UNO=1 python3 -m unittest tests.test_copia_stampa_reale -v` (richiede `uno` e `soffice`). Metodo completo in `documentazione/LESSONS_TESTING.md`.
+
 ## File di riferimento
 
 | File | Ruolo |

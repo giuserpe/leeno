@@ -37,10 +37,12 @@ Identifica l'area principale colpita dalle modifiche:
 - `ui`: Interfaccia utente (`.xhp`, `.xlb`, dialoghi in Python)
 - `contab`, `computo`, `variante`, `giornale`: Modulo specifico in `pythonpath`
 - `import`: Filtri di importazione (`LeenoImport_*.py`)
+- `pdf`: Esportazione e impaginazione per la stampa (`LeenoPdf.py`, `LeenoPagina.py`, `SheetUtils.pdfExport`)
 - `icons`: Icone e risorse grafiche (`icons/`, SVG/PNG)
 - `meta`: Metadati estensione (`description.xml`, `.xcu`)
 - `template`: Modifiche ai modelli di documento
 - `docs`: Manuale PDF o documentazione tecnica
+- `brogliaccio`: PWA in `tools/appunti-cantiere/`
 
 ## Regole d'Oro
 
@@ -50,6 +52,8 @@ Identifica l'area principale colpita dalle modifiche:
 4. **Breaking Change**: Aggiungi `!` dopo il tipo (es. `feat!: ...`) e descrivi in `BREAKING CHANGE:` nel corpo
 5. **Separazione**: Se le modifiche riguardano aree troppo diverse, suggerisci commit separati
 6. **Esclusioni**: Ignora e ometti sempre le modifiche apportate alla funzione `MENU_debug` nella generazione del messaggio di commit.
+7. **Sinteticità**: il corpo solo se spiega il PERCHÉ, in massimo 1 riga breve; nella maggior parte dei casi si omette e resta la sola intestazione. Niente elenchi puntati nel corpo (vedi `AGENTS.md`).
+8. **File estranei**: un file `.patch` generato per la consegna sta fuori dal repository e non si committa mai.
 
 ## Procedura Operativa
 

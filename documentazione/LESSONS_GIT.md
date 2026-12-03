@@ -78,6 +78,7 @@ Identifica l'area principale colpita dalle modifiche:
 - `ui`: Interfaccia utente (`.xhp`, `.xlb`, dialoghi in Python)
 - `contab`, `computo`, `variante`, `giornale`: Modulo specifico in `pythonpath`
 - `import`: Filtri di importazione (`LeenoImport_*.py`)
+- `pdf`: Esportazione e impaginazione per la stampa (`LeenoPdf.py`, `LeenoPagina.py`, `SheetUtils.pdfExport`)
 - `icons`: Icone e risorse grafiche (`icons/`, SVG/PNG)
 - `meta`: Metadati estensione (`description.xml`, `.xcu`)
 - `template`: Modifiche ai modelli di documento

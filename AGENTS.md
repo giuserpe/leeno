@@ -23,6 +23,8 @@ Non sei il mio assistente. Sei il mio consulente, che per caso è più intellige
 - Se hai dubbi su come procedere, chiedi sempre conferma prima di eseguire operazioni potenzialmente distruttive (come modifiche al database o eliminazione di dati).
 - Prima di apportare modifiche significative a moduli critici (es. importazione XML, dialoghi), verifica sempre la disponibilità di test esistenti e, se necessario, aggiungine di nuovi per coprire le modifiche apportate.
 - Non eliminare mai file di test o librerie di fallback senza aver prima verificato che non siano utilizzati da altre parti del sistema o da utenti specifici.
+- Un difetto segnalato si riproduce prima di correggerlo, su un documento reale con LibreOffice headless (`tests/uno_harness.py`, `documentazione/LESSONS_TESTING.md`): con oggetti finti i difetti di stampa e di stile non si vedono. Si dichiara risolto solo ciò che è stato riprodotto e poi riverificato; il resto si indica come non verificato. Se l'utente riferisce "nessun effetto", prima si controlla che la patch sia davvero su `origin/dev`.
+- Davanti a un riferimento ambiguo ("una delle macro in ...", due letture possibili con costi diversi) si fa una sola domanda con le alternative, prima di scrivere codice.
 
 ## Contesto del progetto e branch
 
@@ -64,6 +66,7 @@ Tabella delle situazioni, note e casi particolari: `documentazione/LESSONS_GIT.m
 - Mai `except Exception: pass` nel codice nuovo: usa `except Exception as _exc:` seguito da `LeenoUtils.log_errore('funzione: operazione', _exc)` (`_exc` e non `e`: Python cancella la variabile a fine blocco). Se un errore lascia i dati a metà, raccogli le fasi fallite e avvisa l'utente una sola volta a fine operazione. Fa eccezione una sonda voluta (es. `LeenoUtils.is_usable`). Dettagli: `documentazione/LESSONS_CODE_QUALITY.md`.
 - Non includere sezioni CLI nel codice dei moduli.
 - Quando è necessario, preferisci sempre i formati aperti .ODF.
+- Operazioni lunghe: `Dialogs.Info` all'avvio (avvisa che ci vorrà tempo) e a conclusione, avanzamento con `getStatusIndicator()` del documento (`start`, `Text`, `Value`, `end` in `finally`). Non `dlg_attesa()` con un thread: il dialogo resta vuoto e, se l'operazione finisce prima dell'`execute()`, resta aperto.
 
 ## Gestione Licenza e Copyright
 
@@ -90,6 +93,8 @@ Tabella delle situazioni, note e casi particolari: `documentazione/LESSONS_GIT.m
 - **Freeze.** Instrumentare la funzione sospetta con `DLG.chi()` a ogni passaggio chiave; per regressioni lontane usare `git bisect`. Procedura completa in `documentazione/LESSONS_UNO_QUIRKS.md`.
 - **Quirk.** Gli stili possono avere un nome interno anonimo (`uuuuu` invece di `'Comp TOTALI'`), con fallimenti silenziosi nei confronti `CellStyle == "nome leggibile"`; i template `.ods` possono avere percorsi di progetti reali hardcoded nelle celle `F1` di COMPUTO/CONTABILITA: verificarle prima di distribuire un template. Dettagli, insieme al caso `getDocument()`, in `documentazione/LESSONS_UNO_QUIRKS.md`.
 - **Altezza righe.** Il doppio click sul bordo tra due righe (foglio selezionato) non ha un equivalente via macro: non è registrabile e `Rows.OptimalHeight` resta lento su aree estese. Non presentare API o dispatcher come riproduzione di quel gesto. Dettagli in `documentazione/LESSONS_UNO_QUIRKS.md`.
+- **Attributi di cella.** Cambiare un attributo (anche solo `CellBackColor`) di un intervallo fa ricalcolare le righe ad altezza ottimale: le altezze cambiano e le celle unite non vengono considerate (testi sovrapposti). `Rows.OptimalHeight = False` viene ignorato: si rilegge l'altezza prima e si riassegna dopo. `ParaAdjust` e `ParaLastLineAdjust` sono alias di `HoriJustify`: scriverli porta i numeri a sinistra.
+- **Copia di un foglio in un altro documento (`importSheet`).** Non è il foglio vivo: gli stili predefiniti del documento nuovo (`Default`, `Heading`...) non vengono sovrascritti (altro carattere e dimensione) e le formule perdono i riferimenti (`#RIF!`, totali diversi). Dettagli e rimedi in `documentazione/LESSONS_UNO_QUIRKS.md` e `documentazione/LESSONS_PDF_EXPORT.md`.
 
 ## Modulo XPWE (export/import PriMus)
 
@@ -102,6 +107,8 @@ Regola da tenere a mente comunque, perché ricorre facilmente: `invertiUnSegno()
 `SheetUtils.pdfExport()` è l'unico percorso di export PDF (usato da `LeenoPdf.py`). Prima di modificarlo, leggere `documentazione/LESSONS_PDF_EXPORT.md`.
 
 Regola da tenere a mente comunque: `PrintAnnotations` sul page style non nasconde l'indicatore visivo delle note sulla cella (solo l'elenco a fine pagina): per escluderle davvero vanno rimosse (e, su documento live, reinserite dopo l'export).
+
+La copia di stampa deve coincidere con il foglio vivo per stile, valori e altezze righe (`SheetUtils.copiaStiliCella`, `copiaValoriFormule`, `SbiancaCellePrintArea(conservaAltezze=True)`); `adattaAltezzaRiga` non si applica agli atti contabili già emessi. Area di stampa e salti pagina hanno una sola definizione in `LeenoPagina`, usata anche da MENU_sistema_pagine.
 
 ## Agenda di cantiere (Brogliaccio / PWA)
 
@@ -125,6 +132,8 @@ Test round-trip con istanze reali di LibreOffice, senza mock (XPWE e codice che 
 
 Per ogni prova che richiede un documento reale usa `tests/data/LeenO_Esempio.ods`, aprendone una copia temporanea e mai il file tracciato: va lasciato invariato (vedi regola sui `.ods` tracciati in "Ambiente di sviluppo e macchine").
 
+Prima di scrivere uno script ad hoc per LibreOffice headless, usare `tests/uno_harness.py` (avvia il processo, apre copie temporanee, chiude a fine prova). Il confronto cella per cella tra foglio vivo e copia di stampa è in `tests/test_copia_stampa_reale.py`.
+
 Le funzioni senza UNO (parser, utilità pure) si testano in `tests/` con `pytest`, eseguito dalla CI a ogni push e PR su `dev`. Un difetto trovato si documenta con un commento `BUG NOTO:` nel test e si corregge in un commit a parte. Dettagli: `documentazione/LESSONS_TESTING.md`.
 
 ## Sistema icone
@@ -145,6 +154,7 @@ Un agente che lavora sul repository ma non ha credenziali di push dirette (o non
 4. **Messaggio di commit proposto, non eseguito**, secondo le convenzioni più sotto, se richiesto.
 5. **Verifica di integrità prima della consegna**: sintassi Python (`python3 -c "import ast; ast.parse(...)"`), XML del FODT per il manuale (vedi `documentazione/LESSONS_MANUALE.md`) e, per i file con line-ending noto, conteggio CRLF/LF invariato rispetto all'originale.
 6. **Ambiente cloud**: clonare solo il branch di lavoro (`git clone --depth 1 --branch dev ...`) e, prima di ogni push, `git fetch origin dev` per non inviare una storia obsoleta.
+7. **Patch `git am`** (quando la consegna richiesta è una patch): partire dall'ultimo `origin/dev` e verificare che il lavoro non sia già su `dev` (`git log origin/dev --oneline`); generarla con `git format-patch` in una cartella fuori dal repository, mai dentro e mai con `git add -A` (un `.patch` è finito in un commit); provarla con `git am` su un clone fresco di `dev`; dare il nome reale del file (`unzip -l`) e i comandi PowerShell: estrazione nella root del repository, `dir *.patch`, `git am .\<nome>`, `git log --oneline -2`. Dettagli in `documentazione/LESSONS_AGENTI.md`.
 
 ## Verifica prima della consegna
 
@@ -178,7 +188,7 @@ Per ogni PR di pulizia i nomi non definiti di `pyflakes` devono restare invariat
 Formato: `<tipo>(<scope>): <descrizione in italiano>`, con corpo opzionale che spiega il PERCHÉ, non il COSA.
 
 - **Tipi**: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore` (manutenzione, dipendenze, versioning, build), `revert`.
-- **Scope** (area principale colpita): `core` (`pyleeno.py`, `LeenoGlobals.py`), `ui` (dialoghi, `.xhp`, `.xlb`), `contab`, `computo`, `variante`, `giornale`, `import` (`LeenoImport_*.py`), `icons`, `meta` (`description.xml`, `.xcu`), `template`, `docs` (manuale PDF o documentazione tecnica), `brogliaccio` (PWA in `tools/appunti-cantiere/`).
+- **Scope** (area principale colpita): `core` (`pyleeno.py`, `LeenoGlobals.py`), `ui` (dialoghi, `.xhp`, `.xlb`), `contab`, `computo`, `variante`, `giornale`, `import` (`LeenoImport_*.py`), `icons`, `meta` (`description.xml`, `.xcu`), `template`, `docs` (manuale PDF o documentazione tecnica), `pdf` (esportazione e impaginazione per la stampa: `LeenoPdf.py`, `LeenoPagina.py`, `SheetUtils.pdfExport`), `brogliaccio` (PWA in `tools/appunti-cantiere/`).
 
 Regole d'oro:
 

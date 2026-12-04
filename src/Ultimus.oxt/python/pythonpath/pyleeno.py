@@ -5185,7 +5185,9 @@ def paste_smart():
                 Copia_riga_Ent(nr - 1)   # aggiungi le restanti
             LeenoUtils.ripristina_posizione()
             row = LeggiPosizioneCorrente()[1]
-            _gotoCella(2, row + 1)
+            if not all(oSheet.getCellByPosition(c, row).Type.value == 'EMPTY' for c in range(2, 9)):
+                row += 1
+            _gotoCella(2, row)
             paste_clip()
             rigenera_parziali(False)
     LeenoSheetUtils.adattaAltezzaRiga(oSheet)

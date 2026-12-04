@@ -150,6 +150,7 @@ class Config(Borg):
             ('Analisi', 'utile_impresa', '10,00%'),
 
             ('Importazione', 'ordina_computo', '1'),
+            ('Importazione', 'importa_analisi', '1'),
 
             ('Lavoro', 'committente', '(str)'),
             ('Lavoro', 'stazioneAppaltante', '(str)'),

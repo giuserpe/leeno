@@ -277,8 +277,12 @@ def compilaApprossimazioni(oDoc, approssimazioni):
             LeenoFormat.setCellStyleDecimalPlaces(el, approssimazioni['PrezziTotale'])
 
 
-def leggiElencoPrezzi(misurazioni):
-    ''' legge l'elenco prezzi e le eventuali voci di analisi prezzi '''
+def leggiElencoPrezzi(misurazioni, con_analisi=True):
+    '''
+    legge l'elenco prezzi e le eventuali voci di analisi prezzi
+    con_analisi=False: le voci con analisi sono lette come articoli semplici,
+    con il prezzo del file e senza la scheda di analisi
+    '''
     dizionarioArticoli = {}
     listaArticoli = []
     listaAnalisi = []
@@ -367,24 +371,23 @@ def leggiElencoPrezzi(misurazioni):
         dizionarioArticoli[id_ep] = dizionarioArticolo
 
         # leggo analisi di prezzo
-        pweepanalisi = elem.find('PweEPAnalisi')
+        PweEPAR = None
+        pweepanalisi = elem.find('PweEPAnalisi') if con_analisi else None
         if pweepanalisi is not None:
             PweEPAR = pweepanalisi.find('PweEPAR')
-            if PweEPAR is not None:
-                EPARItem = PweEPAR.findall('EPARItem')
-                analisi = []
-                for el in EPARItem:
-                    id_ep_an = get_xml_text(el, 'IDEP')
-                    an_des = get_xml_text(el, 'Descrizione')
-                    an_um = get_xml_text(el, 'Misura')
-                    an_qt = get_xml_text(el, 'Qt').replace(' ', '')
-                    an_pr = get_xml_text(el, 'Prezzo').replace(' ', '')
-                    analisi.append((id_ep_an, an_des, an_um, an_qt, an_pr))
+        if PweEPAR is not None:
+            EPARItem = PweEPAR.findall('EPARItem')
+            analisi = []
+            for el in EPARItem:
+                id_ep_an = get_xml_text(el, 'IDEP')
+                an_des = get_xml_text(el, 'Descrizione')
+                an_um = get_xml_text(el, 'Misura')
+                an_qt = get_xml_text(el, 'Qt').replace(' ', '')
+                an_pr = get_xml_text(el, 'Prezzo').replace(' ', '')
+                analisi.append((id_ep_an, an_des, an_um, an_qt, an_pr))
 
-                listaAnalisi.append([tariffa, destestesa, unmisura, analisi, prezzo1])
-                listaTariffeAnalisi.append(tariffa)
-            else:
-                listaArticoli.append((tariffa, destestesa, unmisura, IncSIC, prezzo1, IncMDO, IncMAT, IncATTR))
+            listaAnalisi.append([tariffa, destestesa, unmisura, analisi, prezzo1])
+            listaTariffeAnalisi.append(tariffa)
         else:
             listaArticoli.append((tariffa, destestesa, unmisura, IncSIC, prezzo1, IncMDO, IncMAT, IncATTR))
 
@@ -1268,11 +1271,14 @@ def XPWE_import(filename = None):
 
     # sceglie il tipo di dati da importare
     ordina = LeenoConfig.Config().read('Importazione', 'ordina_computo') == '1'
+    con_analisi = LeenoConfig.Config().read('Importazione', 'importa_analisi') != '0'
     elabdest = DLG.ScegliElabDest(
         Title="Importa dal formato XPWE",
         AskTarget=isLeenoDoc,
         AskSort=True,
         Sort=ordina,
+        AskAnalisi=True,
+        Analisi=con_analisi,
         ValComputo=vals[0],
         ValVariante=vals[1],
         ValContabilita=vals[2]
@@ -1283,7 +1289,9 @@ def XPWE_import(filename = None):
     elaborato = elabdest['elaborato']
     destinazione = elabdest['destinazione']
     ordina = elabdest['ordina']
+    con_analisi = elabdest['analisi']
     LeenoConfig.Config().write('Importazione', 'ordina_computo', '1' if ordina else '0')
+    LeenoConfig.Config().write('Importazione', 'importa_analisi', '1' if con_analisi else '0')
 
     if elaborato in ('Elenco', 'CONTABILITA'):
         ordina = False
@@ -1366,7 +1374,7 @@ def XPWE_import(filename = None):
         if indicator:
             indicator.Text = "Lettura Elenco Prezzi..."
             indicator.Value = 45
-        elencoPrezzi = leggiElencoPrezzi(misurazioni)
+        elencoPrezzi = leggiElencoPrezzi(misurazioni, con_analisi)
 
         # legge le misurazioni
         if elaborato != 'Elenco':

@@ -691,6 +691,9 @@ def MENU_AnnullaTuttiAttiContabili():
             Dialogs.Info(Text="Tutti gli atti contabili sono stati annullati.")
 
 
+_STILI_FINE_VOCE = ('Comp End Attributo', 'Comp End Attributo_R')
+
+
 def _rimuovi_blocco_cdp(oDoc, nSal):
     '''
     Rimuove dal foglio CdP il blocco del CdP n.nSal (riga d'intestazione compresa)
@@ -707,6 +710,89 @@ def _rimuovi_blocco_cdp(oDoc, nSal):
     oSheet_C.Rows.removeByIndex(r_start, oNR_C.EndRow - r_start + 1)
     oDoc.NamedRanges.removeByName(nome)
     return True
+
+
+def _rimuovi_libretto(oDoc, nSal):
+    '''
+    Rimuove da CONTABILITA il libretto n.nSal: titoli di sezione, filler, riga di
+    chiusura, firme e riga gialla "segue Libretto", poi il nome area '_Lib_n'.
+    Opera sul foglio CONTABILITA per nome (mai sul foglio attivo) e controlla tutto
+    prima di toccare il documento. Le voci restano, con le sole annotazioni del SAL
+    (colonne T:Z) svuotate. Ritorna la riga d'inizio dell'area (per la formula di Z2).
+    Il nome area si elimina solo a righe rimosse: se la rimozione fallisce il libretto
+    resta riconoscibile e l'annullamento si puo' ripetere.
+    '''
+    nome = '_Lib_' + str(nSal)
+    oRanges = oDoc.NamedRanges
+    if not oRanges.hasByName(nome):
+        return None
+    oSheet = oDoc.Sheets.getByName('CONTABILITA')
+    area = oRanges.getByName(nome).ReferredCells.RangeAddress
+    daRiga, aRiga = area.StartRow, area.EndRow
+
+    # Fine dell'ultima voce: da qui in giu' ci sono solo firme, filler e riga di chiusura
+    fine_voci = None
+    for r in range(aRiga, daRiga - 1, -1):
+        if oSheet.getCellByPosition(0, r).CellStyle in _STILI_FINE_VOCE:
+            fine_voci = r
+            break
+    if fine_voci is None:
+        raise RuntimeError(f"{nome}: nessuna voce nell'area {daRiga}-{aRiga}")
+
+    da_eliminare = set(range(fine_voci + 1, aRiga + 1))
+
+    # Corpo: titoli di sezione, filler e righe di chiusura pagina (vuote, stile "Ultimus_")
+    dati = oSheet.getCellRangeByPosition(0, daRiga, 11, fine_voci).getDataArray()
+    for i, riga in enumerate(dati):
+        r = daRiga + i
+        testo = str(riga[2])
+        if testo in ("SICUREZZA (CALCOLO ANALITICO)", "LAVORI A MISURA") or testo.startswith("–––"):
+            if oSheet.getCellByPosition(0, r).CellStyle == "Ultimus_centro_bordi_lati":
+                da_eliminare.add(r)
+        elif not any(str(v) for v in riga):
+            if oSheet.getCellByPosition(0, r).CellStyle == "Ultimus_":
+                da_eliminare.add(r)
+
+    # Riga gialla di rinvio, sopra l'area
+    if daRiga > 0 and str(oSheet.getCellByPosition(2, daRiga - 1).String).startswith("segue Libretto delle Misure"):
+        da_eliminare.add(daRiga - 1)
+
+    # Annotazioni del SAL (T:Z) sulle voci che restano
+    oSheet.getCellRangeByPosition(19, daRiga, 25, fine_voci).clearContents(VALUE + STRING + FORMULA)
+    oSheet.getCellRangeByPosition(0, daRiga, 25, fine_voci).clearContents(HARDATTR)
+    oSheet.ungroup(area, 1)
+
+    # Rimozione a blocchi contigui, dal basso verso l'alto (gli indici restano validi)
+    righe = sorted(da_eliminare, reverse=True)
+    inizio = fine = righe[0]
+    for r in righe[1:]:
+        if r == inizio - 1:
+            inizio = r
+            continue
+        oSheet.Rows.removeByIndex(inizio, fine - inizio + 1)
+        inizio = fine = r
+    oSheet.Rows.removeByIndex(inizio, fine - inizio + 1)
+
+    if oRanges.hasByName(nome):
+        oRanges.removeByName(nome)
+    oSheet.setPrintAreas(())
+    return daRiga
+
+
+def _rimuovi_nomi_area_orfani(oDoc, nSal):
+    '''
+    Elimina i nomi area degli atti del SAL n.nSal il cui foglio non esiste piu'
+    (e '_SAL_FINALE' se manca il foglio SAL): resterebbero come riferimenti #REF!.
+    Un nome il cui foglio c'e' ancora non si tocca: indica righe da rimuovere.
+    '''
+    oRanges = oDoc.NamedRanges
+    per_foglio = {'CONTABILITA': '_Lib_' + str(nSal), 'Registro': '_Reg_' + str(nSal),
+                  'SAL': '_SAL_' + str(nSal), 'CdP': '_CdP_' + str(nSal)}
+    for foglio, nome in per_foglio.items():
+        if not oDoc.Sheets.hasByName(foglio) and oRanges.hasByName(nome):
+            oRanges.removeByName(nome)
+    if not oDoc.Sheets.hasByName('SAL') and oRanges.hasByName('_SAL_FINALE'):
+        oRanges.removeByName('_SAL_FINALE')
 
 
 def _annulla_ultimo_sal_core(oDoc, indicator=None, listaSal=None, rigenera_cdp=True):
@@ -730,41 +816,15 @@ def _annulla_ultimo_sal_core(oDoc, indicator=None, listaSal=None, rigenera_cdp=T
     # il nome area non va eliminato prima e le celle non vanno svuotate cercando
     # le etichette dall'alto del foglio, perche' colpirebbe il primo blocco.
 
-    # 1. Elimina libretto (CONTABILITA)
+    # 1. Elimina libretto (CONTABILITA): voci conservate, titoli, filler, firme e nome area rimossi
     try:
-        oSheet = oDoc.Sheets.getByName('CONTABILITA')
-        nome_area = "_Lib_" + nSal_str
-        oNamedRange = oRanges.getByName(nome_area).ReferredCells.RangeAddress
-        oSheet.ungroup(oNamedRange, 1)
-        daRiga = oNamedRange.StartRow
-        aRiga = oNamedRange.EndRow
-        oSheet.getCellRangeByPosition(19, daRiga, 25, aRiga).clearContents(VALUE + STRING + FORMULA)
-        oSheet.getCellRangeByPosition(0, 2, 25, aRiga).clearContents(HARDATTR)
-
-        # Firme
-        firma = PL.seleziona_voce(aRiga)
-        oSheet.Rows.removeByIndex(firma[0], firma[1] - firma[0] + 1)
-
-        # Titoli e Filler
-        for i in reversed(range(daRiga, aRiga + 1)):
-            oCell = oSheet.getCellByPosition(2, i)
-            style = oSheet.getCellByPosition(0, i).CellStyle
-            content = oCell.String
-            if style == "Ultimus_centro_bordi_lati" and (
-                content in ("SICUREZZA (CALCOLO ANALITICO)", "LAVORI A MISURA") or
-                content.startswith("–––")
-            ):
-                oSheet.Rows.removeByIndex(i, 1)
-
-        # Riga gialla e NamedRange
-        oSheet.Rows.removeByIndex(daRiga - 1, 1)
-        oDoc.NamedRanges.removeByName(nome_area)
-        LeenoSheetUtils.DelPrintSheetArea()
-
-        # Ripristino prossimo SAL (Z2)
-        oSheet.getCellRangeByName('Z2').Formula = (
-            "=$P$2-SUBTOTAL(9;$P$2:$P$" + str(daRiga - 1) + ")"
-        )
+        daRiga = _rimuovi_libretto(oDoc, nSal_str)
+        if daRiga is not None:
+            # Ripristino prossimo SAL (Z2)
+            oSheet = oDoc.Sheets.getByName('CONTABILITA')
+            oSheet.getCellRangeByName('Z2').Formula = (
+                "=$P$2-SUBTOTAL(9;$P$2:$P$" + str(daRiga - 1) + ")"
+            )
     except Exception as _exc:
         errori.append('eliminazione del libretto in CONTABILITA')
         LeenoUtils.log_errore('annulla SAL: eliminazione libretto', _exc)
@@ -818,6 +878,12 @@ def _annulla_ultimo_sal_core(oDoc, indicator=None, listaSal=None, rigenera_cdp=T
         errori.append('eliminazione di Registro, SAL e CdP')
         LeenoUtils.log_errore('annulla SAL: eliminazione Registro, SAL, CdP', _exc)
 
+    try:
+        _rimuovi_nomi_area_orfani(oDoc, nSal_str)
+    except Exception as _exc:
+        errori.append('eliminazione dei nomi area residui')
+        LeenoUtils.log_errore('annulla SAL: nomi area residui', _exc)
+
     # 3. Pulizia SITUAZIONE CONTABILE in S2
     try:
         oS2 = oDoc.getSheets().getByName('S2')
@@ -833,7 +899,8 @@ def _annulla_ultimo_sal_core(oDoc, indicator=None, listaSal=None, rigenera_cdp=T
 
     # 4. Finalizzazione: aggiornamento UI e rigenerazione CdP precedente
     try:
-        oSheet = oDoc.CurrentController.ActiveSheet
+        # Z3 e altezze sono di CONTABILITA, qualunque sia il foglio attivo
+        oSheet = oDoc.Sheets.getByName('CONTABILITA')
         # Aggiorna il numero dell'ultimo SAL in Z3 (se rimasti SAL)
         nuova_lista = ultimo_sal()
         if nuova_lista:

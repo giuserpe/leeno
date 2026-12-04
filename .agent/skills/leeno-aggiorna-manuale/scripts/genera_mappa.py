@@ -35,7 +35,7 @@ for m in headings:
     indent = '  ' * (level - 1)
     lines.append(f'{indent}- L{line_num} | Lv{level} | {clean} | bookmark: `{bm_name}`')
 
-with open(OUT, 'w', encoding='utf-8') as f:
+with open(OUT, 'w', encoding='utf-8', newline='') as f:
     f.write('# Mappa delle Sezioni del Manuale LeenO\n\n')
     f.write('Generata automaticamente dal file `documentazione/MANUALE_LeenO.fodt`.\n')
     f.write('Usare questa mappa per individuare rapidamente il punto di inserimento.\n\n')

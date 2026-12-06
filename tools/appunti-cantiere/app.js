@@ -333,7 +333,7 @@
     app.appendChild(h('div', { 'class': 'campo' }, [
       h('label', { text: 'Foto:' }),
       h('div', { id: 'foto-lista', 'class': 'foto-lista' }),
-      h('div', { 'class': 'azioni-destra' }, [btn('Aggiungi foto', function () { document.getElementById('file-foto').click(); })])
+      h('div', { 'class': 'azioni-destra' }, [btn('Aggiungi foto', apriFotocamera)])
     ]));
     aggiornaFotoLista();
     app.appendChild(btn('Indietro', principale, 'cta-grande')); // in fondo alla scheda, lontano da Elimina
@@ -901,8 +901,47 @@
     }).catch(function (e) { avviso(e.message); });
   });
 
-  document.getElementById('file-foto').addEventListener('change', function (ev) {
-    var file = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
+  // Fotocamera integrata: su Android il selettore di sistema chiede "Foto o File" e ignora capture.
+  // Con getUserMedia si apre direttamente l'anteprima; il selettore resta solo come ripiego.
+  var streamCamera = null;
+  function chiudiFotocamera() {
+    if (streamCamera) { streamCamera.getTracks().forEach(function (t) { t.stop(); }); streamCamera = null; }
+    document.getElementById('cam-video').srcObject = null;
+    document.getElementById('camera').hidden = true;
+  }
+  function apriFotocamera() {
+    var selettore = document.getElementById('file-foto');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { selettore.click(); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .then(function (s) {
+        streamCamera = s;
+        var v = document.getElementById('cam-video');
+        v.srcObject = s;
+        document.getElementById('camera').hidden = false;
+        return v.play();
+      })
+      .catch(function (e) {
+        chiudiFotocamera();
+        if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+          avviso('Accesso alla fotocamera negato: consentilo nelle impostazioni del sito o dell\'app.');
+        } else { selettore.click(); }
+      });
+  }
+  document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
+  document.getElementById('cam-scatta').addEventListener('click', function () {
+    var v = document.getElementById('cam-video');
+    if (!v.videoWidth) return;
+    var c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    c.toBlob(function (b) {
+      chiudiFotocamera();
+      if (b) salvaFoto([b]); else avviso('Scatto non riuscito.');
+    }, 'image/jpeg', 0.92);
+  });
+
+  function salvaFoto(file) {
     if (!file.length || !dataAperta) return;
     avviso('Elaborazione foto in corso...');
     Promise.all(file.map(function (f) {
@@ -915,6 +954,11 @@
       giornoApertoRif.modificato_il = new Date().toISOString();
       salva(); avviso(''); aggiornaFotoLista();
     }).catch(function (e) { avviso('Foto non salvata: ' + e.message); });
+  }
+
+  document.getElementById('file-foto').addEventListener('change', function (ev) {
+    var file = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
+    salvaFoto(file);
   });
 
   var lista = document.getElementById('meteo');

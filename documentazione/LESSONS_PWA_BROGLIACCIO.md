@@ -80,9 +80,9 @@ Il browser può cancellare lo storage dell'origine (cancellazione all'uscita, sp
 
 Se la cancellazione toglie tutto (testo, diagnostica e foto) non c'è nulla da rilevare: la difesa resta il file esportato, da cui il promemoria "Ultimo export".
 
-## Aggiungi foto: `capture` ignorato con `multiple`
+## Aggiungi foto: `capture` non basta
 
-Su Android, con `<input type="file" accept="image/*" capture="environment" multiple>` il selettore mostra la scelta tra fotocamera e file invece di aprire la fotocamera: `capture` viene ignorato se è presente `multiple`. Dalla 0.7.9 l'input non ha `multiple` (una foto per tocco, il gestore `change` accetta comunque più file). Non reintrodurlo. Non verificabile in headless: la prova va fatta su un telefono reale (Chrome e Brave).
+Su Android (POCO, Brave) `<input type="file" capture="environment">` mostra comunque la scelta "Foto o File", anche senza `multiple`: `capture` è solo un suggerimento e i browser lo ignorano. Dalla 0.7.10 il pulsante apre una fotocamera integrata (`getUserMedia`, anteprima a schermo intero, tasto Scatta). Il selettore `file-foto` resta come ripiego se `getUserMedia` non è disponibile. Se il permesso viene negato si mostra un avviso, senza ripiego. Richiede HTTPS. Lo scatto passa da `preparaImmagine` come ogni altra foto (EXIF e GPS rimossi). Non verificabile in headless: provare su telefono reale.
 
 ## Stampa con foto: attendere la decodifica prima di `window.print()`
 

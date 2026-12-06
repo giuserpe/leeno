@@ -452,6 +452,17 @@
                     <tbody>
                         
             <tr>
+                <td>2026-12-06 15:52</td>
+                <td><a href="https://github.com/giuserpe/leeno/commit/c818874fbcd79e786b94fcef690e67763709f77a" target="_blank" rel="noopener"><code>c818874</code></a></td>
+                <td class="commit-msg">fix(contab): corregge i formati percentuali di S2 all’apertura
+
+A autoexec, dopo adegua_tmpl, le celle «Incidenza Anticipazione/sicurezza/
+manodopera» passano da "0" a "0,00%" solo se ancora in formato "0".
+Se l’incidenza anticipazione è > 0 e ci sono SAL con recupero a 0, avvisa
+di verificarli. Idempotente, non interrompe l’apertura; template e test
+allineati.</td>
+            </tr>
+            <tr>
                 <td>2026-12-04 18:12</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/8dc1cdd9130c2b69c2140159fe3185f55829e4a4" target="_blank" rel="noopener"><code>8dc1cdd</code></a></td>
                 <td class="commit-msg">fix(contab): disattiva il dettaglio misure se esiste un SAL</td>
@@ -460,15 +471,6 @@
                 <td>2026-12-04 17:00</td>
                 <td><a href="https://github.com/giuserpe/leeno/commit/88ad7959b5cdb33b39410d38225d2bd95ac52695" target="_blank" rel="noopener"><code>88ad795</code></a></td>
                 <td class="commit-msg">feat: add pyleeno.py core python module for LeenO extension</td>
-            </tr>
-            <tr>
-                <td>2026-12-04 16:25</td>
-                <td><a href="https://github.com/giuserpe/leeno/commit/fd1779b1e279654651698230448ebd812b99746a" target="_blank" rel="noopener"><code>fd1779b</code></a></td>
-                <td class="commit-msg">feat(import): opzione per escludere le Analisi di Prezzo da XPWE
-
-In ScegliElabDest e XPWE_import si può scegliere se importare le schede
-di analisi o trattare le voci come articoli semplici (prezzo del file).
-Preferenza salvata in Importazione/importa_analisi; test per con_analisi=False.</td>
             </tr>
                     </tbody>
                 </table>
@@ -492,8 +494,8 @@ Preferenza salvata in Importazione/importa_analisi; test per con_analisi=False.<
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>Generato automaticamente il 2026-12-04 18:13 UTC</p>
-                <p>Build Commit: <code>8dc1cdd</code> — Server: GitHub Actions</p>
+                <p>Generato automaticamente il 2026-12-06 15:53 UTC</p>
+                <p>Build Commit: <code>96c6678</code> — Server: GitHub Actions</p>
             </div>
         </div>
     </footer>

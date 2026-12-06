@@ -8370,7 +8370,7 @@
      <text:p text:style-name="P18"><text:a xlink:type="simple" xlink:href="#__RefHeading__20673_1854915992" office:name="COSA È LeenO" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">2. COSA È LeenO<text:tab/>13</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__20675_1854915992" office:name="Presentazione" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Presentazione<text:tab/>13</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc16486_1943282150" office:name="Per cosa starebbe “LeenO”?" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Per cosa starebbe “LeenO”?<text:tab/>13</text:a></text:p>
-     <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__16247_539796941" office:name="Il Computo su formato OpenDocumentFile (ODF)" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Il Computo su formato OpenDocumentFile (ODF)<text:tab/>14</text:a></text:p>
+     <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__16247_539796941" office:name="Il Computo su formato OpenDocumentFile (ODF)" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Il Computo su formato OpenDocumentFile (ODF)<text:tab/>13</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__7419_1364689504" office:name="A chi è destinato" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">A chi è destinato<text:tab/>14</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__20679_1854915992" office:name="Caratteristiche" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Caratteristiche<text:tab/>14</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__20681_1854915992" office:name="Requisiti" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Requisiti<text:tab/>15</text:a></text:p>
@@ -9012,6 +9012,20 @@
      </table:table-cell>
      <table:table-cell table:style-name="Table5.A2" office:value-type="string">
       <text:p text:style-name="P41">Esportazione documenti PDF: il numero di tavola di ogni elaborato è fisso (da 01 a 11) e non si modifica; avvisi di inizio e fine esportazione con avanzamento nella barra di stato; tutti gli elaborati in A4 verticale, tranne il Quadro di Raffronto.</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.D2" office:value-type="string">
+      <text:p text:style-name="P42"/>
+     </table:table-cell>
+    </table:table-row>
+    <table:table-row>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P43">3.26.xx-rev2.30</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P44">Dicembre 2026</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P41">Brogliaccio 0.7.11: &quot;Aggiungi foto&quot; apre direttamente la fotocamera integrata, con anteprima, zoom (cursore o pizzicamento) e tasto Scatta, senza la scelta tra fotocamera e file.</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="Table5.D2" office:value-type="string">
       <text:p text:style-name="P42"/>
@@ -45917,7 +45931,7 @@
     </draw:frame></text:p>
    <text:p text:style-name="P439">Scheda di una giornata: i campi del Giornale dei Lavori.</text:p>
    <text:p text:style-name="P431">Il salvataggio è automatico a ogni modifica. Nel campo Meteo l&apos;applicazione suggerisce alcune diciture (Sereno, Nuvoloso, Pioggia leggera e simili), ma si può scrivere liberamente.</text:p>
-   <text:p text:style-name="P431">Nella sezione <text:span text:style-name="T653">Foto:</text:span>, con <text:span text:style-name="T653">Aggiungi foto</text:span>, a destra sotto l&apos;elenco delle foto, si scatta una foto o la si sceglie dalla galleria. Ogni foto viene ridimensionata (lato massimo 1600 pixel), raddrizzata e ripulita da tutti i metadati, compresa la posizione GPS. <text:span text:style-name="T653">Elimina</text:span> sotto una foto la rimuove; <text:span text:style-name="T653">Elimina questa giornata</text:span> cancella la giornata insieme alle sue foto.</text:p>
+   <text:p text:style-name="P431">Nella sezione <text:span text:style-name="T653">Foto:</text:span>, con <text:span text:style-name="T653">Aggiungi foto</text:span>, a destra sotto l&apos;elenco delle foto, si apre la fotocamera integrata dell&apos;applicazione, con l&apos;anteprima a schermo intero: si inquadra il soggetto, si regola l&apos;ingrandimento con il cursore <text:span text:style-name="T653">Zoom</text:span> oppure avvicinando o allontanando due dita sullo schermo, e si tocca <text:span text:style-name="T653">Scatta</text:span>; <text:span text:style-name="T653">Annulla</text:span> chiude la fotocamera senza salvare. Al primo utilizzo il browser chiede il permesso di usare la fotocamera. Se la fotocamera integrata non è disponibile, si apre la scelta di sistema tra scatto e file. Ogni foto viene ridimensionata (lato massimo 1600 pixel), raddrizzata e ripulita da tutti i metadati, compresa la posizione GPS. <text:span text:style-name="T653">Elimina</text:span> sotto una foto la rimuove; <text:span text:style-name="T653">Elimina questa giornata</text:span> cancella la giornata insieme alle sue foto.</text:p>
    <text:h text:style-name="P428" text:outline-level="3"><text:bookmark-start text:name="__RefHeading__brogliaccio_esporta"/>Esportare per LeenO<text:bookmark-end text:name="__RefHeading__brogliaccio_esporta"/></text:h>
    <text:p text:style-name="P431"><text:span text:style-name="T653">Esporta per LeenO</text:span> esporta tutte le giornate del cantiere aperto in un file chiamato agenda, seguito dal nome del cantiere e dalla data (estensione .json). Se il cantiere contiene foto, il file è invece un .zip che raccoglie il .json e una cartella per ogni data, con le foto nominate con data e ora di scatto e un progressivo.</text:p>
    <text:p text:style-name="P431">Se sul telefono ci sono almeno due cantieri, toccando <text:span text:style-name="T653">Esporta per LeenO</text:span> compare un riquadro che chiede cosa esportare. <text:span text:style-name="T653">Solo</text:span> seguito dal nome del cantiere aperto lo esporta come descritto sopra. <text:span text:style-name="T653">Tutti i cantieri</text:span> crea un unico file .zip, chiamato agenda-tutti-i-cantieri seguito dalla data, con tutti i cantieri che hanno almeno una giornata: contiene una cartella per ogni cantiere, con il suo .json e le sue foto, mentre i cantieri senza giornate non sono inclusi. Come per il singolo cantiere, si può inviare dal menù di condivisione del telefono (il nome del file termina allora con .zip.txt) oppure salvare sul telefono. Tutti i cantieri esportati risultano esportati in quel momento, ai fini del promemoria «Ultimo export». <text:span text:style-name="T653">Chiudi</text:span> chiude il riquadro senza esportare.</text:p>

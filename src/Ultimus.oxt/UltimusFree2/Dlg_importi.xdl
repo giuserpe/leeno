@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dlg:window PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "dialog.dtd">
+<dlg:window xmlns:dlg="http://openoffice.org/2000/dialog" xmlns:script="http://openoffice.org/2000/script" dlg:id="Dlg_importi" dlg:left="257" dlg:top="123" dlg:width="226" dlg:height="224" dlg:help-text="&amp;1376.Dlg_importi.HelpText" dlg:closeable="true" dlg:moveable="true" dlg:title="&amp;1377.Dlg_importi.Title">
+ <dlg:bulletinboard>
+  <dlg:menulist dlg:id="ListBox1" dlg:tab-index="0" dlg:left="10" dlg:top="12" dlg:width="208" dlg:height="178" dlg:help-text="&amp;1378.Dlg_importi.ListBox1.HelpText"/>
+ </dlg:bulletinboard>
+</dlg:window>

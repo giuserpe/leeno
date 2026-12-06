@@ -24,20 +24,20 @@
   <dlg:combobox dlg:style-id="0" dlg:id="ppCenter" dlg:tab-index="16" dlg:left="116" dlg:top="99" dlg:width="98" dlg:height="13" dlg:spin="true" dlg:linecount="10"/>
   <dlg:text dlg:style-id="0" dlg:id="lbl_ppDx" dlg:tab-index="17" dlg:left="224" dlg:top="88" dlg:width="98" dlg:height="10" dlg:value="~Destra:"/>
   <dlg:combobox dlg:style-id="0" dlg:id="ppDx" dlg:tab-index="18" dlg:left="224" dlg:top="99" dlg:width="98" dlg:height="13" dlg:spin="true" dlg:linecount="10"/>
-  <dlg:checkbox dlg:style-id="0" dlg:id="cbFirme" dlg:tab-index="19" dlg:left="8" dlg:top="117" dlg:width="314" dlg:height="12" dlg:value="Riga delle ~firme ([FIRME]) da sola in fondo al piè di pagina"/>
-  <dlg:text dlg:style-id="0" dlg:id="lblSegnaposto" dlg:tab-index="20" dlg:left="8" dlg:top="131" dlg:width="314" dlg:height="20" dlg:value="" dlg:multiline="true"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_COMMITTENTE" dlg:tab-index="21" dlg:left="8" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [COMMITTENTE] nel campo attivo" dlg:value="[COMMITTENTE]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_PROGETTO" dlg:tab-index="22" dlg:left="88" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [PROGETTO] nel campo attivo" dlg:value="[PROGETTO]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_DOCUMENTO" dlg:tab-index="23" dlg:left="168" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [DOCUMENTO] nel campo attivo" dlg:value="[DOCUMENTO]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_SAL" dlg:tab-index="24" dlg:left="248" dlg:top="153" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [SAL] nel campo attivo" dlg:value="[SAL]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_FILE" dlg:tab-index="25" dlg:left="8" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [FILE] nel campo attivo" dlg:value="[FILE]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_FIRME" dlg:tab-index="26" dlg:left="88" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [FIRME] nel campo attivo" dlg:value="[FIRME]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_PAGINA" dlg:tab-index="27" dlg:left="168" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [PAGINA] nel campo attivo" dlg:value="[PAGINA]"/>
-  <dlg:button dlg:style-id="0" dlg:id="chip_PAGINE" dlg:tab-index="28" dlg:left="248" dlg:top="167" dlg:width="74" dlg:height="12" dlg:tabstop="false" dlg:help-text="Inserisce [PAGINE] nel campo attivo" dlg:value="[PAGINE]"/>
+  <dlg:checkbox dlg:style-id="0" dlg:id="cbFirme" dlg:tab-index="19" dlg:left="8" dlg:top="117" dlg:width="314" dlg:height="12" dlg:value="Riga delle ~firme ([FIRME]) da sola in fondo al piè di pagina" dlg:checked="false"/>
+  <dlg:text dlg:style-id="0" dlg:id="lblSegnaposto" dlg:tab-index="20" dlg:left="8" dlg:top="131" dlg:width="314" dlg:height="20" dlg:multiline="true"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_COMMITTENTE" dlg:tab-index="21" dlg:left="8" dlg:top="153" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [COMMITTENTE] nel campo attivo" dlg:tabstop="false" dlg:value="[COMMITTENTE]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_PROGETTO" dlg:tab-index="22" dlg:left="88" dlg:top="153" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [PROGETTO] nel campo attivo" dlg:tabstop="false" dlg:value="[PROGETTO]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_DOCUMENTO" dlg:tab-index="23" dlg:left="168" dlg:top="153" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [DOCUMENTO] nel campo attivo" dlg:tabstop="false" dlg:value="[DOCUMENTO]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_SAL" dlg:tab-index="24" dlg:left="248" dlg:top="153" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [SAL] nel campo attivo" dlg:tabstop="false" dlg:value="[SAL]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_FILE" dlg:tab-index="25" dlg:left="8" dlg:top="167" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [FILE] nel campo attivo" dlg:tabstop="false" dlg:value="[FILE]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_FIRME" dlg:tab-index="26" dlg:left="88" dlg:top="167" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [FIRME] nel campo attivo" dlg:tabstop="false" dlg:value="[FIRME]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_PAGINA" dlg:tab-index="27" dlg:left="168" dlg:top="167" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [PAGINA] nel campo attivo" dlg:tabstop="false" dlg:value="[PAGINA]"/>
+  <dlg:button dlg:style-id="0" dlg:id="chip_PAGINE" dlg:tab-index="28" dlg:left="248" dlg:top="167" dlg:width="74" dlg:height="12" dlg:help-text="Inserisce [PAGINE] nel campo attivo" dlg:tabstop="false" dlg:value="[PAGINE]"/>
   <dlg:fixedline dlg:style-id="0" dlg:id="linea" dlg:tab-index="29" dlg:left="8" dlg:top="184" dlg:width="404" dlg:height="4"/>
   <dlg:text dlg:style-id="0" dlg:id="lblCopertina" dlg:tab-index="30" dlg:left="8" dlg:top="196" dlg:width="40" dlg:height="10" dlg:value="~Copertina:"/>
   <dlg:menulist dlg:style-id="0" dlg:id="copertina" dlg:tab-index="31" dlg:left="48" dlg:top="194" dlg:width="66" dlg:height="13" dlg:spin="true" dlg:linecount="10"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="fileCopertine" dlg:tab-index="32" dlg:left="120" dlg:top="194" dlg:width="186" dlg:height="13" dlg:readonly="true" dlg:help-text="Documento .ods delle copertine"/>
+  <dlg:textfield dlg:style-id="0" dlg:id="fileCopertine" dlg:tab-index="32" dlg:left="120" dlg:top="194" dlg:width="186" dlg:height="13" dlg:help-text="Documento .ods delle copertine" dlg:readonly="true"/>
   <dlg:button dlg:style-id="0" dlg:id="btnSfoglia" dlg:tab-index="33" dlg:left="310" dlg:top="194" dlg:width="14" dlg:height="13" dlg:help-text="Seleziona il file .ods delle copertine"/>
   <dlg:button dlg:style-id="0" dlg:id="btnOk" dlg:tab-index="34" dlg:left="276" dlg:top="216" dlg:width="64" dlg:height="16" dlg:default="true" dlg:value="~Applica" dlg:button-type="ok"/>
   <dlg:button dlg:style-id="0" dlg:id="btnAnnulla" dlg:tab-index="35" dlg:left="348" dlg:top="216" dlg:width="64" dlg:height="16" dlg:value="Ann~ulla" dlg:button-type="cancel"/>

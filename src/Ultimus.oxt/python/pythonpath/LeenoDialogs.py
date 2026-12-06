@@ -316,8 +316,8 @@ def ScegliElaborato(Titolo="Titolo", flag="export"):
     return elaborato
 
 
-def ScegliElabDest(*, Title='', AskTarget=False, AskSort=False, Sort=False, ValComputo=None, ValVariante=None, ValContabilita=None):
-    """Mostra un dialogo per scegliere elaborato, destinazione e opzione di ordinamento."""
+def ScegliElabDest(*, Title='', AskTarget=False, AskSort=False, Sort=False, AskAnalisi=False, Analisi=True, ValComputo=None, ValVariante=None, ValContabilita=None):
+    """Mostra un dialogo per scegliere elaborato, destinazione, ordinamento e importazione delle Analisi di Prezzo."""
 
     # altezza radiobutton, per fare il testo con il valore uguale
     # ed averli quindi allineati
@@ -396,6 +396,14 @@ def ScegliElabDest(*, Title='', AskTarget=False, AskSort=False, Sort=False, ValC
             ])
         )
 
+    if AskAnalisi:
+        dlg["vsizer"].add(
+            Dialogs.Spacer(),
+            Dialogs.GroupBox(Label="Analisi di Prezzo", Items=[
+                Dialogs.CheckBox(Id="analisi", Label="Importa le Analisi di Prezzo", State=Analisi)
+            ])
+        )
+
     dlg["vsizer"].add(
         Dialogs.Spacer(),
         Dialogs.HSizer(Items=[
@@ -411,9 +419,10 @@ def ScegliElabDest(*, Title='', AskTarget=False, AskSort=False, Sort=False, ValC
 
     elab = ('COMPUTO', 'VARIANTE', 'CONTABILITA', 'Elenco')[dlg['elab'].getCurrent()]
     dest = ('CORRENTE', 'NUOVO')[dlg['dest'].getCurrent() if AskTarget else 1]
-    sort = dlg['sort'].getState()
+    sort = dlg['sort'].getState() if AskSort else Sort
+    analisi = dlg['analisi'].getState() if AskAnalisi else Analisi
 
-    return {'elaborato':elab, 'destinazione':dest, 'ordina':sort}
+    return {'elaborato':elab, 'destinazione':dest, 'ordina':sort, 'analisi':analisi}
 
 def cerca_path_valido():
     """

@@ -73,27 +73,33 @@ def aggiorna_con_libreoffice(sorgente, uscita):
             p.Name, p.Value = nome, valore
             return p
         doc = desk.loadComponentFromURL(uno.systemPathToFileUrl(sorgente), '_blank', 0, (pv('Hidden', True),))
+        if doc is None:
+            raise RuntimeError('LibreOffice non ha aperto la copia del manuale')
         indici = doc.getDocumentIndexes()
         for k in range(indici.getCount()):
             indici.getByIndex(k).update()
         doc.storeToURL(uno.systemPathToFileUrl(uscita), (pv('FilterName', 'OpenDocument Text Flat XML'),))
-        doc.close(True)
+        # Non chiudere il documento (doc.close) ne' la scrivania (desk.terminate): con un
+        # documento caricato, in headless, restano bloccati (oltre 5 minuti su PC TEST con
+        # LibreOffice 26.x). Il file e' gia' salvato: l'istanza si chiude nel finally.
+    finally:
         try:
-            desk.terminate()
+            proc.kill()
         except Exception:
             pass
-    finally:
         try:
             proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            pass
         shutil.rmtree(profilo, ignore_errors=True)
 
 
 def main():
     cambiate_tot = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        for passata in range(1, 5):
+    for passata in range(1, 5):
+        # una cartella nuova per ogni passata: l'istanza di LibreOffice della passata
+        # precedente viene chiusa con kill e lascerebbe il lock sul file di copia
+        with tempfile.TemporaryDirectory() as tmp:
             copia = os.path.join(tmp, 'copia.fodt')
             uscita = os.path.join(tmp, 'aggiornato.fodt')
             shutil.copyfile(FODT, copia)
@@ -113,8 +119,8 @@ def main():
             with open(FODT, 'w', encoding='utf-8', newline='') as f:
                 f.write(testo[:i] + corpo + testo[e:])
             cambiate_tot += len(da_cambiare)
-        else:
-            sys.exit('I numeri di pagina non si stabilizzano: controllare il manuale')
+    else:
+        sys.exit('I numeri di pagina non si stabilizzano: controllare il manuale')
     print('Indice aggiornato (%d modifiche ai numeri di pagina).' % cambiate_tot)
 
 

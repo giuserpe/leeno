@@ -426,6 +426,40 @@ class TestImportXpwe(unittest.TestCase):
         self.assertEqual(righe_an[0], ('10', 'Calcestruzzo preconfezionato', 'm3', '1,05', '95,00'))
         self.assertEqual(righe_an[1], ('11', 'Operaio specializzato', 'h', '1,50', '32,00'))
 
+    def test_leggiElencoPrezzi_senza_analisi_prezzo(self):
+        xml_data = """<PweMisurazioni>
+            <PweElencoPrezzi>
+                <EPItem ID="200">
+                    <Tariffa>AP.01</Tariffa>
+                    <DesEstesa>Calcestruzzo strutturale Rck 30 in opera</DesEstesa>
+                    <UnMisura>m3</UnMisura>
+                    <Prezzo1>145,00</Prezzo1>
+                    <PweEPAnalisi>
+                        <PweEPAR>
+                            <EPARItem>
+                                <IDEP>10</IDEP>
+                                <Descrizione>Calcestruzzo preconfezionato</Descrizione>
+                                <Misura>m3</Misura>
+                                <Qt>1,05</Qt>
+                                <Prezzo>95,00</Prezzo>
+                            </EPARItem>
+                        </PweEPAR>
+                    </PweEPAnalisi>
+                </EPItem>
+            </PweElencoPrezzi>
+        </PweMisurazioni>"""
+        mis = ET.fromstring(xml_data)
+        res = self.IMP.leggiElencoPrezzi(mis, con_analisi=False)
+
+        # la voce con analisi diventa un articolo semplice col prezzo del file
+        self.assertEqual(res['ListaAnalisi'], [])
+        self.assertEqual(res['ListaTariffeAnalisi'], [])
+        self.assertEqual(len(res['ListaArticoli']), 1)
+        art = res['ListaArticoli'][0]
+        self.assertEqual(art[0], 'AP.01')
+        self.assertEqual(art[2], 'm3')
+        self.assertEqual(art[4], 145.0)
+
     def test_leggiElencoPrezzi_vuoto_o_none(self):
         res_none = self.IMP.leggiElencoPrezzi(None)
         self.assertEqual(res_none['DizionarioArticoli'], {})

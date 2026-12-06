@@ -32,8 +32,9 @@ def _carica_core(registro, uf_find=None):
     }
     if uf_find is not None:
         ns["SheetUtils"].uFindString.side_effect = uf_find
-    mod = ast.Module(body=[_funzione("_annulla_ultimo_sal_core")], type_ignores=[])
-    exec(compile(mod, str(SRC), "exec"), ns)
+    ns["_STILI_FINE_VOCE"] = ("Comp End Attributo", "Comp End Attributo_R")
+    corpo = [_funzione(n) for n in ("_rimuovi_libretto", "_rimuovi_nomi_area_orfani", "_annulla_ultimo_sal_core")]
+    exec(compile(ast.Module(body=corpo, type_ignores=[]), str(SRC), "exec"), ns)
     return ns["_annulla_ultimo_sal_core"]
 
 

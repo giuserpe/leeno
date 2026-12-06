@@ -8886,6 +8886,21 @@ def autoexec_run(oDoc=None):
 
     adegua_tmpl()  # Aggiustamenti del template
 
+    # Corregge il formato delle celle percentuali dell'anagrafica S2 (idempotente):
+    # i SAL emessi prima della correzione con recupero a 0 vanno segnalati e verificati.
+    # Un errore nella correzione o nell'avviso non deve interrompere l'apertura.
+    try:
+        sal_da_verificare = correggi_formati_incidenza_S2(oDoc)
+        if sal_da_verificare:
+            sali = ', '.join(str(s) for s in sal_da_verificare)
+            Dialogs.Info(
+                Title='Avviso',
+                Text=('Il formato dell\'incidenza anticipazione è stato corretto da "0" a "0,00%".\n'
+                      'I seguenti SAL già emessi hanno il recupero anticipazione pari a 0: ' + sali + '.\n'
+                      'Verificali e, se necessario, rigenerali. Ricorda di salvare il documento.'))
+    except Exception as _exc:
+        LeenoUtils.log_errore('autoexec_run: correzione formato incidenza S2', _exc)
+
     # Scrittura diretta sull'oggetto foglio per evitare attivazione GUI con GotoSheet
     oSheets = oDoc.getSheets()
     oSheets.getByName("Elenco Prezzi").getCellRangeByName("J3").String = "TOL"
@@ -9547,6 +9562,75 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
     '"" )'   # valore di default se nessuno corrisponde
 )
     LeenoUtils.DocumentRefresh(True)
+
+
+def correggi_formati_incidenza_S2(oDoc=None):
+    '''
+    Corregge il formato delle celle percentuali dell'anagrafica S2
+    ("Incidenza Anticipazione:", "Incidenza sicurezza:", "Incidenza manodopera:")
+    da "0" a "0,00%", solo se ancora esattamente "0". Idempotente e silenziosa se
+    S2 o una delle etichette manca; non tocca versioni, altezze, stili, protezioni
+    né il foglio attivo. Ritorna la lista dei SAL emessi con recupero anticipazione
+    pari a 0, da verificare, solo se in questa esecuzione il formato dell'incidenza
+    anticipazione è passato da "0" a "0,00%" e l'incidenza è > 0; altrimenti lista
+    vuota. Non riscrive alcun valore già emesso.
+    '''
+    sal_da_verificare = []
+    if oDoc is None:
+        try:
+            oDoc = LeenoUtils.getDocument()
+        except Exception as _exc:
+            LeenoUtils.log_errore('correggi_formati_incidenza_S2: getDocument', _exc)
+            return sal_da_verificare
+    if oDoc is None:
+        return sal_da_verificare
+    try:
+        if not oDoc.getSheets().hasByName('S2'):
+            return sal_da_verificare
+        oS2 = oDoc.getSheets().getByName('S2')
+        for etichetta in ('Incidenza Anticipazione:', 'Incidenza sicurezza:',
+                          'Incidenza manodopera:'):
+            try:
+                riga = SheetUtils.uFindStringCol(etichetta, 1, oS2, start=0, equal=1)
+                if riga is None:
+                    riga = SheetUtils.uFindStringCol(etichetta, 0, oS2, start=0, equal=1)
+                if riga is None:
+                    continue
+                cella = oS2.getCellByPosition(2, riga)
+                if oDoc.NumberFormats.getByKey(cella.NumberFormat).FormatString != '0':
+                    continue
+                cella.NumberFormat = LeenoFormat.getNumFormat('0,00%')
+                if etichetta == 'Incidenza Anticipazione:' and cella.Value > 0:
+                    sal_da_verificare = _sal_con_recupero_zero(oDoc, oS2)
+            except Exception as _exc:
+                LeenoUtils.log_errore('correggi_formati_incidenza_S2: ' + etichetta, _exc)
+    except Exception as _exc:
+        LeenoUtils.log_errore('correggi_formati_incidenza_S2', _exc)
+    return sal_da_verificare
+
+
+def _sal_con_recupero_zero(oDoc, oS2):
+    '''
+    SAL emessi (intervalli "_Lib_<n>", come ultimo_sal) con recupero anticipazione
+    pari a 0 in S2. Ritorna la lista dei numeri SAL, vuota se nessuno.
+    '''
+    sali = []
+    try:
+        marker = SheetUtils.uFindString('SITUAZIONE CONTABILE', oS2)
+        if marker is None:
+            return sali
+        yS2, xS2 = marker[0], marker[1]
+        r_ant = LeenoContab._cerca_riga_S2(oS2, 'anticipazione', xS2)
+        if r_ant is None:
+            return sali
+        for i in range(1, 100):
+            if not oDoc.NamedRanges.hasByName('_Lib_' + str(i)):
+                continue
+            if oS2.getCellByPosition(yS2 + i, r_ant).Value == 0:
+                sali.append(i)
+    except Exception as _exc:
+        LeenoUtils.log_errore('_sal_con_recupero_zero', _exc)
+    return sali
 
 
 ########################################################################

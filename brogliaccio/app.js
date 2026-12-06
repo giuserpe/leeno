@@ -903,10 +903,23 @@
 
   // Fotocamera integrata: su Android il selettore di sistema chiede "Foto o File" e ignora capture.
   // Con getUserMedia si apre direttamente l'anteprima; il selettore resta solo come ripiego.
-  var streamCamera = null;
+  var streamCamera = null, zoomHw = null, zoomVal = 1;
+  function limita(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+  // Zoom: ottico/di sensore se il browser lo espone sulla traccia video, altrimenti digitale (ingrandimento e ritaglio centrale).
+  function impostaZoom(z) {
+    var s = document.getElementById('cam-zoom'), v = document.getElementById('cam-video');
+    z = zoomHw ? limita(z, zoomHw.min, zoomHw.max) : limita(z, 1, 4);
+    if (zoomHw && streamCamera) {
+      streamCamera.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }).catch(function () { /* zoom non applicabile: resta il valore precedente */ });
+    } else { v.style.transform = 'scale(' + z + ')'; }
+    zoomVal = z; s.value = z;
+    document.getElementById('cam-zoom-val').textContent = (Math.round(z * 10) / 10).toString().replace('.', ',') + 'x';
+  }
   function chiudiFotocamera() {
     if (streamCamera) { streamCamera.getTracks().forEach(function (t) { t.stop(); }); streamCamera = null; }
-    document.getElementById('cam-video').srcObject = null;
+    var v = document.getElementById('cam-video');
+    v.srcObject = null; v.style.transform = '';
+    zoomHw = null; zoomVal = 1;
     document.getElementById('camera').hidden = true;
   }
   function apriFotocamera() {
@@ -915,9 +928,15 @@
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then(function (s) {
         streamCamera = s;
-        var v = document.getElementById('cam-video');
+        var v = document.getElementById('cam-video'), sl = document.getElementById('cam-zoom');
+        var cap = (s.getVideoTracks()[0].getCapabilities && s.getVideoTracks()[0].getCapabilities()) || {};
+        zoomHw = (cap.zoom && cap.zoom.max > cap.zoom.min) ? { min: cap.zoom.min, max: cap.zoom.max } : null;
+        sl.min = zoomHw ? zoomHw.min : 1;
+        sl.max = zoomHw ? zoomHw.max : 4;
+        sl.step = zoomHw && cap.zoom.step ? cap.zoom.step : 0.1;
         v.srcObject = s;
         document.getElementById('camera').hidden = false;
+        impostaZoom(1);
         return v.play();
       })
       .catch(function (e) {
@@ -929,12 +948,31 @@
   }
   document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
   document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
+  document.getElementById('cam-zoom').addEventListener('input', function (ev) { impostaZoom(parseFloat(ev.target.value)); });
+  // Pizzicamento con due dita sull'anteprima
+  (function () {
+    var vista = document.getElementById('cam-vista'), punti = {}, d0 = 0, z0 = 1;
+    function dist() { var k = Object.keys(punti); return Math.hypot(punti[k[0]].x - punti[k[1]].x, punti[k[0]].y - punti[k[1]].y); }
+    vista.addEventListener('pointerdown', function (ev) {
+      punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (Object.keys(punti).length === 2) { d0 = dist(); z0 = zoomVal; }
+    });
+    vista.addEventListener('pointermove', function (ev) {
+      if (!punti[ev.pointerId]) return;
+      punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (Object.keys(punti).length === 2 && d0 > 0) impostaZoom(z0 * dist() / d0);
+    });
+    function fine(ev) { delete punti[ev.pointerId]; d0 = 0; }
+    vista.addEventListener('pointerup', fine); vista.addEventListener('pointercancel', fine);
+  })();
   document.getElementById('cam-scatta').addEventListener('click', function () {
     var v = document.getElementById('cam-video');
     if (!v.videoWidth) return;
-    var c = document.createElement('canvas');
-    c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0);
+    var c = document.createElement('canvas'), vw = v.videoWidth, vh = v.videoHeight;
+    var z = zoomHw ? 1 : zoomVal;   // con zoom di sensore il fotogramma e' gia' ingrandito
+    var sw = vw / z, sh = vh / z;
+    c.width = Math.round(sw); c.height = Math.round(sh);
+    c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
     c.toBlob(function (b) {
       chiudiFotocamera();
       if (b) salvaFoto([b]); else avviso('Scatto non riuscito.');

@@ -924,7 +924,7 @@
   }
   function apriFotocamera() {
     var selettore = document.getElementById('file-foto');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { selettore.click(); return; }
+    if (!cameraOk || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { selettore.click(); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then(function (s) {
         streamCamera = s;
@@ -946,38 +946,43 @@
         } else { selettore.click(); }
       });
   }
-  document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
-  document.getElementById('cam-zoom').addEventListener('input', function (ev) { impostaZoom(parseFloat(ev.target.value)); });
-  // Pizzicamento con due dita sull'anteprima
-  (function () {
-    var vista = document.getElementById('cam-vista'), punti = {}, d0 = 0, z0 = 1;
-    function dist() { var k = Object.keys(punti); return Math.hypot(punti[k[0]].x - punti[k[1]].x, punti[k[0]].y - punti[k[1]].y); }
-    vista.addEventListener('pointerdown', function (ev) {
-      punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
-      if (Object.keys(punti).length === 2) { d0 = dist(); z0 = zoomVal; }
+  // Se index.html in cache e' piu' vecchio di app.js (cache mista dopo un aggiornamento) mancano gli elementi della fotocamera:
+  // senza questa verifica l'errore bloccherebbe l'avvio (per esempio l'elenco del meteo) e Aggiungi foto usa il selettore di sistema.
+  var cameraOk = !!(document.getElementById('camera') && document.getElementById('cam-video') && document.getElementById('cam-zoom') && document.getElementById('cam-scatta') && document.getElementById('cam-chiudi'));
+  if (cameraOk) {
+    document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
+    document.getElementById('cam-zoom').addEventListener('input', function (ev) { impostaZoom(parseFloat(ev.target.value)); });
+    // Pizzicamento con due dita sull'anteprima
+    (function () {
+      var vista = document.getElementById('cam-vista'), punti = {}, d0 = 0, z0 = 1;
+      function dist() { var k = Object.keys(punti); return Math.hypot(punti[k[0]].x - punti[k[1]].x, punti[k[0]].y - punti[k[1]].y); }
+      vista.addEventListener('pointerdown', function (ev) {
+        punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+        if (Object.keys(punti).length === 2) { d0 = dist(); z0 = zoomVal; }
+      });
+      vista.addEventListener('pointermove', function (ev) {
+        if (!punti[ev.pointerId]) return;
+        punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+        if (Object.keys(punti).length === 2 && d0 > 0) impostaZoom(z0 * dist() / d0);
+      });
+      function fine(ev) { delete punti[ev.pointerId]; d0 = 0; }
+      vista.addEventListener('pointerup', fine); vista.addEventListener('pointercancel', fine);
+    })();
+    document.getElementById('cam-scatta').addEventListener('click', function () {
+      var v = document.getElementById('cam-video');
+      if (!v.videoWidth) return;
+      var c = document.createElement('canvas'), vw = v.videoWidth, vh = v.videoHeight;
+      var z = zoomHw ? 1 : zoomVal;   // con zoom di sensore il fotogramma e' gia' ingrandito
+      var sw = vw / z, sh = vh / z;
+      c.width = Math.round(sw); c.height = Math.round(sh);
+      c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      c.toBlob(function (b) {
+        chiudiFotocamera();
+        if (b) salvaFoto([b]); else avviso('Scatto non riuscito.');
+      }, 'image/jpeg', 0.92);
     });
-    vista.addEventListener('pointermove', function (ev) {
-      if (!punti[ev.pointerId]) return;
-      punti[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
-      if (Object.keys(punti).length === 2 && d0 > 0) impostaZoom(z0 * dist() / d0);
-    });
-    function fine(ev) { delete punti[ev.pointerId]; d0 = 0; }
-    vista.addEventListener('pointerup', fine); vista.addEventListener('pointercancel', fine);
-  })();
-  document.getElementById('cam-scatta').addEventListener('click', function () {
-    var v = document.getElementById('cam-video');
-    if (!v.videoWidth) return;
-    var c = document.createElement('canvas'), vw = v.videoWidth, vh = v.videoHeight;
-    var z = zoomHw ? 1 : zoomVal;   // con zoom di sensore il fotogramma e' gia' ingrandito
-    var sw = vw / z, sh = vh / z;
-    c.width = Math.round(sw); c.height = Math.round(sh);
-    c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
-    c.toBlob(function (b) {
-      chiudiFotocamera();
-      if (b) salvaFoto([b]); else avviso('Scatto non riuscito.');
-    }, 'image/jpeg', 0.92);
-  });
+  }
 
   function salvaFoto(file) {
     if (!file.length || !dataAperta) return;

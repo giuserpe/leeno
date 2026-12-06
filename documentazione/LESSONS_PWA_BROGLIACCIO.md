@@ -82,7 +82,7 @@ Se la cancellazione toglie tutto (testo, diagnostica e foto) non c'è nulla da r
 
 ## Aggiungi foto: `capture` non basta
 
-Su Android (POCO, Brave) `<input type="file" capture="environment">` mostra comunque la scelta "Foto o File", anche senza `multiple`: `capture` è solo un suggerimento e i browser lo ignorano. Dalla 0.7.10 il pulsante apre una fotocamera integrata (`getUserMedia`, anteprima a schermo intero, tasto Scatta). Il selettore `file-foto` resta come ripiego se `getUserMedia` non è disponibile. Se il permesso viene negato si mostra un avviso, senza ripiego. Richiede HTTPS. Lo scatto passa da `preparaImmagine` come ogni altra foto (EXIF e GPS rimossi). Non verificabile in headless: provare su telefono reale.
+Su Android (POCO, Brave) `<input type="file" capture="environment">` mostra comunque la scelta "Foto o File", anche senza `multiple`: `capture` è solo un suggerimento e i browser lo ignorano. Dalla 0.7.10 il pulsante apre una fotocamera integrata (`getUserMedia`, anteprima a schermo intero, tasto Scatta). Il selettore `file-foto` resta come ripiego se `getUserMedia` non è disponibile. Se il permesso viene negato si mostra un avviso, senza ripiego. Richiede HTTPS. Lo zoom usa `track.getCapabilities().zoom` se esposto (zoom di sensore, fotogramma già ingrandito); altrimenti è digitale (scala CSS e ritaglio centrale al momento dello scatto). Da web non si cambia obiettivo (niente ultragrandangolo 0.6x del telefono). Lo scatto passa da `preparaImmagine` come ogni altra foto (EXIF e GPS rimossi). Non verificabile in headless: provare su telefono reale.
 
 ## Stampa con foto: attendere la decodifica prima di `window.print()`
 

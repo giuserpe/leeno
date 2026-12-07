@@ -5,7 +5,9 @@ Scorciatoie obsolete nei documenti esistenti (opzionale, LEENO_TEST_UNO=1): i do
 vecchi template portano nell'accelerator del documento Ctrl+Maiusc+Canc verso la macro Basic
 UltimusFree2.Varie.elimina_riga, che non esiste piu': l'accelerator del documento batte quello
 globale e compare l'errore "script not found". LeenoEvents.rimuoviScorciatoieObsolete deve toglierla,
-lasciare le altre e far persistere la modifica al salvataggio.
+lasciare le altre e far persistere la modifica al salvataggio. Lo stesso collegamento puo' stare anche
+nelle personalizzazioni tastiera del profilo utente per Calc: li' batte Accelerators.xcu (il tasto
+dell'estensione "non viene applicato") e va riassegnato al comando nuovo, non solo tolto.
 
     LEENO_TEST_UNO=1 python3 -m unittest tests.test_scorciatoie_obsolete_reale -v
 """
@@ -34,6 +36,12 @@ def comandi(doc):
     return [mgr.getCommandByKeyEvent(e) for e in mgr.getAllKeyEvents()]
 
 
+def gestore_calc(uno, ctx):
+    sup = ctx.ServiceManager.createInstanceWithContext(
+        "com.sun.star.ui.ModuleUIConfigurationManagerSupplier", ctx)
+    return sup.getUIConfigurationManager("com.sun.star.sheet.SpreadsheetDocument").getShortCutManager()
+
+
 @unittest.skipUnless(uno_harness.uno_disponibile(ESEMPIO), "serve LEENO_TEST_UNO=1 con LibreOffice e uno")
 class TestScorciatoieObsoleteReale(unittest.TestCase):
     @classmethod
@@ -43,10 +51,13 @@ class TestScorciatoieObsoleteReale(unittest.TestCase):
         cls.sessione = uno_harness.SessioneUno()
         cls.addClassCleanup(cls.sessione.chiudi)
         cls.sessione.avvia()
-        ns = {"LeenoUtils": MagicMock()}
-        carica(PYTHONPATH_DIR / "LeenoEvents.py", ("rimuoviScorciatoieObsolete",),
-               ("SCORCIATOIE_OBSOLETE",), ns)
+        cls.utils = MagicMock()
+        cls.utils.getComponentContext.return_value = uno_harness.connetti()
+        ns = {"LeenoUtils": cls.utils}
+        carica(PYTHONPATH_DIR / "LeenoEvents.py", ("rimuoviScorciatoieObsolete", "_ripulisciGestore"),
+               ("SCORCIATOIE_OBSOLETE", "MODULO_CALC"), ns)
         cls.rimuovi = staticmethod(ns["rimuoviScorciatoieObsolete"])
+        cls.nuovo = ns["SCORCIATOIE_OBSOLETE"]["UltimusFree2.Varie.elimina_riga"]
 
     def _apri(self, url):
         doc = self.sessione.desktop.loadComponentFromURL(
@@ -90,6 +101,21 @@ class TestScorciatoieObsoleteReale(unittest.TestCase):
         doc.storeToURL(url, ())
         riaperto = self._apri(url)
         self.assertNotIn(OBSOLETO, comandi(riaperto))
+
+    def test_profilo_utente_riassegnato_al_comando_nuovo(self):
+        """Voce vecchia nel profilo per Calc, riletta dal gestore: va sostituita, non lasciata vuota."""
+        doc = self.sessione.apri_copia(ESEMPIO, "profilo")
+        ctx = uno_harness.connetti()
+        ev = self.uno.createUnoStruct("com.sun.star.awt.KeyEvent")
+        ev.KeyCode, ev.Modifiers = KEY_DELETE, MOD_SHIFT_MOD1
+        gestore_calc(self.uno, ctx).setKeyEvent(ev, OBSOLETO)
+        gestore_calc(self.uno, ctx).store()
+        self.assertEqual(gestore_calc(self.uno, ctx).getCommandByKeyEvent(ev), OBSOLETO,
+                         "difetto non riprodotto: voce obsoleta assente nel profilo")
+        self.assertGreaterEqual(self.rimuovi(doc), 1)
+        self.assertEqual(gestore_calc(self.uno, ctx).getCommandByKeyEvent(ev), self.nuovo)
+        self.assertEqual(self.rimuovi(doc), 0)
+        self.utils.log_errore.assert_not_called()
 
 
 if __name__ == "__main__":

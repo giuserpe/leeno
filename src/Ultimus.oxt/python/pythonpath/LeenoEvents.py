@@ -24,43 +24,70 @@ def avvisoPassword(oDoc=None):
     if LeenoUtils.isPasswordProtected(oDoc):
         DLG.MsgBox("ATTENZIONE: Questo documento o parte di esso è protetto da password.", "Sicurezza")
 
-# Macro Basic rimosse dall'estensione: i documenti creati con i vecchi template
-# ne conservano il collegamento nell'accelerator del documento, che ha la
-# precedenza sulle scorciatoie globali e produce l'errore "script not found".
-SCORCIATOIE_OBSOLETE = (
-    'UltimusFree2.Varie.elimina_riga',
-)
+# Macro Basic rimosse dall'estensione, con il comando che ora le sostituisce.
+# Il vecchio collegamento puo' restare salvato (a) nell'accelerator dei documenti creati
+# con i vecchi template e (b) nelle personalizzazioni tastiera del profilo utente per Calc.
+# Entrambi hanno la precedenza sulle definizioni di Accelerators.xcu: il tasto dell'estensione
+# resta ignorato e compare l'errore "script not found".
+SCORCIATOIE_OBSOLETE = {
+    'UltimusFree2.Varie.elimina_riga':
+        'service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_elimina_righe',
+}
+MODULO_CALC = 'com.sun.star.sheet.SpreadsheetDocument'
+
+
+def _ripulisciGestore(mgr, sostituisci):
+    '''
+    Nel gestore scorciatoie mgr toglie (sostituisci=False) o riassegna al comando
+    nuovo (sostituisci=True) ogni voce verso una macro di SCORCIATOIE_OBSOLETE.
+    Senza store() la modifica non viene scritta. Restituisce il numero di voci toccate.
+    '''
+    toccate = 0
+    for ev in mgr.getAllKeyEvents():
+        try:
+            comando = mgr.getCommandByKeyEvent(ev)
+        except Exception as _exc:
+            LeenoUtils.log_errore('rimuoviScorciatoieObsolete: lettura comando', _exc)
+            continue
+        for vecchio, nuovo in SCORCIATOIE_OBSOLETE.items():
+            if vecchio in comando:
+                if sostituisci:
+                    mgr.setKeyEvent(ev, nuovo)
+                else:
+                    mgr.removeKeyEvent(ev)
+                toccate += 1
+                break
+    if toccate:
+        mgr.store()
+    return toccate
 
 
 def rimuoviScorciatoieObsolete(oDoc=None):
     '''
-    Toglie dall'accelerator del documento le scorciatoie verso macro Basic
-    che non esistono piu' (SCORCIATOIE_OBSOLETE). Il tasto torna a quello
-    globale di Accelerators.xcu. Con store() la modifica viene scritta al prossimo salvataggio.
-    Restituisce il numero di scorciatoie rimosse.
+    Elimina le scorciatoie verso macro Basic che non esistono piu' (SCORCIATOIE_OBSOLETE):
+    - nel documento: la voce viene tolta e il tasto torna a quello globale;
+    - nel profilo utente per Calc: la voce viene riassegnata al comando nuovo, perche'
+      toglierla lascerebbe il tasto vuoto.
+    Restituisce il numero di voci sistemate.
     '''
     if oDoc is None:
         oDoc = LeenoUtils.getDocument()
     if oDoc is None:
         return 0
-    rimosse = 0
+    sistemate = 0
     try:
-        mgr = oDoc.getUIConfigurationManager().getShortCutManager()
-        for ev in mgr.getAllKeyEvents():
-            try:
-                comando = mgr.getCommandByKeyEvent(ev)
-            except Exception as _exc:
-                LeenoUtils.log_errore('rimuoviScorciatoieObsolete: lettura comando', _exc)
-                continue
-            if any(o in comando for o in SCORCIATOIE_OBSOLETE):
-                mgr.removeKeyEvent(ev)
-                rimosse += 1
-        if rimosse:
-            # senza store() la modifica non viene scritta al salvataggio del documento
-            mgr.store()
+        sistemate += _ripulisciGestore(oDoc.getUIConfigurationManager().getShortCutManager(), False)
     except Exception as _exc:
-        LeenoUtils.log_errore('rimuoviScorciatoieObsolete', _exc)
-    return rimosse
+        LeenoUtils.log_errore('rimuoviScorciatoieObsolete: documento', _exc)
+    try:
+        ctx = LeenoUtils.getComponentContext()
+        supplier = ctx.ServiceManager.createInstanceWithContext(
+            'com.sun.star.ui.ModuleUIConfigurationManagerSupplier', ctx)
+        gestore = supplier.getUIConfigurationManager(MODULO_CALC).getShortCutManager()
+        sistemate += _ripulisciGestore(gestore, True)
+    except Exception as _exc:
+        LeenoUtils.log_errore('rimuoviScorciatoieObsolete: modulo Calc', _exc)
+    return sistemate
 
 
 def macro_SHEET(nSheet, nEvento, miamacro, oDoc=None):

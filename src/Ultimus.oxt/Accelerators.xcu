@@ -13,17 +13,7 @@
         <node oor:name="Modules">
             <node oor:name="com.sun.star.sheet.SpreadsheetDocument">
                 <!-- F3 -->
-                <!-- <node oor:name="F3" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Strutture.Tronca_Altezza_Voci?language=Basic&amp;location=application</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-, virgola -->
-                <!-- <node oor:name="COMMA_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Strutture.Tronca_Altezza_Voci?language=Basic&amp;location=application</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-0 -->
                 <node oor:name="0_MOD1"
                       oor:op="replace">
@@ -32,35 +22,10 @@
                     </prop>
                 </node>
                 <!-- CTRL-1 -->
-                <!-- <node oor:name="1_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_Vai_a_ElencoPrezzi</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-2 -->
-                <!-- <node oor:name="2_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_analisi?language=Basic&amp;location=application</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-3 -->
-                <!-- <node oor:name="3_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_Vai_a_Computo</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-4 -->
-                <!-- <node oor:name="4_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_Vai_a_M1</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-5 -->
-                <!-- <node oor:name="5_MOD1" oor:op="replace">
-          <prop oor:name="Command">
-            <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_CONTABILITA?language=Basic&amp;location=application</value>
-          </prop>
-        </node> -->
                 <!-- CTRL-6 -->
                 <node oor:name="6_MOD1"
                       oor:op="replace">
@@ -76,18 +41,7 @@
                     </prop>
                 </node>
                 <!-- CTRL-9 -->
-                <!-- DEAD: modulo Basic UltimusFree2.Magic inesistente (rimosso, nessun equivalente Python trovato) -->
-                <!-- <node oor:name="9_MOD1" oor:op="replace">
-                    <prop oor:name="Command">
-                        <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Magic.Formula_magica_aggiorna?language=Basic&amp;location=application</value>
-                    </prop>
-                </node> -->
                 <!-- CTRL-D -->
-                <!-- <node oor:name="D_MOD1" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_ctrl_d</value>
-             </prop>
-             </node> -->
                 <!-- CTRL-X -->
                 <node oor:name="X_MOD1"
                       oor:op="replace">
@@ -117,11 +71,6 @@
                     </prop>
                 </node>
                 <!-- CTRL-TAB -->
-                <!-- <node oor:name="TAB_MOD1" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Pulizia_0.SegnaManinaVociUsat?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- SHIFT-F1 -->
                 <node oor:name="F1_SHIFT"
                       oor:op="replace">
@@ -306,47 +255,12 @@
                 </node>
                 <!-- SHIFT-ALT-H -->
                 <!-- ALT-0 -->
-                <!-- <node oor:name="0_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_Altre_Opz?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-1 -->
-                <!-- <node oor:name="1_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_Elenco_Prezzi?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-2 -->
-                <!-- <node oor:name="2_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_analisi?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-3 -->
-                <!-- <node oor:name="3_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_Computo?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-4 -->
-                <!-- <node oor:name="4_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Vai_Dati_Computo?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-5 -->
-                <!-- <node oor:name="5_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_CONTABILITA?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-6 -->
-                <!-- <node oor:name="6_MOD2" oor:op="replace">
-             <prop oor:name="Command">
-             <value xml:lang="en-US">vnd.sun.star.script:UltimusFree2.Focus.Sel_print_Opz?language=Basic&amp;location=application</value>
-             </prop>
-             </node> -->
                 <!-- ALT-P -->
                 <node oor:name="P_MOD2"
                       oor:op="replace">

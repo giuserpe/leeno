@@ -24,6 +24,45 @@ def avvisoPassword(oDoc=None):
     if LeenoUtils.isPasswordProtected(oDoc):
         DLG.MsgBox("ATTENZIONE: Questo documento o parte di esso è protetto da password.", "Sicurezza")
 
+# Macro Basic rimosse dall'estensione: i documenti creati con i vecchi template
+# ne conservano il collegamento nell'accelerator del documento, che ha la
+# precedenza sulle scorciatoie globali e produce l'errore "script not found".
+SCORCIATOIE_OBSOLETE = (
+    'UltimusFree2.Varie.elimina_riga',
+)
+
+
+def rimuoviScorciatoieObsolete(oDoc=None):
+    '''
+    Toglie dall'accelerator del documento le scorciatoie verso macro Basic
+    che non esistono piu' (SCORCIATOIE_OBSOLETE). Il tasto torna a quello
+    globale di Accelerators.xcu. Con store() la modifica viene scritta al prossimo salvataggio.
+    Restituisce il numero di scorciatoie rimosse.
+    '''
+    if oDoc is None:
+        oDoc = LeenoUtils.getDocument()
+    if oDoc is None:
+        return 0
+    rimosse = 0
+    try:
+        mgr = oDoc.getUIConfigurationManager().getShortCutManager()
+        for ev in mgr.getAllKeyEvents():
+            try:
+                comando = mgr.getCommandByKeyEvent(ev)
+            except Exception as _exc:
+                LeenoUtils.log_errore('rimuoviScorciatoieObsolete: lettura comando', _exc)
+                continue
+            if any(o in comando for o in SCORCIATOIE_OBSOLETE):
+                mgr.removeKeyEvent(ev)
+                rimosse += 1
+        if rimosse:
+            # senza store() la modifica non viene scritta al salvataggio del documento
+            mgr.store()
+    except Exception as _exc:
+        LeenoUtils.log_errore('rimuoviScorciatoieObsolete', _exc)
+    return rimosse
+
+
 def macro_SHEET(nSheet, nEvento, miamacro, oDoc=None):
     '''
     Attribuisce specifica macro ad evento di un foglio

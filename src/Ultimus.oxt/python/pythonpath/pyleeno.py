@@ -8833,6 +8833,7 @@ def autoexec_run(oDoc=None):
 
     # Inizializzazione eventi e gestori
     LeenoEvents.pulisci(oDoc)
+    LeenoEvents.rimuoviScorciatoieObsolete(oDoc)
     inizializza(oDoc)
     register_key_handler(oDoc)
     LeenoEvents.assegna(oDoc)

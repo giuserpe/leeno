@@ -5196,7 +5196,7 @@ def paste_smart():
             _gotoCella(2, row)
             paste_clip()
             rigenera_parziali(False)
-    LeenoSheetUtils.adattaAltezzaRiga(oSheet)
+    LeenoSheetUtils.adattaAltezzaRiga(oSheet, all=False)
     # oDoc.CurrentController.select(oSheet.getCellRangeByPosition(1, 0, 1, fine))
 
     return

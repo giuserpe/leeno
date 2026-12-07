@@ -54,8 +54,11 @@ class TestScorciatoieObsoleteReale(unittest.TestCase):
         cls.utils = MagicMock()
         cls.utils.getComponentContext.return_value = uno_harness.connetti()
         ns = {"LeenoUtils": cls.utils}
-        carica(PYTHONPATH_DIR / "LeenoEvents.py", ("rimuoviScorciatoieObsolete", "_ripulisciGestore"),
-               ("SCORCIATOIE_OBSOLETE", "MODULO_CALC"), ns)
+        from com.sun.star.container import NoSuchElementException
+        ns.update({"uno": uno, "NoSuchElementException": NoSuchElementException})
+        carica(PYTHONPATH_DIR / "LeenoEvents.py",
+               ("rimuoviScorciatoieObsolete", "_ripulisciGestore", "_garantisciScorciatoie"),
+               ("CMD_ELIMINA_RIGHE", "SCORCIATOIE_OBSOLETE", "SCORCIATOIE_DA_GARANTIRE", "MODULO_CALC"), ns)
         cls.rimuovi = staticmethod(ns["rimuoviScorciatoieObsolete"])
         cls.nuovo = ns["SCORCIATOIE_OBSOLETE"]["UltimusFree2.Varie.elimina_riga"]
 
@@ -116,6 +119,35 @@ class TestScorciatoieObsoleteReale(unittest.TestCase):
         self.assertEqual(gestore_calc(self.uno, ctx).getCommandByKeyEvent(ev), self.nuovo)
         self.assertEqual(self.rimuovi(doc), 0)
         self.utils.log_errore.assert_not_called()
+
+    def _tasto(self):
+        ev = self.uno.createUnoStruct("com.sun.star.awt.KeyEvent")
+        ev.KeyCode, ev.Modifiers = KEY_DELETE, MOD_SHIFT_MOD1
+        return ev
+
+    def test_tasto_svuotato_viene_ripristinato(self):
+        """Tasto svuotato nel profilo: nessun errore ma nessun effetto, il default dell'estensione resta nascosto."""
+        doc = self.sessione.apri_copia(ESEMPIO, "svuotato")
+        gestore = gestore_calc(self.uno, uno_harness.connetti())
+        gestore.setKeyEvent(self._tasto(), self.nuovo)
+        gestore.removeKeyEvent(self._tasto())
+        gestore.store()
+        with self.assertRaises(Exception):
+            gestore.getCommandByKeyEvent(self._tasto())
+        self.assertGreaterEqual(self.rimuovi(doc), 1)
+        self.assertEqual(gestore.getCommandByKeyEvent(self._tasto()), self.nuovo)
+        self.utils.log_errore.assert_not_called()
+
+    def test_comando_scelto_dall_utente_non_viene_toccato(self):
+        doc = self.sessione.apri_copia(ESEMPIO, "personale")
+        gestore = gestore_calc(self.uno, uno_harness.connetti())
+        personale = ".uno:SelectAll"
+        gestore.setKeyEvent(self._tasto(), personale)
+        gestore.store()
+        self.rimuovi(doc)
+        self.assertEqual(gestore.getCommandByKeyEvent(self._tasto()), personale)
+        gestore.setKeyEvent(self._tasto(), self.nuovo)  # ripristina per gli altri test
+        gestore.store()
 
 
 if __name__ == "__main__":

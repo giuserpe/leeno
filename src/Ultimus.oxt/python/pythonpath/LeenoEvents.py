@@ -10,6 +10,7 @@
 import uno
 import sys
 from com.sun.star.beans import PropertyValue
+from com.sun.star.container import NoSuchElementException
 import LeenoUtils
 import LeenoBasicBridge
 import LeenoDialogs as DLG
@@ -29,10 +30,17 @@ def avvisoPassword(oDoc=None):
 # con i vecchi template e (b) nelle personalizzazioni tastiera del profilo utente per Calc.
 # Entrambi hanno la precedenza sulle definizioni di Accelerators.xcu: il tasto dell'estensione
 # resta ignorato e compare l'errore "script not found".
+CMD_ELIMINA_RIGHE = 'service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_elimina_righe'
 SCORCIATOIE_OBSOLETE = {
-    'UltimusFree2.Varie.elimina_riga':
-        'service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_elimina_righe',
+    'UltimusFree2.Varie.elimina_riga': CMD_ELIMINA_RIGHE,
 }
+# Tasti che Accelerators.xcu assegna a LeenO per Calc: (KeyCode, Modifiers, comando).
+# Se nel profilo utente il tasto e' stato svuotato (es. per eliminare l'errore della macro
+# obsoleta con Strumenti > Personalizza) il default dell'estensione resta nascosto e il
+# tasto non fa nulla: va riassegnato. KeyCode 1286 = Canc, Modifiers 3 = Maiusc + Ctrl.
+SCORCIATOIE_DA_GARANTIRE = (
+    (1286, 3, CMD_ELIMINA_RIGHE),
+)
 MODULO_CALC = 'com.sun.star.sheet.SpreadsheetDocument'
 
 
@@ -62,6 +70,27 @@ def _ripulisciGestore(mgr, sostituisci):
     return toccate
 
 
+def _garantisciScorciatoie(mgr):
+    '''
+    Riassegna le scorciatoie di SCORCIATOIE_DA_GARANTIRE rimaste senza alcun comando.
+    Un tasto con un comando qualsiasi (anche scelto dall'utente) non viene toccato.
+    Restituisce il numero di tasti riassegnati.
+    '''
+    riassegnati = 0
+    for codice, modificatori, comando in SCORCIATOIE_DA_GARANTIRE:
+        ev = uno.createUnoStruct('com.sun.star.awt.KeyEvent')
+        ev.KeyCode = codice
+        ev.Modifiers = modificatori
+        try:
+            mgr.getCommandByKeyEvent(ev)
+        except NoSuchElementException:
+            mgr.setKeyEvent(ev, comando)
+            riassegnati += 1
+    if riassegnati:
+        mgr.store()
+    return riassegnati
+
+
 def rimuoviScorciatoieObsolete(oDoc=None):
     '''
     Elimina le scorciatoie verso macro Basic che non esistono piu' (SCORCIATOIE_OBSOLETE):
@@ -85,6 +114,7 @@ def rimuoviScorciatoieObsolete(oDoc=None):
             'com.sun.star.ui.ModuleUIConfigurationManagerSupplier', ctx)
         gestore = supplier.getUIConfigurationManager(MODULO_CALC).getShortCutManager()
         sistemate += _ripulisciGestore(gestore, True)
+        sistemate += _garantisciScorciatoie(gestore)
     except Exception as _exc:
         LeenoUtils.log_errore('rimuoviScorciatoieObsolete: modulo Calc', _exc)
     return sistemate

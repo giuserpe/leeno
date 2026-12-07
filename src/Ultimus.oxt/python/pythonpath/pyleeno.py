@@ -32,6 +32,7 @@ from LeenoAnalysis import (
 )
 from datetime import datetime
 from collections import OrderedDict
+from contextlib import contextmanager
 # from com.sun.star.task import XStatusIndicator
 
 
@@ -9225,6 +9226,75 @@ def inizializza(oDoc=None):
 
 
 ########################################################################
+def _crea_stili_adeguamento(oDoc):
+    '''
+    Crea, se mancano, gli stili di cella del computo derivati da 'comp 1-a' e le
+    varianti "ROSSO" (carattere rosso, per le quantità negative).
+    '''
+    stili = oDoc.StyleFamilies.getByName('CellStyles')
+    for suffisso in ('', ' ROSSO'):
+        for el in ('comp 1-a PU', 'comp 1-a LUNG', 'comp 1-a LARG',
+                   'comp 1-a peso', 'comp 1-a', 'Blu',
+                   'Comp-Variante num sotto'):
+            nome = el + suffisso
+            if not stili.hasByName(nome):
+                oStileCella = oDoc.createInstance("com.sun.star.style.CellStyle")
+                stili.insertByName(nome, oStileCella)
+                oStileCella.ParentStyle = 'comp 1-a'
+                if suffisso:
+                    stili.getByName(nome).CharColor = 16711680
+
+
+def _sposta_vedivoce_colonna_E(oSheet, righe):
+    '''
+    Dal template 213 il Vedi Voce sta nella colonna E. Cancella gli attributi diretti
+    delle colonne D:E e, nelle prime `righe` righe del foglio, dove la colonna C ha una
+    formula CONCATENATE e la E è vuota, porta il contenuto della F in E, svuota la F e
+    riscrive la quantità in J. Lavora in blocco sull'area C:J.
+    COMPUTO e VARIANTE passano la riga finale dell'area usata (l'ultima riga resta
+    esclusa), CONTABILITA la riga successiva (inclusa): la differenza è storica.
+    '''
+    oSheet.getCellRangeByPosition(3, 0, 4, righe).clearContents(HARDATTR)
+    if righe <= 0:
+        return
+    oRange = oSheet.getCellRangeByPosition(2, 0, 9, righe - 1)
+    formulas = [list(row_form) for row_form in oRange.getFormulaArray()]
+    changed = False
+    for idx in range(righe):
+        row_form = formulas[idx]
+        if '=CONCATENATE("' in row_form[0] and row_form[2] == "":
+            row_form[2] = row_form[3]
+            row_form[3] = ""
+            row_form[7] = f'=IF(PRODUCT(E{idx + 1}:I{idx + 1})=0;"";PRODUCT(E{idx + 1}:I{idx + 1}))'
+            changed = True
+    if changed:
+        oRange.setFormulaArray(tuple(tuple(r) for r in formulas))
+
+
+def _riapplica_stili_voci(oSheet, ultima):
+    '''Riapplica gli stili di cella voce per voce, dalla riga 4 fino alla riga `ultima`.'''
+    row = 4
+    while row < ultima:
+        sistema_stili(row, adatta_riga=False)
+        row = LeenoSheetUtils.prossimaVoce(oSheet, row, 1)
+        row += 1
+
+
+@contextmanager
+def _fase_adeguamento(nome, fallite):
+    '''
+    Esegue una fase di adegua_tmpl. Un errore viene registrato in leeno_errori.log e la
+    fase finisce in `fallite`: le altre fasi proseguono e l'utente viene avvisato una
+    sola volta a fine operazione.
+    '''
+    try:
+        yield
+    except Exception as _exc:
+        LeenoUtils.log_errore('adegua_tmpl: fase ' + nome, _exc)
+        fallite.append(nome)
+
+
+########################################################################
 def adegua_tmpl():
     '''
     Mantengo la compatibilità con le vecchie versioni del template:
@@ -9240,10 +9310,14 @@ def adegua_tmpl():
     - dal 215 adegua del formule degli importi ai prezzi in %
     - dal 216 aggiorna le formule in CONTABILITA
     - dal 217 aggiorna le formule in COMPUTO
+    - dal 219 rimuove S2 dalla macro Basic di controllo (clean_basic_macro_s2)
+
+    L'adeguamento procede per fasi indipendenti: un errore in una fase viene registrato
+    in leeno_errori.log, le altre proseguono e, a fine operazione, la versione del
+    template torna a quella di partenza così l'adeguamento viene riproposto all'apertura
+    successiva.
     '''
-    # LeenoUtils.DocumentRefresh(False)
     oDoc = LeenoUtils.getDocument()
-    # oDoc.enableAutomaticCalculation(False)
     # LE VARIABILI NUOVE VANNO AGGIUNTE IN config_default()
     # cambiare stile http://bit.ly/2cDcCJI
     ver_tmpl = oDoc.getDocumentProperties().getUserDefinedProperties().Versione
@@ -9286,42 +9360,27 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
         indicator.start('Adeguamento del lavoro in corso...', 10)
         indicator.setValue(0)
 
-        # Applica clean_basic_macro_s2 se ver_tmpl < 219
-        if ver_tmpl < 219:
-            clean_basic_macro_s2()
-
+        fasi_fallite = []
         was_calc_enabled = oDoc.isAutomaticCalculationEnabled()
-        if was_calc_enabled:
-            oDoc.enableAutomaticCalculation(False)
-
         try:
-            with LeenoUtils.DocumentRefreshContext(False):
-                ############
-                # aggiungi stili di cella
-                indicator.setValue(1)
-                for el in ('comp 1-a PU', 'comp 1-a LUNG', 'comp 1-a LARG',
-                           'comp 1-a peso', 'comp 1-a', 'Blu',
-                           'Comp-Variante num sotto'):
-                    oStileCella = oDoc.createInstance("com.sun.star.style.CellStyle")
-                    if not oDoc.StyleFamilies.getByName('CellStyles').hasByName(el):
-                        oDoc.StyleFamilies.getByName('CellStyles').insertByName(
-                            el, oStileCella)
-                        oStileCella.ParentStyle = 'comp 1-a'
-                indicator.setValue(2)
-                for el in ('comp 1-a PU', 'comp 1-a LUNG', 'comp 1-a LARG',
-                           'comp 1-a peso', 'comp 1-a', 'Blu',
-                           'Comp-Variante num sotto'):
-                    oStileCella = oDoc.createInstance("com.sun.star.style.CellStyle")
-                    if not oDoc.StyleFamilies.getByName("CellStyles").hasByName(el + ' ROSSO'):
-                        oDoc.StyleFamilies.getByName('CellStyles').insertByName(
-                            el + ' ROSSO', oStileCella)
-                        oStileCella.ParentStyle = 'comp 1-a'
-                        oDoc.StyleFamilies.getByName("CellStyles").getByName(
-                            el + ' ROSSO').CharColor = 16711680
+            # Applica clean_basic_macro_s2 se ver_tmpl < 219
+            if ver_tmpl < 219:
+                with _fase_adeguamento('macro Basic S2', fasi_fallite):
+                    clean_basic_macro_s2()
 
+            if was_calc_enabled:
+                oDoc.enableAutomaticCalculation(False)
+            LeenoUtils.DocumentRefresh(False)
+
+            with _fase_adeguamento('stili di cella', fasi_fallite):
+                indicator.setValue(1)
+                _crea_stili_adeguamento(oDoc)
+                indicator.setValue(2)
+
+            with _fase_adeguamento('versione e fogli visibili', fasi_fallite):
                 indicator.setValue(3)
                 oSheetS1 = oDoc.getSheets().getByName('S1')
-                oSheetS1.getCellRangeByName('S1.H291').Value = adegua_a
+                oSheetS1.getCellRangeByName('H291').Value = adegua_a
                 oDoc.getDocumentProperties().getUserDefinedProperties().Versione = adegua_a
 
                 # Ottimizzazione visibilità dei fogli:
@@ -9332,50 +9391,33 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
                     if el != 'S2':
                         oDoc.getSheets().getByName(el).IsVisible = False
 
-                # dal template 212
+            # dal template 212
+            with _fase_adeguamento('foglio M1', fasi_fallite):
                 flags = VALUE + DATETIME + STRING + ANNOTATION + FORMULA + OBJECTS + EDITATTR  # FORMATTED + HARDATTR
                 indicator.setValue(4)
                 oSheetM1 = oDoc.getSheets().getByName('M1')
                 oSheetM1.getCellRangeByName('B23:E30').clearContents(flags)
                 oSheetM1.getCellRangeByName('B23:E30').CellStyle = 'M1 scritte noP'
 
-                # dal template 208
-                # > adegua le formule delle descrizioni di voci
-                oSheetS1.getCellRangeByName(
-                    'G334'
-                ).String = '[Computo e Variante] Vedi Voce: PRIMI caratteri della voce'
-                oSheetS1.getCellRangeByName('H334').Value = 50
-                oSheetS1.getCellRangeByName(
-                    'I334'
-                ).String = "Quanti caratteri della descrizione vuoi visualizzare usando il Vedi Voce?"
-                oSheetS1.getCellRangeByName(
-                    'G335'
-                ).String = '[Contabilità] Descrizioni abbreviate: PRIMI caratteri della voce'
-                oSheetS1.getCellRangeByName('H335').Value = 100
-                oSheetS1.getCellRangeByName(
-                    'I335'
-                ).String = "Quanti caratteri vuoi visualizzare partendo dall'INIZIO della descrizione?"
-                oSheetS1.getCellRangeByName(
-                    'G336'
-                ).String = 'Descrizioni abbreviate: primi caratteri della voce'
-                oSheetS1.getCellRangeByName('H336').Value = 120
-                oSheetS1.getCellRangeByName(
-                    'I336'
-                ).String = "[Contabilità] Descrizioni abbreviate: ULTIMI caratteri della voce"
-                oSheetS1.getCellRangeByName(
-                    'G337'
-                ).String = 'Descrizioni abbreviate: primi caratteri della voce'
-                oSheetS1.getCellRangeByName('H337').Value = 100
-                oSheetS1.getCellRangeByName(
-                    'I337'
-                ).String = "Quanti caratteri vuoi visualizzare partendo dall'INIZIO della descrizione?"
-                oSheetS1.getCellRangeByName(
-                    'G338'
-                ).String = 'Descrizioni abbreviate: ultimi caratteri della voce'
-                oSheetS1.getCellRangeByName('H338').Value = 120
-                oSheetS1.getCellRangeByName(
-                    'I338'
-                ).String = "Quanti caratteri vuoi visualizzare partendo dalla FINE della descrizione?"
+            # dal template 208
+            # > adegua le formule delle descrizioni di voci
+            with _fase_adeguamento('variabili S1', fasi_fallite):
+                oSheetS1 = oDoc.getSheets().getByName('S1')
+                # (riga, descrizione in G, valore in H, spiegazione in I)
+                for riga, descrizione, valore, spiegazione in (
+                        (334, '[Computo e Variante] Vedi Voce: PRIMI caratteri della voce', 50,
+                         "Quanti caratteri della descrizione vuoi visualizzare usando il Vedi Voce?"),
+                        (335, '[Contabilità] Descrizioni abbreviate: PRIMI caratteri della voce', 100,
+                         "Quanti caratteri vuoi visualizzare partendo dall'INIZIO della descrizione?"),
+                        (336, 'Descrizioni abbreviate: primi caratteri della voce', 120,
+                         "[Contabilità] Descrizioni abbreviate: ULTIMI caratteri della voce"),
+                        (337, 'Descrizioni abbreviate: primi caratteri della voce', 100,
+                         "Quanti caratteri vuoi visualizzare partendo dall'INIZIO della descrizione?"),
+                        (338, 'Descrizioni abbreviate: ultimi caratteri della voce', 120,
+                         "Quanti caratteri vuoi visualizzare partendo dalla FINE della descrizione?")):
+                    oSheetS1.getCellRangeByName('G%d' % riga).String = descrizione
+                    oSheetS1.getCellRangeByName('H%d' % riga).Value = valore
+                    oSheetS1.getCellRangeByName('I%d' % riga).String = spiegazione
                 oSheetS1.getCellRangeByName('L25').String = ''
                 oSheetS1.getCellRangeByName('G297:G338').CellStyle = 'Setvar b'
                 oSheetS1.getCellRangeByName('H297:H338').CellStyle = 'Setvar C'
@@ -9385,9 +9427,10 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
                 oSheetS1.getCellRangeByName('H323').CellStyle = 'Setvar C'
                 oDoc.StyleFamilies.getByName("CellStyles").getByName(
                     'Setvar C_3').NumberFormat = LeenoFormat.getNumFormat('0,00%')  # percentuale
-                # < adegua le formule delle descrizioni di voci
+            # < adegua le formule delle descrizioni di voci
 
-                # dal 209 cambia nome di custom propierty
+            # dal 209 cambia nome di custom propierty
+            with _fase_adeguamento('proprietà Versione_LeenO', fasi_fallite):
                 oUDP = oDoc.getDocumentProperties().getUserDefinedProperties()
                 if oUDP.getPropertySetInfo().hasPropertyByName("Versione LeenO"):
                     oUDP.removeProperty('Versione LeenO')
@@ -9397,39 +9440,22 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
                                  MAYBEVOID + REMOVEABLE + MAYBEDEFAULT,
                                  str(LeenoGlobals.getGlobalVar('Lmajor')) + '.' +
                                  str(LeenoGlobals.getGlobalVar('Lminor')) + '.x')
-                indicator.setValue(5)
-                for el in ('COMPUTO', 'VARIANTE'):
-                    if oDoc.getSheets().hasByName(el):
+
+            indicator.setValue(5)
+            for el in ('COMPUTO', 'VARIANTE'):
+                if oDoc.getSheets().hasByName(el):
+                    with _fase_adeguamento('foglio ' + el, fasi_fallite):
                         GotoSheet(el)
                         oSheet = oDoc.getSheets().getByName(el)
                         # sposto il vedivoce nella colonna E
                         fine = SheetUtils.getUsedArea(oSheet).EndRow
-                        oSheet.getCellRangeByPosition(3, 0, 4,
-                                                      fine).clearContents(HARDATTR)
+                        _sposta_vedivoce_colonna_E(oSheet, fine)
                         n = fine - 1
-                        if fine > 0:
-                            oRange = oSheet.getCellRangeByPosition(2, 0, 9, fine - 1)
-                            formulas = [list(row_form) for row_form in oRange.getFormulaArray()]
-                            changed = False
-                            for idx in range(fine):
-                                row_form = formulas[idx]
-                                if '=CONCATENATE("' in row_form[0] and row_form[2] == "":
-                                    row_form[2] = row_form[3]
-                                    row_form[3] = ""
-                                    row_form[7] = f'=IF(PRODUCT(E{idx + 1}:I{idx + 1})=0;"";PRODUCT(E{idx + 1}:I{idx + 1}))'
-                                    changed = True
-                            if changed:
-                                oRange.setFormulaArray(tuple(tuple(r) for r in formulas))
-                    # sposto il vedivoce nella colonna E/
                         oSheet.getCellByPosition(31, 2).String = 'Super Cat'
                         oSheet.getCellByPosition(32, 2).String = 'Cat'
                         oSheet.getCellByPosition(33, 2).String = 'Sub Cat'
                         oSheet.getCellByPosition(28, 2).String = 'Materiali\ne Noli €'
-                        row = 4
-                        while row < n:
-                            sistema_stili(row, adatta_riga=False)
-                            row = LeenoSheetUtils.prossimaVoce(oSheet, row, 1)
-                            row += 1
+                        _riapplica_stili_voci(oSheet, n)
                         if ch_rigenera == 1:
                             rigenera_tutte() # affido la rigenerazione delle formule al menu Viste
                         # 214 aggiorna stili di cella per ogni colonna
@@ -9468,7 +9494,8 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
                                         5, y).Formula.split('J')[1]
                                 oSheet.getCellByPosition(5, y).Formula = '=J$' + n
 
-                indicator.setValue(6)
+            indicator.setValue(6)
+            with _fase_adeguamento('foglio S5', fasi_fallite):
                 oSheetS5 = oDoc.getSheets().getByName('S5')
                 oSheetS5.getCellRangeByPosition(
                     0, 0, 250,
@@ -9504,71 +9531,77 @@ di LeenO installata, potresti avere dei malfunzionamenti!''')
                 oSheetS5.getCellRangeByName('L26').Formula = '=IF(SUBTOTAL(9;L24:L26)<0;"";SUBTOTAL(9;L24:L26))'
                 oSheetS5.getCellRangeByName('L26').CellStyle = 'Comp-Variante num sotto ROSSO'
 
-                # CONTABILITA CONTABILITA CONTABILITA CONTABILITA CONTABILITA
-                indicator.setValue(7)
-                if oDoc.getSheets().hasByName('CONTABILITA'):
+            # CONTABILITA CONTABILITA CONTABILITA CONTABILITA CONTABILITA
+            indicator.setValue(7)
+            if oDoc.getSheets().hasByName('CONTABILITA'):
+                with _fase_adeguamento('foglio CONTABILITA', fasi_fallite):
                     GotoSheet('CONTABILITA')
                     oSheet = oDoc.getSheets().getByName('CONTABILITA')
                     # sposto il vedivoce nella colonna E
                     fine = SheetUtils.getUsedArea(oSheet).EndRow + 1
-                    oSheet.getCellRangeByPosition(3, 0, 4,
-                                                  fine).clearContents(HARDATTR)
-                    if fine > 0:
-                        oRange = oSheet.getCellRangeByPosition(2, 0, 9, fine - 1)
-                        formulas = [list(row_form) for row_form in oRange.getFormulaArray()]
-                        changed = False
-                        for idx in range(fine):
-                            row_form = formulas[idx]
-                            if '=CONCATENATE("' in row_form[0] and row_form[2] == "":
-                                row_form[2] = row_form[3]
-                                row_form[3] = ""
-                                row_form[7] = f'=IF(PRODUCT(E{idx + 1}:I{idx + 1})=0;"";PRODUCT(E{idx + 1}:I{idx + 1}))'
-                                changed = True
-                        if changed:
-                            oRange.setFormulaArray(tuple(tuple(r) for r in formulas))
-                # sposto il vedivoce nella colonna E/
+                    _sposta_vedivoce_colonna_E(oSheet, fine)
                     n = LeenoSheetUtils.cercaUltimaVoce(oSheet)
                     oSheet.getCellByPosition(
-                        28, n + 1).Formula = '=SUBTOTAL(9;AC3:AC' + str(n + 2)
+                        28, n + 1).Formula = '=SUBTOTAL(9;AC3:AC' + str(n + 2) + ')'
                     # rigenera_tutte() affido la rigenerazione delle formule al menu Viste
-                    row = 4
-                    while row < n:
-                        sistema_stili(row, adatta_riga=False)
-                        row = LeenoSheetUtils.prossimaVoce(oSheet, row, 1)
-                        row += 1
+                    _riapplica_stili_voci(oSheet, n)
+
+            with _fase_adeguamento('altezze righe', fasi_fallite):
                 for el in oDoc.Sheets.ElementNames:
                     oSheet = oDoc.getSheets().getByName(el)
                     LeenoSheetUtils.adattaAltezzaRiga(oSheet)
-                indicator.setValue(8)
+
+            indicator.setValue(8)
+            with _fase_adeguamento('fogli visibili', fasi_fallite):
                 mostra_fogli_principali()
-                for el in ('COMPUTO',  'VARIANTE',  'CONTABILITA'):
-                    try:
-                        oSheet = oDoc.getSheets().getByName(el)
-                        GotoSheet(el)
-                        if ch_rigenera == 1:
-                            rigenera_tutte()
-                    except Exception as _exc:
-                        LeenoUtils.log_errore('adegua_tmpl: rigenera formule fogli', _exc)
+            for el in ('COMPUTO',  'VARIANTE',  'CONTABILITA'):
+                try:
+                    oSheet = oDoc.getSheets().getByName(el)
+                    GotoSheet(el)
+                    if ch_rigenera == 1:
+                        rigenera_tutte()
+                except Exception as _exc:
+                    LeenoUtils.log_errore('adegua_tmpl: rigenera formule fogli', _exc)
+            with _fase_adeguamento('foglio attivo', fasi_fallite):
                 GotoSheet('COMPUTO')
-                indicator.hide()
-                Dialogs.Info(Title = 'Avviso', Text='Adeguamento del file completato con successo.')
         finally:
+            indicator.end()
+            LeenoUtils.DocumentRefresh(True)
             if was_calc_enabled:
                 oDoc.enableAutomaticCalculation(True)
 
-    oDoc.getSheets().getByName('S5').getCellRangeByName('F94').Formula = (
-    '=SWITCH(E94; '
-    '"Spese Generali"; $S1.$H$320; '
-    '"Spese Generali (calcolate su F)"; $S1.$H$320; '
-    '"utili d\'impresa"; $S1.$H$321; '
-    '"Utili d\'Impresa (calcolata su F+G)"; $S1.$H$321; '
-    '"Spese Generali e Utili (sulle voci precedenti)"; $S1.$H$322; '
-    '"Di cui sicurezza afferenti l\'impresa"; $S1.$H$319; '
-    '"Oneri di Sicurezza"; $S1.$H$319; '
-    '"Sconto"; $S1.$H$324; '
-    '"Maggiorazione"; $S1.$H$326; '
-    '"" )'   # valore di default se nessuno corrisponde
-)
+        if fasi_fallite:
+            # Il file è adeguato solo in parte: la versione di partenza fa riproporre l'adeguamento.
+            try:
+                oDoc.getDocumentProperties().getUserDefinedProperties().Versione = ver_tmpl
+                oDoc.getSheets().getByName('S1').getCellRangeByName('H291').Value = ver_tmpl
+            except Exception as _exc:
+                LeenoUtils.log_errore('adegua_tmpl: ripristino versione template', _exc)
+            Dialogs.Exclamation(Title='Avviso!',
+                                Text='Adeguamento del file incompleto. Fasi non riuscite: '
+                                + ', '.join(fasi_fallite) + '.\n'
+                                'Il dettaglio è nel file leeno_errori.log. '
+                                "L'adeguamento verrà riproposto alla prossima apertura del file.")
+        else:
+            Dialogs.Info(Title = 'Avviso', Text='Adeguamento del file completato con successo.')
+
+    if oDoc.getSheets().hasByName('S5'):
+        cella_f94 = oDoc.getSheets().getByName('S5').getCellRangeByName('F94')
+        formula_f94 = (
+            '=SWITCH(E94; '
+            '"Spese Generali"; $S1.$H$320; '
+            '"Spese Generali (calcolate su F)"; $S1.$H$320; '
+            '"utili d\'impresa"; $S1.$H$321; '
+            '"Utili d\'Impresa (calcolata su F+G)"; $S1.$H$321; '
+            '"Spese Generali e Utili (sulle voci precedenti)"; $S1.$H$322; '
+            '"Di cui sicurezza afferenti l\'impresa"; $S1.$H$319; '
+            '"Oneri di Sicurezza"; $S1.$H$319; '
+            '"Sconto"; $S1.$H$324; '
+            '"Maggiorazione"; $S1.$H$326; '
+            '"" )'   # valore di default se nessuno corrisponde
+        )
+        if cella_f94.Formula != formula_f94:
+            cella_f94.Formula = formula_f94
     LeenoUtils.DocumentRefresh(True)
 
 

@@ -49,6 +49,7 @@ Difetti reali risolti:
 - Operazioni a più fasi (esempio `LeenoContab._annulla_ultimo_sal_core`): registrare ogni errore, raccogliere le fasi fallite in una lista e mostrare un solo avviso a fine operazione. Gli errori di pulizia ricostruibili (CdP rigenerato) si registrano senza avvisare.
 - Nei cicli che ripetono una funzione finché lo stato cambia (`MENU_AnnullaTuttiAttiContabili`) verificare che lo stato sia cambiato davvero: se l'eliminazione fallisce prima di rimuovere l'intervallo con nome, `ultimo_sal()` restituisce sempre lo stesso SAL e il ciclo non termina.
 - `undo_utils.with_undo_batch` non è usata da nessuna parte e probabilmente non funziona: blocca l'undo con `lock()` e poi apre un contesto vuoto, quindi non raggruppa nulla.
+- `LeenoUtils.DocumentRefreshContext` inghiotte ogni eccezione (`except Exception: pass`): un errore nel blocco salta il resto senza traccia e senza log. In `adegua_tmpl` nascondeva `indicator.hide()` (l'indicatore di stato espone `end`, non `hide`: il messaggio finale non compariva mai) e, con un foglio mancante, lasciava il file con solo S2 visibile e `Versione` già a 219, quindi senza nuovo tentativo. Ora `adegua_tmpl` usa `DocumentRefresh(False)` con `try/finally` e fasi isolate (`_fase_adeguamento`): errore registrato, fasi successive eseguite, versione di partenza ripristinata e un solo avviso finale. Nel codice nuovo non affidare la gestione degli errori a `DocumentRefreshContext`.
 
 ## Parsing XML in Python 3.12+ e parser regionali
 

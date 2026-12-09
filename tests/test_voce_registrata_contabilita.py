@@ -1,11 +1,19 @@
 import ast
+import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
+
+try:
+    from tests.estrai_sorgente import carica
+except ImportError:  # esecuzione con la cartella tests nel percorso di ricerca
+    from estrai_sorgente import carica
 
 SRC_CONTAB = Path(__file__).resolve().parent.parent / "src/Ultimus.oxt/python/pythonpath/LeenoContab.py"
 SRC_PYLEENO = Path(__file__).resolve().parent.parent / "src/Ultimus.oxt/python/pythonpath/pyleeno.py"
 SRC_SHEETUTILS = Path(__file__).resolve().parent.parent / "src/Ultimus.oxt/python/pythonpath/LeenoSheetUtils.py"
+FOGLIO_CONTAB = 5
 
 
 def _estrai_funzione(file_path, nome):
@@ -15,6 +23,28 @@ def _estrai_funzione(file_path, nome):
             mod = ast.Module(body=[n], type_ignores=[])
             return compile(mod, filename=str(file_path), mode="exec")
     raise AssertionError(f"Funzione {nome} non trovata in {file_path}")
+
+
+def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CONTAB):
+    """
+    Foglio e documento finti. aree: {nome area: (indice foglio, riga inizio, riga fine)};
+    righe_fine_voce: righe con lo stile di fine voce (le altre hanno uno stile qualsiasi).
+    """
+    def cella(_col, riga):
+        stile = "Comp End Attributo_R" if riga in righe_fine_voce else "comp 10 s_R"
+        return SimpleNamespace(CellStyle=stile)
+
+    def area(nome):
+        if aree[nome] is None:
+            raise RuntimeError("area non risolvibile")
+        sh, da, a = aree[nome]
+        return SimpleNamespace(ReferredCells=SimpleNamespace(
+            RangeAddress=SimpleNamespace(Sheet=sh, StartRow=da, EndRow=a)))
+
+    nomi = SimpleNamespace(getElementNames=lambda: tuple(aree), getByName=area)
+    oSheet = SimpleNamespace(Name=nome_foglio, RangeAddress=SimpleNamespace(Sheet=foglio),
+                             getCellByPosition=cella)
+    return oSheet, SimpleNamespace(NamedRanges=nomi)
 
 
 class TestVoceRegistrataContabilita(unittest.TestCase):
@@ -37,10 +67,13 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
             "PL": self.mock_pl,
         }
 
-        # Carica is_voce_registrata, sbloccaContabilita, partita
-        code_is_reg = _estrai_funzione(SRC_CONTAB, "is_voce_registrata")
-        exec(code_is_reg, self.ns_contab)
+        # Carica il criterio "voce registrata" (nomi area _Lib_n), sbloccaContabilita, partita
+        self.ns_contab["re"] = re
+        carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE"), self.ns_contab)
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
+        self.intervalli_registrati = self.ns_contab["intervalli_registrati"]
+        self.sal_della_riga = self.ns_contab["sal_della_riga"]
 
         code_sblocca = _estrai_funzione(SRC_CONTAB, "sbloccaContabilita")
         exec(code_sblocca, self.ns_contab)
@@ -50,90 +83,101 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         exec(code_partita, self.ns_contab)
         self.partita = self.ns_contab["partita"]
 
-    def test_is_voce_registrata_flag_partenza(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "#reg")
+    def _doc(self, doc):
+        self.mock_utils.getDocument.return_value = doc
 
-        self.assertTrue(self.is_voce_registrata(oSheet, 10))
+    def test_riga_dentro_un_sal_registrato(self):
+        # libretto 1: righe 4-30, ultima voce a riga 20; firme e chiusura 21-30
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {10, 20})
+        self._doc(doc)
+        for riga in (4, 10, 20):
+            self.assertTrue(self.is_voce_registrata(oSheet, riga), riga)
+            self.assertEqual(self.sal_della_riga(oSheet, riga), 1)
 
-    def test_is_voce_registrata_scansione_colonna_w(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "")
+    def test_firme_e_righe_fuori_dal_libretto_non_sono_registrate(self):
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {10, 20})
+        self._doc(doc)
+        # 21-30: firme e chiusura, dove si inseriscono le nuove voci; 0-3 e 31: fuori
+        for riga in (0, 3, 21, 30, 31, 100):
+            self.assertFalse(self.is_voce_registrata(oSheet, riga), riga)
 
-        sStRange = MagicMock()
-        sStRange.RangeAddress.StartRow = 5
-        sStRange.RangeAddress.EndRow = 8
-        self.mock_computo.circoscriveVoceComputo.return_value = sStRange
+    def test_piu_sal_e_riga_di_separazione(self):
+        aree = {"_Lib_1": (FOGLIO_CONTAB, 4, 30), "_Lib_2": (FOGLIO_CONTAB, 32, 60)}
+        oSheet, doc = _scenario(aree, {20, 50})
+        self._doc(doc)
+        self.assertEqual(self.sal_della_riga(oSheet, 15), 1)
+        self.assertEqual(self.sal_della_riga(oSheet, 40), 2)
+        self.assertEqual(self.sal_della_riga(oSheet, 31), 0)
+        self.assertEqual(self.sal_della_riga(oSheet, 55), 0)
 
-        def get_cell(col, row):
-            cell = MagicMock()
-            cell.String = "#reg" if (col == 22 and row == 6) else ""
-            return cell
-
-        oSheet.getCellByPosition.side_effect = get_cell
-        self.assertTrue(self.is_voce_registrata(oSheet, 7))
-
-    def test_is_voce_registrata_non_registrata(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "")
-        sStRange = MagicMock()
-        sStRange.RangeAddress.StartRow = 5
-        sStRange.RangeAddress.EndRow = 8
-        self.mock_computo.circoscriveVoceComputo.return_value = sStRange
-
-        def get_cell_empty(col, row):
-            cell = MagicMock()
-            cell.String = ""
-            return cell
-
-        oSheet.getCellByPosition.side_effect = get_cell_empty
-        self.assertFalse(self.is_voce_registrata(oSheet, 7))
-
-    def test_is_voce_registrata_foglio_non_contabilita(self):
-        oSheet = MagicMock()
-        oSheet.Name = "COMPUTO"
+    def test_nomi_diversi_da_lib_n_e_altri_fogli_si_ignorano(self):
+        aree = {"_Lib_x": (FOGLIO_CONTAB, 0, 99), "_Lib_1_bis": (FOGLIO_CONTAB, 0, 99),
+                "_CdP_1": (FOGLIO_CONTAB, 0, 99), "_Lib_3": (FOGLIO_CONTAB + 1, 0, 99)}
+        oSheet, doc = _scenario(aree, {10})
+        self._doc(doc)
+        self.assertEqual(self.intervalli_registrati(oSheet), [])
         self.assertFalse(self.is_voce_registrata(oSheet, 10))
 
+    def test_area_senza_voci_o_non_risolvibile_non_blocca_e_non_solleva(self):
+        aree = {"_Lib_1": (FOGLIO_CONTAB, 4, 30), "_Lib_2": None}
+        oSheet, doc = _scenario(aree, set())
+        self._doc(doc)
+        self.assertEqual(self.intervalli_registrati(oSheet), [])
+        self.assertFalse(self.is_voce_registrata(oSheet, 10))
+        self.assertEqual(self.mock_utils.log_errore.call_args[0][0], 'intervalli_registrati: _Lib_2')
+
+    def test_intervalli_passati_non_rileggono_il_documento(self):
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        self._doc(doc)
+        intervalli = self.intervalli_registrati(oSheet)
+        self.assertEqual(intervalli, [(1, 4, 20)])
+        self.mock_utils.getDocument.return_value = None  # una nuova lettura fallirebbe
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, intervalli=intervalli))
+        self.assertFalse(self.is_voce_registrata(oSheet, 25, intervalli=intervalli))
+
+    def test_is_voce_registrata_foglio_non_contabilita(self):
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 0, 99)}, {10}, nome_foglio="COMPUTO")
+        self._doc(doc)
+        self.assertFalse(self.is_voce_registrata(oSheet, 10))
+        self.assertEqual(self.intervalli_registrati(oSheet), [])
+
     def test_sblocca_contabilita_blocca_con_alert(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "#reg")
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        self._doc(doc)
 
         res = self.sbloccaContabilita(oSheet, 10)
         self.assertFalse(res)
         self.mock_dialogs.Exclamation.assert_called_once()
-        self.assertIn("#reg", self.mock_dialogs.Exclamation.call_args[1]["Text"])
+        self.assertIn("registrata", self.mock_dialogs.Exclamation.call_args[1]["Text"])
 
     def test_sblocca_contabilita_consente_se_non_registrata(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "")
-        self.mock_computo.circoscriveVoceComputo.return_value = None
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        self._doc(doc)
 
-        res = self.sbloccaContabilita(oSheet, 10)
+        res = self.sbloccaContabilita(oSheet, 25)
         self.assertTrue(res)
         self.mock_dialogs.Exclamation.assert_not_called()
 
     def test_partita_blocca_se_voce_registrata(self):
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_utils.getDocument.return_value.CurrentController.ActiveSheet = oSheet
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        doc.CurrentController = SimpleNamespace(ActiveSheet=oSheet)
+        self._doc(doc)
         self.mock_pl.LeggiPosizioneCorrente.return_value = (0, 10)
-        self.mock_sheet_utils.cercaPartenza.return_value = ("CONTABILITA", 10, "#reg")
 
         self.partita("PARTITA PROVVISORIA")
         self.mock_dialogs.Exclamation.assert_called_once()
         self.mock_pl.Copia_riga_Ent.assert_not_called()
 
     def test_sblocca_cont_pyleeno_blocca_con_alert(self):
+        contab = MagicMock()
+        contab.is_voce_registrata.return_value = True
         ns_pyleeno = {
             "Dialogs": self.mock_dialogs,
             "LeenoGlobals": self.mock_globals,
             "LeenoUtils": self.mock_utils,
-            "cerca_partenza": lambda: ("CONTABILITA", 10, "#reg"),
+            "LeenoContab": contab,
+            "cerca_partenza": lambda: ("CONTABILITA", 10, ""),
+            "LeggiPosizioneCorrente": lambda: (0, 10),
         }
         code_sblocca_cont = _estrai_funzione(SRC_PYLEENO, "sblocca_cont")
         exec(code_sblocca_cont, ns_pyleeno)
@@ -144,6 +188,8 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.mock_utils.getDocument.return_value.CurrentController.ActiveSheet = oSheet
 
         sblocca_cont()
+        contab.is_voce_registrata.assert_called_once()
+        self.assertEqual(contab.is_voce_registrata.call_args[0][1], 10)
         self.mock_dialogs.Exclamation.assert_called_once()
         self.mock_globals.setGlobalVar.assert_called_with("sblocca_computo", 0)
 

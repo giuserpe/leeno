@@ -117,33 +117,79 @@ def with_progress_reclaim(manager_attr='progress'):
     return decorator
 
 
-def is_voce_registrata(oSheet, lrow):
+_RE_NOME_LIB = re.compile(r'_Lib_(\d+)')
+
+
+def _ultima_riga_voce(oSheet, daRiga, aRiga):
     '''
-    Verifica se la voce a cui appartiene la riga lrow in CONTABILITA
-    è registrata negli atti contabili (presenta '#reg' nella colonna W, indice 22).
+    Riga dell'ultima voce (stile di fine voce) nell'area daRiga-aRiga di un libretto,
+    None se non ce ne sono. Da qui in giu' restano solo firme, filler e riga di chiusura.
+    '''
+    for r in range(aRiga, daRiga - 1, -1):
+        if oSheet.getCellByPosition(0, r).CellStyle in _STILI_FINE_VOCE:
+            return r
+    return None
+
+
+def intervalli_registrati(oSheet, oDoc=None):
+    '''
+    Intervalli di righe di CONTABILITA occupati dalle voci dei SAL registrati:
+    [(nSal, riga_inizio, riga_fine_ultima_voce)], uno per nome area '_Lib_n'.
+    E' l'unica fonte del criterio "voce registrata": il nome area non si perde
+    sovrascrivendo le celle. Le righe di firme e chiusura in fondo al libretto
+    restano fuori, perche' li' si inseriscono le nuove voci.
+    Per controlli in ciclo va calcolato una volta e passato come `intervalli`.
     '''
     if oSheet.Name != 'CONTABILITA':
-        return False
-    partenza = LeenoSheetUtils.cercaPartenza(oSheet, lrow)
-    if len(partenza) > 2 and partenza[2] == '#reg':
-        return True
-    try:
-        sStRange = LeenoComputo.circoscriveVoceComputo(oSheet, lrow)
-        if sStRange:
-            sr = sStRange.RangeAddress.StartRow
-            er = sStRange.RangeAddress.EndRow
-            # Controlla colonna W (indice 22) nell'intervallo della voce
-            for r in range(sr, er + 1):
-                if oSheet.getCellByPosition(22, r).String == '#reg':
-                    return True
-    except Exception:
-        pass
-    return False
+        return []
+    if oDoc is None:
+        oDoc = LeenoUtils.getDocument()
+    oRanges = oDoc.NamedRanges
+    nFoglio = oSheet.RangeAddress.Sheet
+    intervalli = []
+    for nome in oRanges.getElementNames():
+        m = _RE_NOME_LIB.fullmatch(nome)
+        if not m:
+            continue
+        try:
+            area = oRanges.getByName(nome).ReferredCells.RangeAddress
+            if area.Sheet != nFoglio:
+                continue
+            fine = _ultima_riga_voce(oSheet, area.StartRow, area.EndRow)
+        except Exception as _exc:
+            LeenoUtils.log_errore('intervalli_registrati: ' + nome, _exc)
+            continue
+        if fine is not None:
+            intervalli.append((int(m.group(1)), area.StartRow, fine))
+    return intervalli
+
+
+def sal_della_riga(oSheet, lrow, oDoc=None, intervalli=None):
+    '''
+    Numero del SAL registrato a cui appartiene la riga lrow di CONTABILITA,
+    0 se la riga non e' in un SAL registrato.
+    '''
+    if oSheet.Name != 'CONTABILITA':
+        return 0
+    if intervalli is None:
+        intervalli = intervalli_registrati(oSheet, oDoc)
+    for nSal, da, a in intervalli:
+        if da <= lrow <= a:
+            return nSal
+    return 0
+
+
+def is_voce_registrata(oSheet, lrow, oDoc=None, intervalli=None):
+    '''
+    Verifica se la riga lrow di CONTABILITA appartiene a una voce di un SAL gia'
+    registrato negli atti contabili (vedi intervalli_registrati).
+    '''
+    return sal_della_riga(oSheet, lrow, oDoc, intervalli) > 0
 
 
 def sbloccaContabilita(oSheet, lrow):
     '''
-    Controlla se la voce in CONTABILITA è registrata (#reg).
+    Controlla se la riga appartiene a un SAL registrato (vedi intervalli_registrati).
     Se è registrata, non è modificabile: espone un alert e ritorna False.
     '''
     if oSheet.Name != 'CONTABILITA':
@@ -731,11 +777,7 @@ def _rimuovi_libretto(oDoc, nSal):
     daRiga, aRiga = area.StartRow, area.EndRow
 
     # Fine dell'ultima voce: da qui in giu' ci sono solo firme, filler e riga di chiusura
-    fine_voci = None
-    for r in range(aRiga, daRiga - 1, -1):
-        if oSheet.getCellByPosition(0, r).CellStyle in _STILI_FINE_VOCE:
-            fine_voci = r
-            break
+    fine_voci = _ultima_riga_voce(oSheet, daRiga, aRiga)
     if fine_voci is None:
         raise RuntimeError(f"{nome}: nessuna voce nell'area {daRiga}-{aRiga}")
 

@@ -2199,6 +2199,13 @@ def voce_breve():
             dati = LeenoComputo.datiVoceComputo(oActiveSheet, lrow)
             if dati:
                 num, art, desc = dati[1][:3]
+                # descrizione intera dall'Elenco Prezzi (la cella di
+                # CONTABILITA puo' essere abbreviata)
+                oEP = oDoc.NamedRanges.getByName('elenco_prezzi').ReferredCells
+                for riga in oEP.getDataArray():
+                    if str(riga[0]).strip().casefold() == art.strip().casefold():
+                        desc = str(riga[1])
+                        break
                 Dialogs.Info(Title=f'Voce {num}: {art}', Text=desc)
         except Exception as _exc:
             LeenoUtils.log_errore('voce_breve: descrizione voce corrente', _exc)

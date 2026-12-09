@@ -42,8 +42,16 @@ def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CO
             RangeAddress=SimpleNamespace(Sheet=sh, StartRow=da, EndRow=a)))
 
     nomi = SimpleNamespace(getElementNames=lambda: tuple(aree), getByName=area)
+    range_creati = []
+
+    def intervallo(c0, r0, c1, r1):
+        r = SimpleNamespace(Validation=MagicMock(), coord=(c0, r0, c1, r1))
+        range_creati.append(r)
+        return r
+
     oSheet = SimpleNamespace(Name=nome_foglio, RangeAddress=SimpleNamespace(Sheet=foglio),
-                             getCellByPosition=cella)
+                             getCellByPosition=cella, getCellRangeByPosition=intervallo,
+                             range_creati=range_creati)
     return oSheet, SimpleNamespace(NamedRanges=nomi)
 
 
@@ -69,8 +77,11 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
 
         # Carica il criterio "voce registrata" (nomi area _Lib_n), sbloccaContabilita, partita
         self.ns_contab["re"] = re
-        carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE"), self.ns_contab)
+        self.ns_contab["uno"] = MagicMock()
+        carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
+                            "proteggi_misure_sal"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE"), self.ns_contab)
+        self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
         self.intervalli_registrati = self.ns_contab["intervalli_registrati"]
         self.sal_della_riga = self.ns_contab["sal_della_riga"]
@@ -140,6 +151,31 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self._doc(doc)
         self.assertFalse(self.is_voce_registrata(oSheet, 10))
         self.assertEqual(self.intervalli_registrati(oSheet), [])
+
+    def test_proteggi_misure_applica_convalida_stop_su_c_i_fino_all_ultima_voce(self):
+        aree = {"_Lib_1": (FOGLIO_CONTAB, 4, 30), "_Lib_2": (FOGLIO_CONTAB, 32, 60)}
+        oSheet, doc = _scenario(aree, {20, 50})
+        self.assertEqual(self.proteggi_misure_sal(oSheet, doc), 2)
+        self.assertEqual([r.coord for r in oSheet.range_creati], [(2, 4, 8, 20), (2, 32, 8, 50)])
+        val = oSheet.range_creati[0].Validation
+        val.setFormula1.assert_called_once_with("FALSE()")
+        self.assertEqual(val.ErrorTitle, "Voce registrata")
+        self.assertTrue(val.ShowErrorMessage)
+        self.assertFalse(val.IgnoreBlankCells)
+        self.assertIs(oSheet.range_creati[0].Validation, val)
+
+    def test_proteggi_misure_su_un_solo_sal(self):
+        aree = {"_Lib_1": (FOGLIO_CONTAB, 4, 30), "_Lib_2": (FOGLIO_CONTAB, 32, 60)}
+        oSheet, doc = _scenario(aree, {20, 50})
+        self.assertEqual(self.proteggi_misure_sal(oSheet, doc, 2), 1)
+        self.assertEqual([r.coord for r in oSheet.range_creati], [(2, 32, 8, 50)])
+
+    def test_proteggi_misure_senza_sal_o_su_altro_foglio_non_fa_nulla(self):
+        oSheet, doc = _scenario({}, set())
+        self.assertEqual(self.proteggi_misure_sal(oSheet, doc), 0)
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 0, 99)}, {10}, nome_foglio="COMPUTO")
+        self.assertEqual(self.proteggi_misure_sal(oSheet, doc), 0)
+        self.assertEqual(oSheet.range_creati, [])
 
     def test_sblocca_contabilita_blocca_con_alert(self):
         oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})

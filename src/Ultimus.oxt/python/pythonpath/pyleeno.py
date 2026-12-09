@@ -2187,6 +2187,9 @@ def voce_breve():
 
     ha_sal = oDoc.NamedRanges.hasByName("_Lib_1")
     if active_sheet_name == 'CONTABILITA' and ha_sal:
+        # Dialogs.Exclamation(
+        #     Title='Avviso!',
+        #     Text="Risulta già registrato un SAL.\n\nIl foglio CONTABILITA non può essere modificato.")
         try:
             oSel = oDoc.getCurrentSelection()
             try:
@@ -4379,7 +4382,7 @@ def MENU_azzera_voce():
         idx = 0
         for row in reversed(fini):
             row += idx
-            if oSheet.Name == 'CONTABILITA' and LeenoContab.is_voce_registrata(oSheet, row):
+            if oSheet.Name == 'CONTABILITA' and LeenoContab.is_voce_registrata(oSheet, row, oDoc=oDoc):
                 Dialogs.Exclamation(
                     Title="ATTENZIONE! Voce registrata",
                     Text="Questa voce risulta già registrata negli atti contabili (#reg).\n\n"
@@ -4696,8 +4699,9 @@ devi selezionarle ed utilizzare il comando 'Elimina righe' di Calc.""")
             return
 
     if oSheet.Name == 'CONTABILITA':
+        intervalli = LeenoContab.intervalli_registrati(oSheet, oDoc)
         for r_check in range(SR, ER + 1):
-            if LeenoContab.is_voce_registrata(oSheet, r_check):
+            if LeenoContab.is_voce_registrata(oSheet, r_check, intervalli=intervalli):
                 Dialogs.Exclamation(
                     Title="ATTENZIONE! Voce registrata",
                     Text="Tra le voci selezionate è presente una voce già registrata negli atti contabili (#reg).\n\n"
@@ -4796,8 +4800,9 @@ def MENU_elimina_righe():
         return
 
     if oSheet.Name == 'CONTABILITA':
+        intervalli = LeenoContab.intervalli_registrati(oSheet, oDoc)
         for r_check in righe:
-            if LeenoContab.is_voce_registrata(oSheet, r_check):
+            if LeenoContab.is_voce_registrata(oSheet, r_check, intervalli=intervalli):
                 Dialogs.Exclamation(
                     Title="ATTENZIONE! Voce registrata",
                     Text="Tra le righe selezionate è presente una voce già registrata negli atti contabili (#reg).\n\n"
@@ -5236,14 +5241,14 @@ def cerca_partenza():
 
 def sblocca_cont():
     '''
-    Controlla se la voce in CONTABILITA è registrata (#reg).
+    Controlla se la voce in CONTABILITA appartiene a un SAL registrato.
     Se è registrata, non è modificabile ed espone un alert bloccante.
     '''
     oDoc = LeenoUtils.getDocument()
     oSheet = oDoc.CurrentController.ActiveSheet
     if oSheet.Name in ('CONTABILITA'):
-        partenza = cerca_partenza()
-        if len(partenza) > 2 and partenza[2] == '#reg':
+        cerca_partenza()
+        if LeenoContab.is_voce_registrata(oSheet, LeggiPosizioneCorrente()[1], oDoc=oDoc):
             Dialogs.Exclamation(
                 Title="ATTENZIONE! Voce registrata",
                 Text="Questa voce risulta già registrata negli atti contabili (#reg).\n\n"
@@ -5495,7 +5500,7 @@ def pesca_cod():
     if oSheet.Name in ('CONTABILITA'):
         # controllo che non ci siano atti registrati
         partenza = cerca_partenza()
-        if partenza[2] == '#reg':
+        if LeenoContab.is_voce_registrata(oSheet, row, oDoc=oDoc):
             sblocca_cont()
             if LeenoGlobals.getGlobalVar('sblocca_computo') == 0:
                 return
@@ -5585,7 +5590,7 @@ def MENU_ricicla_misure():
         try:
             # controllo che non ci siano atti registrati
             partenza = cerca_partenza()
-            if partenza[2] == '#reg':
+            if LeenoContab.is_voce_registrata(oSheet, LeggiPosizioneCorrente()[1], oDoc=oDoc):
                 sblocca_cont()
                 if LeenoGlobals.getGlobalVar('sblocca_computo') == 0:
                     return
@@ -5686,8 +5691,9 @@ def inverti_segno(target_row=None):
                 lista_righe.add(row)
 
     if oSheet.Name == 'CONTABILITA':
+        intervalli = LeenoContab.intervalli_registrati(oSheet, oDoc)
         for row in sorted(lista_righe):
-            if LeenoContab.is_voce_registrata(oSheet, row):
+            if LeenoContab.is_voce_registrata(oSheet, row, intervalli=intervalli):
                 Dialogs.Exclamation(
                     Title="ATTENZIONE! Voce registrata",
                     Text="Tra le righe selezionate è presente una voce già registrata negli atti contabili (#reg).\n\n"
@@ -8956,6 +8962,14 @@ def autoexec_run(oDoc=None):
             except Exception as e:
                 DLG.chi(f"ERROR: Fallita elaborazione del foglio '{nome}': {e}\n{traceback.format_exc()}")
 
+    # Le misure dei SAL registrati restano protette: la manutenzione decimale sopra
+    # puo' avere sostituito la convalida di protezione (e copre i documenti esistenti)
+    try:
+        if oSheets.hasByName('CONTABILITA'):
+            LeenoContab.proteggi_misure_sal(oSheets.getByName('CONTABILITA'), oDoc)
+    except Exception as _exc:
+        LeenoUtils.log_errore('autoexec_run: protezione misure SAL', _exc)
+
     Toolbars.Vedi()
     ScriviNomeDocumentoPrincipale()
 
@@ -11618,8 +11632,9 @@ def sposta_voce(row=None, msg=1):
         return
 
     if oSheet.Name == 'CONTABILITA':
+        intervalli = LeenoContab.intervalli_registrati(oSheet, oDoc)
         for r_check in range(SR, ER + 1):
-            if LeenoContab.is_voce_registrata(oSheet, r_check):
+            if LeenoContab.is_voce_registrata(oSheet, r_check, intervalli=intervalli):
                 Dialogs.Exclamation(
                     Title="ATTENZIONE! Voce registrata",
                     Text="Tra le voci da spostare è presente una voce già registrata negli atti contabili (#reg).\n\n"

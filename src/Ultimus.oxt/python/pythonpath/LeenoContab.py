@@ -118,6 +118,8 @@ def with_progress_reclaim(manager_attr='progress'):
 
 
 _RE_NOME_LIB = re.compile(r'_Lib_(\d+)')
+_COL_MISURE = (2, 8)  # colonne C:I delle righe di misura
+_TITOLO_PROTEZIONE = 'Voce registrata'
 
 
 def _ultima_riga_voce(oSheet, daRiga, aRiga):
@@ -185,6 +187,36 @@ def is_voce_registrata(oSheet, lrow, oDoc=None, intervalli=None):
     registrato negli atti contabili (vedi intervalli_registrati).
     '''
     return sal_della_riga(oSheet, lrow, oDoc, intervalli) > 0
+
+
+def proteggi_misure_sal(oSheet, oDoc=None, nSal=None):
+    '''
+    Protegge le celle di input delle misure (colonne C:I: descrizione, P.U./Coeff.,
+    Lung., Larg., Alt./Peso) delle voci dei SAL registrati, senza proteggere il foglio:
+    una convalida dati di tipo STOP rifiuta la digitazione diretta.
+    Non copre incolla, Canc e trascinamento, ne' le scritture da macro: i comandi di
+    LeenO sono gia' bloccati da is_voce_registrata. Idempotente; nSal limita a un SAL.
+    Ritorna il numero di intervalli protetti.
+    '''
+    protetti = 0
+    for sal, da, a in intervalli_registrati(oSheet, oDoc):
+        if nSal is not None and sal != nSal:
+            continue
+        oRange = oSheet.getCellRangeByPosition(_COL_MISURE[0], da, _COL_MISURE[1], a)
+        val = oRange.Validation
+        val.Type = uno.Enum('com.sun.star.sheet.ValidationType', 'CUSTOM')
+        val.setFormula1('FALSE()')
+        val.IgnoreBlankCells = False
+        val.ShowErrorMessage = True
+        val.ErrorAlertStyle = uno.Enum('com.sun.star.sheet.ValidationAlertStyle', 'STOP')
+        val.ErrorTitle = _TITOLO_PROTEZIONE
+        val.ErrorMessage = (
+            "Questa riga appartiene a un SAL già registrato negli atti contabili: "
+            "non è modificabile."
+        )
+        oRange.Validation = val
+        protetti += 1
+    return protetti
 
 
 def sbloccaContabilita(oSheet, lrow):
@@ -1804,6 +1836,12 @@ def GeneraLibretto(oDoc):
     oS2.getCellByPosition(yS2 + nSal, xS2 + 2).Value = data_atti().toordinal() - 693594
     oS2.getCellByPosition(yS2 + nSal, xS2 + 24).Value = int(aVoce)
     oS2.getCellByPosition(yS2 + nSal, xS2 + 25).Value = nPagFinale
+
+    # Protezione delle misure del SAL appena registrato (convalida STOP, foglio non protetto)
+    try:
+        proteggi_misure_sal(oSheet, oDoc, nSal)
+    except Exception as _exc:
+        LeenoUtils.log_errore('GeneraLibretto: protezione misure SAL %s' % nSal, _exc)
 
     PL._gotoCella(0, daRiga)
 

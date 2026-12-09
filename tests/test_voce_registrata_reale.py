@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import uno
+
 try:
     from tests import uno_harness
     from tests.estrai_sorgente import carica
@@ -52,11 +54,12 @@ class TestVoceRegistrataReale(unittest.TestCase):
         cls.addClassCleanup(cls.sessione.chiudi)
         cls.sessione.avvia()
         cls.leeno_utils = MagicMock()
-        ns = {"re": re, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32, "LeenoUtils": cls.leeno_utils}
+        ns = {"re": re, "uno": uno, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
+              "LeenoUtils": cls.leeno_utils}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                "_rimuovi_libretto"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE"), ns)
+                "proteggi_misure_sal", "_rimuovi_libretto"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE"), ns)
         cls.ns = ns
         cls.n = 0
 
@@ -153,6 +156,65 @@ class TestVoceRegistrataReale(unittest.TestCase):
                 self.assertFalse(self.ns["is_voce_registrata"](sh, r, intervalli=intervalli), "riga %d" % r)
         # le voci dei SAL 1-4 restano protette
         self.assertTrue(self.ns["is_voce_registrata"](sh, fine_sal4, intervalli=intervalli))
+
+    @staticmethod
+    def _tipo(sh, col, riga):
+        v = sh.getCellByPosition(col, riga).Validation
+        return v.Type.value, v.ErrorTitle
+
+    def test_protezione_misure_celle_e_righe_coinvolte(self):
+        doc, sh = self._doc()
+        self.assertEqual(self.ns["proteggi_misure_sal"](sh, doc), 5)
+        for nSal, da, a in self.ns["intervalli_registrati"](sh, doc):
+            for r in (da, (da + a) // 2, a):
+                for col in range(2, 9):
+                    self.assertEqual(self._tipo(sh, col, r), ("CUSTOM", "Voce registrata"), (nSal, r, col))
+                for col in (0, 1, 9, 11):  # numero, articolo/data, quantita': non toccate
+                    self.assertNotEqual(self._tipo(sh, col, r)[0], "CUSTOM", (nSal, r, col))
+            fine_area = self._aree(doc)["_Lib_%d" % nSal].EndRow
+            for r in range(a + 1, fine_area + 1):  # firme e chiusura: restano libere
+                self.assertNotEqual(self._tipo(sh, 5, r)[0], "CUSTOM", (nSal, r))
+
+    def test_protezione_idempotente_e_ripristinabile_dopo_la_convalida_decimale(self):
+        doc, sh = self._doc()
+        proteggi = self.ns["proteggi_misure_sal"]
+        proteggi(sh, doc)
+        proteggi(sh, doc)
+        _n, da, a = self.ns["intervalli_registrati"](sh, doc)[0]
+        # la manutenzione decimale sostituisce la convalida sulle colonne E:I...
+        rng = sh.getCellRangeByPosition(5, da, 8, a)
+        val = rng.Validation
+        val.Type = uno.Enum("com.sun.star.sheet.ValidationType", "DECIMAL")
+        rng.Validation = val
+        self.assertEqual(self._tipo(sh, 6, (da + a) // 2)[0], "DECIMAL")
+        # ...e il nuovo passaggio di protezione la ripristina
+        proteggi(sh, doc)
+        self.assertEqual(self._tipo(sh, 6, (da + a) // 2), ("CUSTOM", "Voce registrata"))
+
+    def test_protezione_non_blocca_le_scritture_da_macro(self):
+        doc, sh = self._doc()
+        self.ns["proteggi_misure_sal"](sh, doc)
+        _n, da, a = self.ns["intervalli_registrati"](sh, doc)[0]
+        cella = sh.getCellByPosition(6, (da + a) // 2)
+        vecchio = cella.Formula
+        cella.Value = 12345
+        self.assertEqual(cella.Value, 12345)
+        cella.Formula = vecchio
+
+    def test_annulla_sal_5_toglie_la_protezione_alle_sue_voci(self):
+        doc, sh = self._doc()
+        self.ns["proteggi_misure_sal"](sh, doc)
+        a5 = self._aree(doc)["_Lib_5"]
+        voci = [b for b in _blocchi_voce(sh) if a5.StartRow <= b[0] <= a5.EndRow]
+        self.ns["_rimuovi_libretto"](doc, "5")
+        intervalli = self.ns["intervalli_registrati"](sh, doc)
+        fine_sal4 = max(a for _n, _d, a in intervalli)
+        for da, a in [b for b in _blocchi_voce(sh) if b[0] > fine_sal4]:
+            for r in range(da, a + 1):
+                for col in range(2, 9):
+                    self.assertNotEqual(self._tipo(sh, col, r)[0], "CUSTOM", (r, col))
+        self.assertEqual(self._tipo(sh, 6, fine_sal4 - 1)[0], "CUSTOM")
+        self.assertGreater(len(voci), 0)
 
     def test_foglio_diverso_da_contabilita(self):
         doc, _sh = self._doc()

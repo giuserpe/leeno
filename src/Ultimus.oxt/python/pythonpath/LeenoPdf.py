@@ -606,6 +606,11 @@ def MENU_Pdf():
         return
 
     storeExportSettings(oDoc, es)
+
+    # Atti contabili: non si esporta se le misure dei SAL registrati risultano modificate
+    if nSal and any(es['cb' + tipo] for tipo in _DOCUMENTI_SAL) and not LeenoContab.sal_registrati_integri(oDoc):
+        return
+
     fb = es['cbFondoBianco']
     ha = oDoc.Sheets.hasByName
 

@@ -8,8 +8,10 @@ con i libretti veri, le firme in fondo, le celle sovrascritte o un SAL annullato
 
     LEENO_TEST_UNO=1 python3 -m unittest tests.test_voce_registrata_reale -v
 """
+import os
 import re
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -21,6 +23,22 @@ try:
 except ImportError:  # esecuzione con la cartella tests nel percorso di ricerca
     import uno_harness
     from estrai_sorgente import carica
+
+class _DocUtilsFinto:
+    """Proprieta' utente in memoria, per documento."""
+
+    def __init__(self):
+        self.proprieta = {}
+
+    def setDocUserDefinedAttribute(self, oDoc, nome, valore):
+        self.proprieta[(id(oDoc), nome)] = valore
+
+    def getDocUserDefinedAttribute(self, oDoc, nome):
+        return self.proprieta.get((id(oDoc), nome))
+
+    def removeDocUserDefinedAttribute(self, oDoc, nome):
+        self.proprieta.pop((id(oDoc), nome), None)
+
 
 ROOT = Path(__file__).resolve().parent.parent
 PYTHONPATH_DIR = ROOT / "src/Ultimus.oxt/python/pythonpath"
@@ -54,12 +72,15 @@ class TestVoceRegistrataReale(unittest.TestCase):
         cls.addClassCleanup(cls.sessione.chiudi)
         cls.sessione.avvia()
         cls.leeno_utils = MagicMock()
-        ns = {"re": re, "uno": uno, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
-              "LeenoUtils": cls.leeno_utils}
+        cls.docutils = _DocUtilsFinto()
+        cls.dialogs = MagicMock()
+        ns = {"re": re, "uno": uno, "zlib": zlib, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
+              "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                "proteggi_misure_sal", "_rimuovi_libretto"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE"), ns)
+                "proteggi_misure_sal", "_impronte_righe", "registra_impronta_sal", "verifica_impronte_sal",
+                "controlla_sal_registrati", "_rimuovi_libretto"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA"), ns)
         cls.ns = ns
         cls.n = 0
 
@@ -215,6 +236,66 @@ class TestVoceRegistrataReale(unittest.TestCase):
                     self.assertNotEqual(self._tipo(sh, col, r)[0], "CUSTOM", (r, col))
         self.assertEqual(self._tipo(sh, 6, fine_sal4 - 1)[0], "CUSTOM")
         self.assertGreater(len(voci), 0)
+
+    def _registra_tutti(self, doc, sh):
+        for nSal, _d, _a in self.ns["intervalli_registrati"](sh, doc):
+            self.ns["registra_impronta_sal"](sh, doc, nSal)
+
+    def test_impronta_documento_integro(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_impronta_rileva_modifica_incolla_e_cancellazione(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        intervalli = {n: (d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc)}
+        da, a = intervalli[2]
+        # riga di misura con valore in Lung. (colonna G), nel SAL 2
+        riga = next(r for r in range(da, a + 1) if sh.getCellByPosition(6, r).Type.value == "VALUE")
+        cella = sh.getCellByPosition(6, riga)
+        vecchio = cella.Value
+        cella.Value = vecchio + 1          # digitazione / incolla
+        alterati, _ = self.ns["verifica_impronte_sal"](sh, doc)
+        self.assertEqual(alterati, {2: [riga + 1]})
+        cella.Value = vecchio              # ripristino: torna integro
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+        cella.clearContents(1 + 4 + 16)    # Canc
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc)[0], {2: [riga + 1]})
+
+    def test_impronta_ignora_prezzo_elenco_prezzi_e_celle_fuori_da_c_i(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        ep = doc.Sheets.getByName("Elenco Prezzi")
+        riga_ep = next(r for r in range(3, 200) if ep.getCellByPosition(0, r).String
+                       and ep.getCellByPosition(4, r).Type.value == "VALUE")
+        ep.getCellByPosition(4, riga_ep).Value = ep.getCellByPosition(4, riga_ep).Value + 10
+        da, a = [(d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 1][0]
+        sh.getCellByPosition(9, da + 3).String = "fuori da C:I"      # colonna J
+        sh.getCellByPosition(1, da + 3).String = "fuori da C:I"      # colonna B
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_impronta_stabile_dopo_salvataggio_e_riapertura(self):
+        doc, sh = self._doc()
+        prima = {n: self.ns["_impronte_righe"](sh, d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc)}
+        percorso = os.path.join(self.sessione.tmp, "riaperto%d.ods" % self.n)
+        url = uno.systemPathToFileUrl(percorso)
+        doc.storeToURL(url, (uno.createUnoStruct("com.sun.star.beans.PropertyValue", "FilterName", 0, "calc8", 0),))
+        doc2 = self.sessione.desktop.loadComponentFromURL(
+            url, "_blank", 0, (uno.createUnoStruct("com.sun.star.beans.PropertyValue", "Hidden", 0, True, 0),))
+        self.sessione.docs.append(doc2)
+        sh2 = doc2.Sheets.getByName("CONTABILITA")
+        dopo = {n: self.ns["_impronte_righe"](sh2, d, a) for n, d, a in self.ns["intervalli_registrati"](sh2, doc2)}
+        self.assertEqual(prima, dopo)
+
+    def test_annulla_sal_5_rimuove_la_sua_impronta(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
+        self.ns["_rimuovi_libretto"](doc, "5")
+        self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
+        self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_4"))
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
 
     def test_foglio_diverso_da_contabilita(self):
         doc, _sh = self._doc()

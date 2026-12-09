@@ -8967,6 +8967,7 @@ def autoexec_run(oDoc=None):
     try:
         if oSheets.hasByName('CONTABILITA'):
             LeenoContab.proteggi_misure_sal(oSheets.getByName('CONTABILITA'), oDoc)
+            LeenoContab.controlla_sal_registrati(oSheets.getByName('CONTABILITA'), oDoc)
     except Exception as _exc:
         LeenoUtils.log_errore('autoexec_run: protezione misure SAL', _exc)
 

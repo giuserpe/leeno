@@ -1,6 +1,7 @@
 import ast
 import re
 import unittest
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -25,7 +26,23 @@ def _estrai_funzione(file_path, nome):
     raise AssertionError(f"Funzione {nome} non trovata in {file_path}")
 
 
-def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CONTAB):
+class _DocUtilsFinto:
+    """Proprieta' utente del documento in memoria (stessa interfaccia di DocUtils)."""
+
+    def __init__(self):
+        self.proprieta = {}
+
+    def setDocUserDefinedAttribute(self, oDoc, nome, valore):
+        self.proprieta[nome] = valore
+
+    def getDocUserDefinedAttribute(self, oDoc, nome):
+        return self.proprieta.get(nome)
+
+    def removeDocUserDefinedAttribute(self, oDoc, nome):
+        self.proprieta.pop(nome, None)
+
+
+def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CONTAB, contenuti=None):
     """
     Foglio e documento finti. aree: {nome area: (indice foglio, riga inizio, riga fine)};
     righe_fine_voce: righe con lo stile di fine voce (le altre hanno uno stile qualsiasi).
@@ -44,8 +61,11 @@ def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CO
     nomi = SimpleNamespace(getElementNames=lambda: tuple(aree), getByName=area)
     range_creati = []
 
+    contenuti = {} if contenuti is None else contenuti
+
     def intervallo(c0, r0, c1, r1):
-        r = SimpleNamespace(Validation=MagicMock(), coord=(c0, r0, c1, r1))
+        r = SimpleNamespace(Validation=MagicMock(), coord=(c0, r0, c1, r1),
+                            getFormulaArray=lambda: tuple(contenuti.get(i, ("",) * 7) for i in range(r0, r1 + 1)))
         range_creati.append(r)
         return r
 
@@ -78,9 +98,14 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         # Carica il criterio "voce registrata" (nomi area _Lib_n), sbloccaContabilita, partita
         self.ns_contab["re"] = re
         self.ns_contab["uno"] = MagicMock()
+        self.ns_contab["zlib"] = zlib
+        self.docutils = _DocUtilsFinto()
+        self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                            "proteggi_misure_sal"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE"), self.ns_contab)
+                            "proteggi_misure_sal", "_impronte_righe", "registra_impronta_sal",
+                            "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA"),
+               self.ns_contab)
         self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
         self.intervalli_registrati = self.ns_contab["intervalli_registrati"]
@@ -176,6 +201,101 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 0, 99)}, {10}, nome_foglio="COMPUTO")
         self.assertEqual(self.proteggi_misure_sal(oSheet, doc), 0)
         self.assertEqual(oSheet.range_creati, [])
+
+    def _sal_con_misure(self):
+        contenuti = {r: ("desc %d" % r, "", "", "1", "2", "3", "") for r in range(5, 21)}
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20}, contenuti=contenuti)
+        self._doc(doc)
+        return oSheet, doc, contenuti
+
+    def test_impronta_invariata_se_le_misure_non_cambiano(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.assertIn("Impronta_Lib_1", self.docutils.proprieta)
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+
+    def test_impronta_rileva_la_riga_modificata(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[12] = ("desc 12", "", "", "1", "9999", "3", "")
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: [13]}, []))
+
+    def test_impronta_rileva_celle_svuotate(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[7] = ("", "", "", "", "", "", "")
+        contenuti[8] = ("", "", "", "", "", "", "")
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc)[0], {1: [8, 9]})
+
+    def test_impronta_righe_aggiunte_o_eliminate(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.docutils.proprieta["Impronta_Lib_1"] = "00000000,11111111"
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: None}, []))
+
+    def test_impronta_assente_viene_creata_senza_allarmi(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, [1]))
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+
+    def test_controlla_senza_alterazioni_non_mostra_dialoghi(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {})
+        self.mock_dialogs.YesNoDialog.assert_not_called()
+
+    def test_controlla_accetta_aggiorna_l_impronta(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[10] = ("modificata", "", "", "", "", "", "")
+        self.mock_dialogs.YesNoDialog.return_value = 1
+        self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: [11]})
+        self.assertIn("SAL 1: righe 11", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+
+    def test_controlla_rifiuta_mantiene_l_allarme(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[10] = ("modificata", "", "", "", "", "", "")
+        self.mock_dialogs.YesNoDialog.return_value = 0
+        self.ns_contab["controlla_sal_registrati"](oSheet, doc)
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc)[0], {1: [11]})
+
+    def _doc_con_foglio(self, oSheet, doc, con_foglio=True):
+        doc.Sheets = SimpleNamespace(hasByName=lambda nome: con_foglio and nome == "CONTABILITA",
+                                     getByName=lambda nome: oSheet)
+
+    def test_emissione_procede_se_misure_integre(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self._doc_con_foglio(oSheet, doc)
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.assertTrue(self.ns_contab["sal_registrati_integri"](doc))
+        self.mock_dialogs.YesNoDialog.assert_not_called()
+        self.mock_dialogs.Exclamation.assert_not_called()
+
+    def test_emissione_procede_senza_foglio_contabilita(self):
+        oSheet, doc, _c = self._sal_con_misure()
+        self._doc_con_foglio(oSheet, doc, con_foglio=False)
+        self.assertTrue(self.ns_contab["sal_registrati_integri"](doc))
+
+    def test_emissione_procede_se_le_modifiche_sono_accettate(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self._doc_con_foglio(oSheet, doc)
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[10] = ("modificata", "", "", "", "", "", "")
+        self.mock_dialogs.YesNoDialog.return_value = 1
+        self.assertTrue(self.ns_contab["sal_registrati_integri"](doc))
+        self.mock_dialogs.Exclamation.assert_not_called()
+
+    def test_emissione_annullata_se_le_modifiche_non_sono_accettate(self):
+        oSheet, doc, contenuti = self._sal_con_misure()
+        self._doc_con_foglio(oSheet, doc)
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        contenuti[10] = ("modificata", "", "", "", "", "", "")
+        self.mock_dialogs.YesNoDialog.return_value = 0
+        self.assertFalse(self.ns_contab["sal_registrati_integri"](doc))
+        self.mock_dialogs.Exclamation.assert_called_once()
+        self.assertIn("annullata", self.mock_dialogs.Exclamation.call_args[1]["Title"].lower())
 
     def test_sblocca_contabilita_blocca_con_alert(self):
         oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
@@ -303,6 +423,39 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         oSheet.getCellByPosition.assert_any_call(38, 14)
         oSheet.getCellByPosition.assert_any_call(39, 14)
         oSheet.getCellByPosition.assert_any_call(40, 14)
+
+
+
+
+def _chiamate_in_ordine(file_path, nome_funzione):
+    """[(riga, testo della chiamata)] nell'ordine di sorgente, dentro la funzione indicata."""
+    src = file_path.read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    for n in tree.body:
+        if isinstance(n, ast.FunctionDef) and n.name == nome_funzione:
+            chiamate = [(c.lineno, ast.unparse(c.func)) for c in ast.walk(n) if isinstance(c, ast.Call)]
+            return sorted(chiamate)
+    raise AssertionError(nome_funzione)
+
+
+class TestAgganciControlloImpronta(unittest.TestCase):
+    """I controlli devono precedere la registrazione del SAL e l'esportazione dei PDF."""
+
+    def _prima(self, chiamate, controllo, altre):
+        righe_controllo = [r for r, nome in chiamate if nome.endswith(controllo)]
+        self.assertTrue(righe_controllo, "chiamata a %s mancante" % controllo)
+        for altra in altre:
+            righe_altra = [r for r, nome in chiamate if nome.endswith(altra)]
+            self.assertTrue(righe_altra, "chiamata a %s non trovata" % altra)
+            self.assertLess(min(righe_controllo), min(righe_altra), "%s deve precedere %s" % (controllo, altra))
+
+    def test_emissione_atti_controlla_prima_di_registrare(self):
+        ch = _chiamate_in_ordine(SRC_CONTAB, "EseguiContabilita")
+        self._prima(ch, "sal_registrati_integri", ("GeneraLibretto", "GeneraSALFinale", "lockControllers"))
+
+    def test_pdf_atti_controlla_prima_di_esportare(self):
+        ch = _chiamate_in_ordine(SRC_CONTAB.parent / "LeenoPdf.py", "MENU_Pdf")
+        self._prima(ch, "sal_registrati_integri", ("lavori.append", "_eseguiConAttesa"))
 
 
 if __name__ == "__main__":

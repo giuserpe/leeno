@@ -15,6 +15,7 @@ LeenoContab.py - Contabilità per Leeno
 import LeenoSettings
 from LeenoDispatcher import handle_exception
 import re
+import zlib
 from datetime import date
 # pyrefly: ignore [missing-import]
 from com.sun.star.table import CellRangeAddress
@@ -120,6 +121,7 @@ def with_progress_reclaim(manager_attr='progress'):
 _RE_NOME_LIB = re.compile(r'_Lib_(\d+)')
 _COL_MISURE = (2, 8)  # colonne C:I delle righe di misura
 _TITOLO_PROTEZIONE = 'Voce registrata'
+_PREFISSO_IMPRONTA = 'Impronta_Lib_'
 
 
 def _ultima_riga_voce(oSheet, daRiga, aRiga):
@@ -217,6 +219,98 @@ def proteggi_misure_sal(oSheet, oDoc=None, nSal=None):
         oRange.Validation = val
         protetti += 1
     return protetti
+
+
+def _impronte_righe(oSheet, da, a):
+    '''crc32 (esadecimale) di formule e testi di C:I, uno per ciascuna riga da..a.'''
+    dati = oSheet.getCellRangeByPosition(_COL_MISURE[0], da, _COL_MISURE[1], a).getFormulaArray()
+    return [format(zlib.crc32('\x1f'.join(str(c) for c in riga).encode('utf-8')), '08x') for riga in dati]
+
+
+def registra_impronta_sal(oSheet, oDoc, nSal):
+    '''
+    Salva nel documento l'impronta delle misure (C:I) del SAL nSal: un crc32 per riga,
+    calcolato su formule e testi (non sui valori, quindi non dipende da prezzi e ricalcoli).
+    '''
+    for sal, da, a in intervalli_registrati(oSheet, oDoc):
+        if sal == nSal:
+            DocUtils.setDocUserDefinedAttribute(
+                oDoc, _PREFISSO_IMPRONTA + str(sal), ','.join(_impronte_righe(oSheet, da, a)))
+
+
+def verifica_impronte_sal(oSheet, oDoc):
+    '''
+    Confronta le misure (C:I) dei SAL registrati con l'impronta salvata alla registrazione.
+    Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based modificate] oppure None se
+    righe aggiunte o eliminate}; nuovi = SAL senza impronta (documenti precedenti), a cui
+    viene salvata quella attuale. Non modifica le misure.
+    '''
+    alterati, nuovi = {}, []
+    for sal, da, a in intervalli_registrati(oSheet, oDoc):
+        attuali = _impronte_righe(oSheet, da, a)
+        nome = _PREFISSO_IMPRONTA + str(sal)
+        salvate = DocUtils.getDocUserDefinedAttribute(oDoc, nome)
+        if salvate is None:
+            DocUtils.setDocUserDefinedAttribute(oDoc, nome, ','.join(attuali))
+            nuovi.append(sal)
+            continue
+        salvate = salvate.split(',')
+        if len(salvate) != len(attuali):
+            alterati[sal] = None
+        else:
+            diverse = [da + i + 1 for i, (x, y) in enumerate(zip(salvate, attuali)) if x != y]
+            if diverse:
+                alterati[sal] = diverse
+    return alterati, nuovi
+
+
+def controlla_sal_registrati(oSheet, oDoc):
+    '''
+    Avvisa se le misure dei SAL registrati risultano modificate dopo la registrazione
+    (incolla, Canc, trascinamento: la convalida non li intercetta) e chiede se accettare
+    le modifiche aggiornando l'impronta. Ritorna i SAL alterati.
+    '''
+    alterati, _nuovi = verifica_impronte_sal(oSheet, oDoc)
+    if not alterati:
+        return alterati
+    righe = []
+    for sal, diverse in sorted(alterati.items()):
+        if diverse is None:
+            righe.append(f"SAL {sal}: righe aggiunte o eliminate")
+        else:
+            elenco = ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
+            righe.append(f"SAL {sal}: righe {elenco}")
+    accetta = Dialogs.YesNoDialog(
+        Title="ATTENZIONE! SAL registrato modificato",
+        Text="Le misure di SAL già registrati risultano modificate dopo la registrazione:\n\n"
+             + "\n".join(righe)
+             + "\n\nVuoi accettare le modifiche e aggiornare l'impronta di controllo?")
+    if accetta == 1:
+        for sal in alterati:
+            registra_impronta_sal(oSheet, oDoc, sal)
+    return alterati
+
+
+def sal_registrati_integri(oDoc):
+    '''
+    Controllo da fare prima di emettere atti contabili o esportarli in PDF.
+    Ritorna True se le misure dei SAL registrati sono integre oppure l'utente accetta
+    le modifiche (aggiornando l'impronta); altrimenti avvisa che l'operazione e'
+    annullata e ritorna False.
+    '''
+    if not oDoc.Sheets.hasByName('CONTABILITA'):
+        return True
+    oSheet = oDoc.Sheets.getByName('CONTABILITA')
+    if not controlla_sal_registrati(oSheet, oDoc):
+        return True
+    if not verifica_impronte_sal(oSheet, oDoc)[0]:
+        return True
+    Dialogs.Exclamation(
+        Title="Operazione annullata",
+        Text="Le misure di SAL già registrati risultano modificate.\n\n"
+             "Verifica le righe indicate oppure accetta le modifiche per procedere."
+    )
+    return False
 
 
 def sbloccaContabilita(oSheet, lrow):
@@ -850,6 +944,10 @@ def _rimuovi_libretto(oDoc, nSal):
     if oRanges.hasByName(nome):
         oRanges.removeByName(nome)
     oSheet.setPrintAreas(())
+    try:
+        DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPRONTA + str(nSal))
+    except Exception as _exc:
+        LeenoUtils.log_errore('_rimuovi_libretto: impronta %s' % nome, _exc)
     return daRiga
 
 
@@ -1840,6 +1938,7 @@ def GeneraLibretto(oDoc):
     # Protezione delle misure del SAL appena registrato (convalida STOP, foglio non protetto)
     try:
         proteggi_misure_sal(oSheet, oDoc, nSal)
+        registra_impronta_sal(oSheet, oDoc, nSal)
     except Exception as _exc:
         LeenoUtils.log_errore('GeneraLibretto: protezione misure SAL %s' % nSal, _exc)
 
@@ -3457,6 +3556,11 @@ def EseguiContabilita(oDoc):
 
         # Data di emissione degli atti, scelta nel dialogo (None = oggi)
         _DATA_ATTI = _leggi_data_atti_dialogo(oDialog1)
+
+        # Misure di SAL gia' registrati modificate dopo la registrazione: si emette solo se accettate
+        if not sal_registrati_integri(oDoc):
+            PL.chiudi_dialoghi()
+            return
 
         # Voci gia' tutte registrate e atti emessi: si puo' emettere solo il SAL finale
         oSheetAtt = oDoc.CurrentController.ActiveSheet

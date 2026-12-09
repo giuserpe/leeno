@@ -39,9 +39,10 @@ class TestAnnullaSalReale(unittest.TestCase):
         cls.sessione = uno_harness.SessioneUno()
         cls.addClassCleanup(cls.sessione.chiudi)
         cls.sessione.avvia()
-        ns = {"VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32, "LeenoUtils": MagicMock()}
+        ns = {"VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32, "LeenoUtils": MagicMock(),
+              "DocUtils": MagicMock()}
         carica(PYTHONPATH_DIR / "LeenoContab.py", ("_ultima_riga_voce", "_rimuovi_libretto", "_rimuovi_nomi_area_orfani"),
-               ("_STILI_FINE_VOCE",), ns)
+               ("_STILI_FINE_VOCE", "_PREFISSO_IMPRONTA"), ns)
         cls.rimuovi_libretto = staticmethod(ns["_rimuovi_libretto"])
         cls.rimuovi_orfani = staticmethod(ns["_rimuovi_nomi_area_orfani"])
         cls.n = 0

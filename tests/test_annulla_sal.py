@@ -22,6 +22,7 @@ def _carica_core(registro, uf_find=None):
     ns = {
         "LeenoUtils": leeno_utils,
         "SheetUtils": MagicMock(),
+        "DocUtils": MagicMock(),
         "PL": MagicMock(),
         "LeenoSheetUtils": MagicMock(),
         "VALUE": 1, "STRING": 4, "FORMULA": 16, "DATETIME": 2, "HARDATTR": 32,
@@ -33,6 +34,7 @@ def _carica_core(registro, uf_find=None):
     if uf_find is not None:
         ns["SheetUtils"].uFindString.side_effect = uf_find
     ns["_STILI_FINE_VOCE"] = ("Comp End Attributo", "Comp End Attributo_R")
+    ns["_PREFISSO_IMPRONTA"] = "Impronta_Lib_"
     corpo = [_funzione(n) for n in ("_ultima_riga_voce", "_rimuovi_libretto", "_rimuovi_nomi_area_orfani", "_annulla_ultimo_sal_core")]
     exec(compile(ast.Module(body=corpo, type_ignores=[]), str(SRC), "exec"), ns)
     return ns["_annulla_ultimo_sal_core"]

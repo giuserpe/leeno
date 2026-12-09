@@ -2190,6 +2190,18 @@ def voce_breve():
         Dialogs.Exclamation(
             Title='Avviso!',
             Text="Risulta già registrato un SAL.\n\nIl foglio CONTABILITA non può essere modificato.")
+        try:
+            oSel = oDoc.getCurrentSelection()
+            try:
+                lrow = oSel.getRangeAddresses()[0].StartRow
+            except Exception:
+                lrow = oSel.getRangeAddress().StartRow
+            dati = LeenoComputo.datiVoceComputo(oActiveSheet, lrow)
+            if dati:
+                num, art, desc = dati[1][:3]
+                Dialogs.Info(Title=f'Voce {num}: {art}', Text=desc)
+        except Exception as _exc:
+            LeenoUtils.log_errore('voce_breve: descrizione voce corrente', _exc)
         return
 
     if ha_sal:

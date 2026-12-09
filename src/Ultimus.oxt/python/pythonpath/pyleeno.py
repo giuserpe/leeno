@@ -2187,9 +2187,9 @@ def voce_breve():
 
     ha_sal = oDoc.NamedRanges.hasByName("_Lib_1")
     if active_sheet_name == 'CONTABILITA' and ha_sal:
-        Dialogs.Exclamation(
-            Title='Avviso!',
-            Text="Risulta già registrato un SAL.\n\nIl foglio CONTABILITA non può essere modificato.")
+        # Dialogs.Exclamation(
+        #     Title='Avviso!',
+        #     Text="Risulta già registrato un SAL.\n\nIl foglio CONTABILITA non può essere modificato.")
         try:
             oSel = oDoc.getCurrentSelection()
             try:
@@ -2206,7 +2206,7 @@ def voce_breve():
                     if str(riga[0]).strip().casefold() == art.strip().casefold():
                         desc = str(riga[1])
                         break
-                Dialogs.Info(Title=f'Voce {num}: {art}', Text=desc)
+                Dialogs.Info(Title=f'Voce {num}: {art}', Text=f"AVVISO:\nRisulta già registrato un SAL.\n\nDESCRIZIONE:\n{desc}")
         except Exception as _exc:
             LeenoUtils.log_errore('voce_breve: descrizione voce corrente', _exc)
         return

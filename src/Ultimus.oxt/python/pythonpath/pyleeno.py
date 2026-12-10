@@ -5188,40 +5188,41 @@ def paste_smart():
     Incolla contenuti multi-riga creando automaticamente il numero
     necessario di righe di misurazione, rigenerando i parziali.
     """
+    oDoc = LeenoUtils.getDocument()
+    if not oDoc:
+        return
+    oSheet = oDoc.CurrentController.ActiveSheet
+    row1 = LeggiPosizioneCorrente()[1]
+
+    cell_style = oSheet.getCellByPosition(2, row1).CellStyle
+    cell_8_str = oSheet.getCellByPosition(8, row1).String
+
+    if not any(("comp 1" in cell_style, "Comp-Bianche in mezzo Descr" in cell_style, "Parziale" in cell_8_str)):
+        return
+
+    nr = count_clipboard_lines()
+    if nr == 0:
+        DLG.chi("Nessun dato di testo rilevato negli appunti.")
+        return
+
     with LeenoUtils.no_refresh_context():
-        oDoc = LeenoUtils.getDocument()
-        oSheet = oDoc.CurrentController.ActiveSheet
-        row1 = LeggiPosizioneCorrente()[1]
-
-        cell_style = oSheet.getCellByPosition(2, row1).CellStyle
-        cell_8_str = oSheet.getCellByPosition(8, row1).String
-
-        # STOP se almeno una delle due condizioni NON è soddisfatta
-        # Definisci condizioni chiare con nomi significativi
-
-
-        if any(["comp 1" in cell_style, "Comp-Bianche in mezzo Descr" in cell_style, "Parziale" in cell_8_str]):
-
-            # with LeenoUtils.DocumentRefreshContext(False):
-            LeenoUtils.memorizza_posizione(step=0)
-            nr = count_clipboard_lines()
-            if nr == 0:
-                DLG.chi("Nessun dato di testo rilevato negli appunti.")
-                return
-            Copia_riga_Ent()   # prima riga sempre
+        LeenoUtils.memorizza_posizione(step=0)
+        Copia_riga_Ent()   # prima riga sempre
+        LeenoUtils.ripristina_posizione()
+        row = LeggiPosizioneCorrente()[1]
+        row_vals = oSheet.getCellRangeByPosition(2, row, 8, row).getDataArray()[0]
+        if all(v == "" for v in row_vals):
+            if nr > 2:
+                Copia_riga_Ent(nr - 2)   # aggiungi le restanti
+        else:
+            row += 1
             if nr > 1:
                 Copia_riga_Ent(nr - 1)   # aggiungi le restanti
-            LeenoUtils.ripristina_posizione()
-            row = LeggiPosizioneCorrente()[1]
-            if not all(oSheet.getCellByPosition(c, row).Type.value == 'EMPTY' for c in range(2, 9)):
-                row += 1
-            _gotoCella(2, row)
-            paste_clip()
-            rigenera_parziali(False)
-    LeenoSheetUtils.adattaAltezzaRiga(oSheet, all=False)
-    # oDoc.CurrentController.select(oSheet.getCellRangeByPosition(1, 0, 1, fine))
 
-    return
+        _gotoCella(2, row)
+        paste_clip()
+        rigenera_parziali(False)
+        LeenoSheetUtils.adattaAltezzaRiga(oSheet, all=False)
 
 
 ########################################################################

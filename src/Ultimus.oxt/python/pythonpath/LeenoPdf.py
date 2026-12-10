@@ -668,3 +668,14 @@ def MENU_Pdf():
     else:
         Dialogs.Info(Title='Esportazione PDF',
                      Text='Esportazione completata: %d elaborati salvati in\n%s' % (len(lavori), destFolder))
+        import sys
+        import subprocess
+        try:
+            if sys.platform.startswith('win'):
+                subprocess.Popen(['explorer.exe', destFolder])
+            elif sys.platform == 'darwin':
+                subprocess.Popen(['open', destFolder])
+            else:
+                subprocess.Popen(['xdg-open', destFolder])
+        except Exception as _exc:
+            LeenoUtils.log_errore('LeenoPdf: apertura cartella', _exc)

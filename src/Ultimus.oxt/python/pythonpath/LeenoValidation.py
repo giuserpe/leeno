@@ -141,14 +141,40 @@ def _imposta_validazione_decimale_su_intervallo(
     oCellOrRange.Validation = val
 
 
-def applica_validazione_decimale():
+def applica_validazione_decimale_s5(oDoc):
+    '''
+    Allinea S5, il foglio da cui si copiano le nuove voci, al template corrente: convalida
+    decimale sulle celle di inserimento delle misure (colonne F:I della riga con stile
+    'comp 1-a PU', per COMPUTO/VARIANTE e CONTABILITA) e dei quantitativi dell'analisi di
+    prezzo (colonna E con stile 'An-lavoraz-input'). Serve ai file creati con template
+    precedenti, dove S5 e' privo di convalide. Idempotente.
+    Ritorna il numero di intervalli verificati.
+    '''
+    if not oDoc.Sheets.hasByName('S5'):
+        return 0
+    oSheet = oDoc.Sheets.getByName('S5')
+    ultima = SheetUtils.getLastUsedRow(oSheet)
+    verificati = 0
+    for col, col_fine, stile in ((5, 8, 'comp 1-a PU'), (4, 4, 'An-lavoraz-input')):
+        for riga in range(ultima + 1):
+            if oSheet.getCellByPosition(col, riga).CellStyle == stile:
+                _imposta_validazione_decimale_su_intervallo(
+                    oSheet.getCellRangeByPosition(col, riga, col_fine, riga),
+                    skip_se_gia_decimale=True)
+                verificati += 1
+    return verificati
+
+
+def applica_validazione_decimale(oSheet=None):
     """
     Applica validazione decimale alle colonne F, G, H, I con stile di cella che inizia con 'comp',
     oppure al foglio di Analisi di Prezzo alla colonna D con stile 'An-lavoraz-input'.
     Modalità batch: rileva blocchi contigui di celle per velocizzare l'operazione.
+    Senza argomenti elabora il foglio attivo, altrimenti il foglio indicato.
     """
     oDoc = LeenoUtils.getDocument()
-    oSheet = oDoc.CurrentController.getActiveSheet()
+    if oSheet is None:
+        oSheet = oDoc.CurrentController.getActiveSheet()
     lastrow = SheetUtils.getLastUsedRow(oSheet)
 
     if oSheet.Name == 'Analisi di Prezzo':

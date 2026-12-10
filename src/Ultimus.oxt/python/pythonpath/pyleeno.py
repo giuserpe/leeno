@@ -95,6 +95,7 @@ from undo_utils import with_undo, no_undo, MENU_undo, MENU_redo
 
 from LeenoValidation import (
     applica_validazione_decimale,
+    applica_validazione_decimale_s5,
     valida_cella,
     valida_numeri_decimale,
     # valida_numeri_decimale_diverso_da_0,
@@ -8917,6 +8918,13 @@ def autoexec_run(oDoc=None):
 
     adegua_tmpl()  # Aggiustamenti del template
 
+    # S5 e' la sorgente delle nuove voci: nei file creati con template precedenti manca la
+    # convalida decimale sulle celle di misura e di analisi (dopo adegua_tmpl, che puo' pulirla)
+    try:
+        applica_validazione_decimale_s5(oDoc)
+    except Exception as _exc:
+        LeenoUtils.log_errore('autoexec_run: convalida decimale S5', _exc)
+
     # Corregge il formato delle celle percentuali dell'anagrafica S2 (idempotente):
     # i SAL emessi prima della correzione con recupero a 0 vanno segnalati e verificati.
     # Un errore nella correzione o nell'avviso non deve interrompere l'apertura.
@@ -8958,7 +8966,7 @@ def autoexec_run(oDoc=None):
                 if nome != 'Analisi di Prezzo':
                     subst_str(' >(', ' ►(')
                 
-                applica_validazione_decimale()
+                applica_validazione_decimale(oSheets.getByName(nome))
             except Exception as e:
                 DLG.chi(f"ERROR: Fallita elaborazione del foglio '{nome}': {e}\n{traceback.format_exc()}")
 

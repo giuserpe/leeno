@@ -147,7 +147,9 @@ def applica_validazione_decimale_s5(oDoc):
     decimale sulle celle di inserimento delle misure (colonne F:I della riga con stile
     'comp 1-a PU', per COMPUTO/VARIANTE e CONTABILITA) e dei quantitativi dell'analisi di
     prezzo (colonna E con stile 'An-lavoraz-input'). Serve ai file creati con template
-    precedenti, dove S5 e' privo di convalide. Idempotente.
+    precedenti, dove S5 e' privo di convalide. Le celle 'An-lavoraz-input' devono restare
+    vuote: lo 0 inserito dai template precedenti viene tolto (valori diversi da 0, testi e
+    formule non si toccano), perche' le nuove analisi si copiano da S5. Idempotente.
     Ritorna il numero di intervalli verificati.
     '''
     if not oDoc.Sheets.hasByName('S5'):
@@ -162,6 +164,10 @@ def applica_validazione_decimale_s5(oDoc):
                     oSheet.getCellRangeByPosition(col, riga, col_fine, riga),
                     skip_se_gia_decimale=True)
                 verificati += 1
+                if stile == 'An-lavoraz-input':
+                    oCella = oSheet.getCellByPosition(col, riga)
+                    if oCella.Type.value == 'VALUE' and oCella.Value == 0:
+                        oCella.clearContents(1)  # solo il valore (VALUE)
     return verificati
 
 

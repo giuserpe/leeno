@@ -100,6 +100,38 @@ class TestValidazioneS5(unittest.TestCase):
                              if _convalida(s5, c, r)[0] != "ANY"}
             self.assertEqual(con_convalida, attese)
 
+    def test_s5_celle_di_analisi_restano_vuote(self):
+        """I template precedenti mettevano 0 nelle celle d'input dell'analisi: devono essere vuote."""
+        doc, ns, _u = self._doc()
+        s5 = doc.Sheets.getByName("S5")
+        righe = _righe_con_stile(s5, 4, STILE_ANALISI)
+        self.assertTrue(righe)
+        for r in righe:
+            self.assertEqual(s5.getCellByPosition(4, r).Type.value, "VALUE")  # file esistente: 0
+        s5.getCellByPosition(4, righe[0]).Value = 5  # un valore diverso da 0 non si tocca
+        for _giro in range(2):
+            ns["applica_validazione_decimale_s5"](doc)
+            self.assertEqual(s5.getCellByPosition(4, righe[0]).Value, 5)
+            for r in righe[1:]:
+                self.assertEqual(s5.getCellByPosition(4, r).Type.value, "EMPTY", r)
+                self.assertEqual(_convalida(s5, 4, r)[0], "DECIMAL", r)
+        riferimento = self.sessione.apri_copia(TEMPLATE, "template_vuote_%d" % self.n).Sheets.getByName("S5")
+        for r in righe[1:]:
+            self.assertEqual(riferimento.getCellByPosition(4, r).Type.value, "EMPTY", r)
+
+    def test_nuove_analisi_copiate_da_s5_hanno_le_celle_di_input_vuote(self):
+        doc, ns, ultima = self._doc()
+        ns["applica_validazione_decimale_s5"](doc)
+        s5 = doc.Sheets.getByName("S5")
+        an = doc.Sheets.getByName("Analisi di Prezzo")
+        riga = ultima(an) + 3
+        an.copyRange(an.getCellByPosition(0, riga).CellAddress,
+                     s5.getCellRangeByPosition(1, 108, 15, 130).RangeAddress)
+        nuove = [r for r in _righe_con_stile(an, 3, STILE_ANALISI) if r >= riga]
+        self.assertTrue(nuove)
+        for r in nuove:
+            self.assertEqual(an.getCellByPosition(3, r).Type.value, "EMPTY", r)
+
     def test_nuove_voci_copiate_da_s5_hanno_la_convalida(self):
         doc, ns, ultima = self._doc()
         ns["applica_validazione_decimale_s5"](doc)

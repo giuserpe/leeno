@@ -3049,9 +3049,9 @@ def scelta_viste_run():
 
         oDialog1.getControl('Dettaglio').State = cfg.read('Generale', 'dettaglio')
         # con un SAL registrato (_Lib_1) il dettaglio misure non si tocca
-        ha_sal = oDoc.NamedRanges.hasByName('_Lib_1')
-        if ha_sal:
-            oDialog1.getControl('Dettaglio').setEnable(False)
+        # ha_sal = oDoc.NamedRanges.hasByName('_Lib_1')
+        # if ha_sal:
+        #     oDialog1.getControl('Dettaglio').setEnable(False)
 
         if cfg.read('Generale', 'mostra_categorie') == 'True':
             oDialog1.getControl('mostra_categorie').State = 1
@@ -3092,14 +3092,14 @@ def scelta_viste_run():
         else:
             cfg.write('Contabilita', 'ricicla_da', 'VARIANTE')
 
-        if not ha_sal:
-            if oDialog1.getControl('Dettaglio').State == 0:
-                cfg.write('Generale', 'dettaglio', '0')
-                dettaglio_misure(0)
-            else:
-                cfg.write('Generale', 'dettaglio', '1')
-                dettaglio_misure(0)
-                dettaglio_misure(1)
+        # if not ha_sal:
+        if oDialog1.getControl('Dettaglio').State == 0:
+            cfg.write('Generale', 'dettaglio', '0')
+            dettaglio_misure(0)
+        else:
+            cfg.write('Generale', 'dettaglio', '1')
+            dettaglio_misure(0)
+            dettaglio_misure(1)
 
         if oDialog1.getControl('mostra_categorie').State == 1:
             cfg.write('Generale', 'mostra_categorie', 'True')

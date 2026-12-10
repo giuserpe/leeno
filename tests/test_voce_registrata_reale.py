@@ -297,6 +297,91 @@ class TestVoceRegistrataReale(unittest.TestCase):
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_4"))
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
 
+    def _carica_convalida(self, doc):
+        """Funzioni di convalida decimale e inserimento righe, agganciate al documento di prova."""
+        lu = MagicMock()
+        lu.getDocument.return_value = doc
+        su = MagicMock()
+
+        def ultima_riga(foglio):
+            cur = foglio.createCursor()
+            cur.gotoEndOfUsedArea(False)
+            return cur.RangeAddress.EndRow
+        su.getLastUsedRow.side_effect = ultima_riga
+        ns = {"uno": uno, "LeenoUtils": lu, "Dialogs": MagicMock(), "SheetUtils": su,
+              "UndoContext": MagicMock(), "_gotoCella": MagicMock()}
+        carica(PYTHONPATH_DIR / "LeenoValidation.py",
+               ("applica_validazione_decimale", "valida_numeri_decimale",
+                "_imposta_validazione_decimale_su_intervallo", "_try_unprotect_leeno_sheet",
+                "_raccolta_celle_validazione_esplicita", "_uno_condition_operator_greater_equal",
+                "_uno_validation_type_decimal", "_uno_validation_alert_stop"), (), ns)
+        carica(PYTHONPATH_DIR / "pyleeno.py", ("copia_riga_computo",), (), ns)
+        return ns, ultima_riga
+
+    def test_nuove_voci_ricevono_la_convalida_decimale_anche_con_i_sal_protetti(self):
+        """Nessuna interferenza tra protezione dei SAL e convalida decimale delle nuove voci."""
+        doc, sh_cont = self._doc()
+        conv, ultima_riga = self._carica_convalida(doc)
+        s5 = doc.Sheets.getByName("S5")
+        proteggi = self.ns["proteggi_misure_sal"]
+        proteggi(sh_cont, doc)
+        for nome in ("COMPUTO", "CONTABILITA"):
+            sh = doc.Sheets.getByName(nome)
+            riga = ultima_riga(sh) + 3
+            sh.copyRange(sh.getCellByPosition(0, riga).CellAddress,
+                         s5.getCellRangeByPosition(0, 22, 34, 26).RangeAddress)
+            doc.CurrentController.setActiveSheet(sh)
+            conv["applica_validazione_decimale"]()
+            proteggi(sh_cont, doc)  # stesso ordine di autoexec_run
+            for r in (riga + 2, riga + 3, riga + 4):
+                for col in range(5, 9):
+                    self.assertEqual(self._tipo(sh, col, r)[0], "DECIMAL", (nome, r, col))
+        # i SAL registrati restano protetti
+        _n, da, a = self.ns["intervalli_registrati"](sh_cont, doc)[0]
+        self.assertEqual(self._tipo(sh_cont, 6, (da + a) // 2)[0], "CUSTOM")
+
+    def test_nuove_righe_di_misura_ricevono_la_convalida_decimale(self):
+        doc, sh_cont = self._doc()
+        conv, _ultima = self._carica_convalida(doc)
+        self.ns["proteggi_misure_sal"](sh_cont, doc)
+        comp = doc.Sheets.getByName("COMPUTO")
+        doc.CurrentController.setActiveSheet(comp)
+        riga = next(r for r in range(5, 400) if comp.getCellByPosition(1, r).CellStyle in ("comp Art-EP", "comp Art-EP_R"))
+        conv["copia_riga_computo"](riga, 2)
+        for r in (riga + 1, riga + 2):
+            for col in range(5, 9):
+                self.assertEqual(self._tipo(comp, col, r)[0], "DECIMAL", (r, col))
+
+    def test_nuove_righe_di_misura_in_variante(self):
+        doc, sh_cont = self._doc()
+        conv, _ultima = self._carica_convalida(doc)
+        self.ns["proteggi_misure_sal"](sh_cont, doc)
+        doc.Sheets.copyByName("COMPUTO", "VARIANTE", doc.Sheets.getCount())
+        var = doc.Sheets.getByName("VARIANTE")
+        doc.CurrentController.setActiveSheet(var)
+        riga = next(r for r in range(5, 400) if var.getCellByPosition(1, r).CellStyle in ("comp Art-EP", "comp Art-EP_R"))
+        conv["copia_riga_computo"](riga, 2)
+        for r in (riga + 1, riga + 2):
+            for col in range(5, 9):
+                self.assertEqual(self._tipo(var, col, r)[0], "DECIMAL", (r, col))
+
+    def test_righe_inserite_sotto_l_ultima_voce_registrata(self):
+        """
+        Calc fa ereditare alle righe inserite gli attributi (convalida compresa) della riga sopra.
+        La copia dal template S5, con cui si crea una nuova voce, li azzera: la nuova voce non
+        resta bloccata dalla protezione del SAL precedente.
+        """
+        doc, sh = self._doc()
+        self.ns["proteggi_misure_sal"](sh, doc)
+        a = max(a for _n, _d, a in self.ns["intervalli_registrati"](sh, doc))
+        sh.Rows.insertByIndex(a + 1, 5)
+        self.assertEqual(self._tipo(sh, 6, a + 1)[0], "CUSTOM")  # ereditata
+        s5 = doc.Sheets.getByName("S5")
+        sh.copyRange(sh.getCellByPosition(0, a + 1).CellAddress, s5.getCellRangeByPosition(0, 22, 34, 26).RangeAddress)
+        for r in range(a + 1, a + 6):
+            for col in range(2, 9):
+                self.assertNotEqual(self._tipo(sh, col, r)[0], "CUSTOM", (r, col))
+
     def test_foglio_diverso_da_contabilita(self):
         doc, _sh = self._doc()
         computo = doc.Sheets.getByName("COMPUTO")

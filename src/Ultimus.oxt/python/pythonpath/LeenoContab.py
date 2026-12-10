@@ -440,10 +440,8 @@ def insertVoceContabilita(lrow=0, arg=1, cod=None):
             data = _leggi_data_misura(oSheet.getCellByPosition(1, n))
             break
     try:
-        if data:
-            _scrivi_data_misura(oSheet.getCellByPosition(1, sopra + 2), data)
-        else:
-            oSheet.getCellByPosition(1, sopra + 2).Value = 0.0
+        # senza una data precedente (0 = 30/12/1899) si annota la data odierna
+        _scrivi_data_misura(oSheet.getCellByPosition(1, sopra + 2), data or date.today())
     except Exception:
         oSheet.getCellByPosition(1, sopra + 2).Value = date.today().toordinal() - 693594
 

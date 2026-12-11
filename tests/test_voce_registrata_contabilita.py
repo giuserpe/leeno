@@ -104,10 +104,10 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.docutils = _DocUtilsFinto()
         self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                            "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "_formatta_importo", "_righe_tabella_sal", "registra_impronta_sal",
+                            "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo", "_righe_sal_alterati", "registra_impronta_sal",
                             "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
-                "_PREFISSO_IMPORTO", "_COL_IMPORTO"),
+                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO"),
                self.ns_contab)
         self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
@@ -244,6 +244,9 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
     def _sal_con_importi(self):
         # voci a righe 10 e 20 (fine voce); la riga 5 e' un subtotale di categoria, non va sommata
         importi = {5: 300.5, 10: 100.25, 20: 200.25}
+        # inizio voce finto: due righe sopra la riga di fine voce
+        self.mock_computo.circoscriveVoceComputo.side_effect = lambda sh, r: SimpleNamespace(
+            RangeAddress=SimpleNamespace(StartRow=r - 2, EndRow=r))
         oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {10, 20}, importi=importi)
         self._doc(doc)
         return oSheet, doc, importi
@@ -256,18 +259,32 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         oSheet, doc, importi = self._sal_con_importi()
         self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
         self.assertEqual(self.docutils.proprieta["Importo_Lib_1"], "300.50")
+        self.assertEqual(self.docutils.proprieta["ImportiVoci_Lib_1"], "100.25,200.25")
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
         importi[20] = 210.25  # stesse misure, importo diverso (es. prezzo)
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: []}, []))
 
-    def test_tabella_sal_incolonna_gli_importi_a_destra(self):
-        righe = self.ns_contab["_righe_tabella_sal"]([
-            ("2", "161.475,75", "161.585,75", "righe 390"),
-            ("10", "1.234.567,00", "-", "importo totale variato")])
+    def test_blocchi_sal_importo_originario_sopra_e_attuale_sotto(self):
+        righe = self.ns_contab["_righe_sal_alterati"]([
+            ("2", "161.475,75", "161.585,75", "righe 390", [("385", "1.000,00", "1.010,00")]),
+            ("10", "1.234.567,00", "-", "importi variati", [])])
         self.assertEqual(righe, [
-            "SAL    Originario       Attuale  Modifiche",
-            "  2    161.475,75    161.585,75  righe 390",
-            " 10  1.234.567,00             -  importo totale variato"])
+            "SAL 2: righe 390",
+            "  Originario    161.475,75",
+            "  Attuale       161.585,75",
+            "  Voce a riga 385",
+            "    Originario    1.000,00",
+            "    Attuale       1.010,00",
+            "",
+            "SAL 10: importi variati",
+            "  Originario  1.234.567,00",
+            "  Attuale                -"])
+
+    def test_blocchi_sal_elenca_al_massimo_cinque_voci(self):
+        variate = [(str(r), "1,00", "2,00") for r in range(1, 8)]
+        righe = self.ns_contab["_righe_sal_alterati"]([("1", "10,00", "20,00", "importi variati", variate)])
+        self.assertEqual(sum(r.startswith("  Voce a riga") for r in righe), 5)
+        self.assertEqual(righe[-1], "  ... e altre 2 voci")
 
     def test_formatta_importo_in_formato_italiano(self):
         f = self.ns_contab["_formatta_importo"]
@@ -277,9 +294,33 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         oSheet, doc, importi = self._sal_con_importi()
         self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
         del self.docutils.proprieta["Importo_Lib_1"]
+        del self.docutils.proprieta["ImportiVoci_Lib_1"]
         importi[20] = 999.0
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
         self.assertEqual(self.docutils.proprieta["Importo_Lib_1"], "1099.25")
+        self.assertEqual(self.docutils.proprieta["ImportiVoci_Lib_1"], "100.25,999.00")
+
+    def test_importi_compensati_tra_due_voci_sono_rilevati(self):
+        # totale invariato, voci diverse: solo l'importo per voce lo rivela
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        importi[10] += 5
+        importi[20] -= 5
+        self.assertEqual(self.ns_contab["_importo_sal"](oSheet, 4, 30), "300.50")
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: []}, []))
+        self.assertEqual(self.ns_contab["_voci_con_importo_variato"](oSheet, doc, 1, 4, 30),
+                         [(9, "100.25", "105.25"), (19, "200.25", "195.25")])
+
+    def test_importi_voci_includono_le_voci_a_importo_zero(self):
+        oSheet, _doc, importi = self._sal_con_importi()
+        importi[20] = 0.0
+        self.assertEqual(self.ns_contab["_importi_voci"](oSheet, 4, 30), [(10, 100.25), (20, 0.0)])
+
+    def test_voci_variate_none_se_cambia_il_numero_di_voci(self):
+        oSheet, doc, _importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.docutils.proprieta["ImportiVoci_Lib_1"] = "100.25"
+        self.assertIsNone(self.ns_contab["_voci_con_importo_variato"](oSheet, doc, 1, 4, 30))
 
     def test_controlla_importo_variato_segnala_e_accettando_aggiorna(self):
         oSheet, doc, importi = self._sal_con_importi()
@@ -289,8 +330,8 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: []})
         chiamata = self.mock_dialogs.YesNoDialog.call_args[1]
         self.assertEqual(chiamata["FontName"], "Liberation Mono")
-        self.assertIn("SAL  Originario     Attuale  Modifiche\n"
-                      "  1      300,50      201,25  importo totale variato", chiamata["Text"])
+        self.assertIn("SAL 1: importi variati\n  Originario    300,50\n  Attuale       201,25\n"
+                      "  Voce a riga 9\n    Originario  100,25\n    Attuale       1,00", chiamata["Text"])
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
 
     def test_controlla_senza_alterazioni_non_mostra_dialoghi(self):
@@ -305,7 +346,8 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         contenuti[10] = ("modificata", "", "", "", "", "", "")
         self.mock_dialogs.YesNoDialog.return_value = 1
         self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: [11]})
-        self.assertIn("  1        0,00        0,00  righe 11", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
+        self.assertIn("SAL 1: righe 11\n  Originario  0,00\n  Attuale     0,00",
+                      self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
 
     def test_controlla_rifiuta_mantiene_l_allarme(self):

@@ -123,6 +123,7 @@ _COL_MISURE = (2, 8)  # colonne C:I delle righe di misura
 _TITOLO_PROTEZIONE = 'Voce registrata'
 _PREFISSO_IMPRONTA = 'Impronta_Lib_'
 _PREFISSO_IMPORTO = 'Importo_Lib_'
+_PREFISSO_IMPORTI_VOCI = 'ImportiVoci_Lib_'
 _COL_IMPORTO = 15  # colonna P: importo della voce, sulla riga di fine voce
 
 
@@ -229,19 +230,50 @@ def _impronte_righe(oSheet, da, a):
     return [format(zlib.crc32('\x1f'.join(str(c) for c in riga).encode('utf-8')), '08x') for riga in dati]
 
 
-def _importo_sal(oSheet, da, a):
+def _fmt2(valore):
+    '''Importo con 2 decimali, come salvato nel documento (mai '-0.00').'''
+    return '%.2f' % (round(valore, 2) + 0.0)
+
+
+def _importi_voci(oSheet, da, a):
     '''
-    Importo totale (stringa con 2 decimali) delle voci del libretto da..a: somma della
-    colonna P sulle sole righe di fine voce. Una lettura di colonna; lo stile si legge
-    solo per le righe con un valore (i subtotali di categoria non vanno sommati).
+    Importi delle voci del libretto da..a: [(riga di fine voce, importo)], dalla colonna P.
+    Una sola lettura di colonna; lo stile si legge solo per le celle numeriche (i subtotali
+    di categoria non sono voci). Piu' veloce di circoscriveVoceComputo su ogni voce, che
+    legge lo stile riga per riga (misurato: circa 17 volte piu' lento).
     '''
     valori = oSheet.getCellRangeByPosition(_COL_IMPORTO, da, _COL_IMPORTO, a).getDataArray()
-    totale = 0.0
-    for i, riga in enumerate(valori):
-        v = riga[0]
-        if isinstance(v, float) and v and oSheet.getCellByPosition(0, da + i).CellStyle in _STILI_FINE_VOCE:
-            totale += v
-    return '%.2f' % (totale + 0.0)
+    return [(da + i, riga[0]) for i, riga in enumerate(valori)
+            if isinstance(riga[0], float)
+            and oSheet.getCellByPosition(0, da + i).CellStyle in _STILI_FINE_VOCE]
+
+
+def _importo_sal(oSheet, da, a):
+    '''Importo totale (stringa con 2 decimali) delle voci del libretto da..a.'''
+    return _fmt2(sum(v for _riga, v in _importi_voci(oSheet, da, a)))
+
+
+def _voci_con_importo_variato(oSheet, oDoc, sal, da, a):
+    '''
+    Voci del SAL il cui importo e' diverso da quello salvato: [(riga di inizio voce
+    1-based, originario, attuale)]. None se il numero di voci e' cambiato (non confrontabili),
+    [] se manca l'importo per voce salvato. circoscriveVoceComputo serve solo per
+    trovare l'inizio delle (poche) voci variate.
+    '''
+    salvati = DocUtils.getDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTI_VOCI + str(sal))
+    if salvati is None:
+        return []
+    salvati = salvati.split(',') if salvati else []
+    voci = _importi_voci(oSheet, da, a)
+    if len(salvati) != len(voci):
+        return None
+    variate = []
+    for (riga, importo), originario in zip(voci, salvati):
+        if _fmt2(importo) != originario:
+            voce = LeenoComputo.circoscriveVoceComputo(oSheet, riga)
+            inizio = voce.RangeAddress.StartRow if voce is not None else riga
+            variate.append((inizio + 1, originario, _fmt2(importo)))
+    return variate
 
 
 def registra_impronta_sal(oSheet, oDoc, nSal):
@@ -253,40 +285,51 @@ def registra_impronta_sal(oSheet, oDoc, nSal):
         if sal == nSal:
             DocUtils.setDocUserDefinedAttribute(
                 oDoc, _PREFISSO_IMPRONTA + str(sal), ','.join(_impronte_righe(oSheet, da, a)))
+            voci = _importi_voci(oSheet, da, a)
             DocUtils.setDocUserDefinedAttribute(
-                oDoc, _PREFISSO_IMPORTO + str(sal), _importo_sal(oSheet, da, a))
+                oDoc, _PREFISSO_IMPORTO + str(sal), _fmt2(sum(v for _riga, v in voci)))
+            DocUtils.setDocUserDefinedAttribute(
+                oDoc, _PREFISSO_IMPORTI_VOCI + str(sal), ','.join(_fmt2(v) for _riga, v in voci))
 
 
 def verifica_impronte_sal(oSheet, oDoc):
     '''
-    Confronta le misure (C:I) e l'importo totale dei SAL registrati con quanto salvato alla
-    registrazione. Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based modificate],
-    None se righe aggiunte o eliminate, [] se cambia solo l'importo totale}; nuovi = SAL senza
-    impronta (documenti precedenti), a cui viene salvata quella attuale. Un SAL con impronta ma
-    senza importo salvato riceve l'importo attuale, senza allarme. Non modifica le misure.
+    Confronta le misure (C:I) e gli importi (totale e per voce) dei SAL registrati con quanto
+    salvato alla registrazione. Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based
+    modificate], None se righe aggiunte o eliminate, [] se cambiano solo gli importi}; nuovi =
+    SAL senza impronta (documenti precedenti), a cui viene salvata quella attuale. Un SAL con
+    impronta ma senza importi salvati riceve quelli attuali, senza allarme. Non modifica le misure.
     '''
     alterati, nuovi = {}, []
     for sal, da, a in intervalli_registrati(oSheet, oDoc):
         attuali = _impronte_righe(oSheet, da, a)
-        importo = _importo_sal(oSheet, da, a)
+        voci = _importi_voci(oSheet, da, a)
+        importo = _fmt2(sum(v for _riga, v in voci))
+        importi_voci = ','.join(_fmt2(v) for _riga, v in voci)
         nome = _PREFISSO_IMPRONTA + str(sal)
         nome_importo = _PREFISSO_IMPORTO + str(sal)
+        nome_voci = _PREFISSO_IMPORTI_VOCI + str(sal)
         salvate = DocUtils.getDocUserDefinedAttribute(oDoc, nome)
         if salvate is None:
             DocUtils.setDocUserDefinedAttribute(oDoc, nome, ','.join(attuali))
             DocUtils.setDocUserDefinedAttribute(oDoc, nome_importo, importo)
+            DocUtils.setDocUserDefinedAttribute(oDoc, nome_voci, importi_voci)
             nuovi.append(sal)
             continue
         importo_salvato = DocUtils.getDocUserDefinedAttribute(oDoc, nome_importo)
         if importo_salvato is None:
             DocUtils.setDocUserDefinedAttribute(oDoc, nome_importo, importo)
             importo_salvato = importo
+        voci_salvate = DocUtils.getDocUserDefinedAttribute(oDoc, nome_voci)
+        if voci_salvate is None:
+            DocUtils.setDocUserDefinedAttribute(oDoc, nome_voci, importi_voci)
+            voci_salvate = importi_voci
         salvate = salvate.split(',')
         if len(salvate) != len(attuali):
             alterati[sal] = None
         else:
             diverse = [da + i + 1 for i, (x, y) in enumerate(zip(salvate, attuali)) if x != y]
-            if diverse or importo != importo_salvato:
+            if diverse or importo != importo_salvato or importi_voci != voci_salvate:
                 alterati[sal] = diverse
     return alterati, nuovi
 
@@ -296,14 +339,32 @@ def _formatta_importo(testo):
     return f"{float(testo):,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-def _righe_tabella_sal(voci):
+_MAX_VOCI_ELENCATE = 5
+
+
+def _righe_sal_alterati(voci):
     '''
-    Righe di testo a larghezza fissa (per un carattere monospazio) con gli importi
-    incolonnati a destra. voci: [(SAL, importo originario, importo attuale, modifiche)].
+    Righe di testo a larghezza fissa (per un carattere monospazio): per ogni SAL le
+    modifiche e, una sotto l'altra, gli importi originario e attuale; sotto, le prime
+    voci con importo variato (stesso schema, rientrato). Cifre allineate a destra in tutti
+    i blocchi. voci: [(SAL, originario, attuale, modifiche, [(riga, originario, attuale)])].
     '''
-    larg = max([len(v[1]) for v in voci] + [len(v[2]) for v in voci] + [len('Originario')])
-    righe = [f"{'SAL':>3}  {'Originario':>{larg}}  {'Attuale':>{larg}}  Modifiche"]
-    righe += [f"{sal:>3}  {orig:>{larg}}  {att:>{larg}}  {dettaglio}" for sal, orig, att, dettaglio in voci]
+    larg = max(len(v[i]) for v in voci for i in (1, 2))
+    larg_voci = max([len(x) for v in voci for var in v[4] for x in var[1:3]] + [0])
+    fine = max(14 + larg, 16 + larg_voci)
+    righe = []
+    for sal, originario, attuale, dettaglio, variate in voci:
+        if righe:
+            righe.append('')
+        righe += [f"SAL {sal}: {dettaglio}",
+                  f"  Originario  {originario:>{fine - 14}}",
+                  f"  Attuale     {attuale:>{fine - 14}}"]
+        for riga, v_orig, v_att in variate[:_MAX_VOCI_ELENCATE]:
+            righe += [f"  Voce a riga {riga}",
+                      f"    Originario  {v_orig:>{fine - 16}}",
+                      f"    Attuale     {v_att:>{fine - 16}}"]
+        if len(variate) > _MAX_VOCI_ELENCATE:
+            righe.append(f"  ... e altre {len(variate) - _MAX_VOCI_ELENCATE} voci")
     return righe
 
 
@@ -327,12 +388,16 @@ def controlla_sal_registrati(oSheet, oDoc):
         elif diverse:
             dettaglio = "righe " + ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
         else:
-            dettaglio = "importo totale variato"
-        voci.append((str(sal), originario, attuale, dettaglio))
+            dettaglio = "importi variati"
+        variate = []
+        if sal in intervalli:
+            variate = _voci_con_importo_variato(oSheet, oDoc, sal, *intervalli[sal]) or []
+        variate = [(r, _formatta_importo(o), _formatta_importo(n)) for r, o, n in variate]
+        voci.append((str(sal), originario, attuale, dettaglio, variate))
     accetta = Dialogs.YesNoDialog(
         Title="ATTENZIONE! SAL registrato modificato",
         Text="Le misure di SAL già registrati risultano modificate dopo la registrazione:\n\n"
-             + "\n".join(_righe_tabella_sal(voci))
+             + "\n".join(_righe_sal_alterati(voci))
              + "\n\nVuoi accettare le modifiche e aggiornare l'impronta di controllo?",
         FontName="Liberation Mono")
     if accetta == 1:
@@ -995,6 +1060,7 @@ def _rimuovi_libretto(oDoc, nSal):
     try:
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPRONTA + str(nSal))
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(nSal))
+        DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTI_VOCI + str(nSal))
     except Exception as _exc:
         LeenoUtils.log_errore('_rimuovi_libretto: impronta %s' % nome, _exc)
     return daRiga

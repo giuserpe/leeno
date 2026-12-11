@@ -13,6 +13,7 @@ import re
 import unittest
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import uno
@@ -78,10 +79,14 @@ class TestVoceRegistrataReale(unittest.TestCase):
               "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "_formatta_importo", "registra_impronta_sal", "verifica_impronte_sal",
+                "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo",
+                "_righe_sal_alterati", "registra_impronta_sal", "verifica_impronte_sal",
                 "controlla_sal_registrati", "_rimuovi_libretto"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
-                "_PREFISSO_IMPORTO", "_COL_IMPORTO"), ns)
+                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO"), ns)
+        ns_computo = {}
+        carica(PYTHONPATH_DIR / "LeenoComputo.py", ("circoscriveVoceComputo",), (), ns_computo)
+        ns["LeenoComputo"] = SimpleNamespace(circoscriveVoceComputo=ns_computo["circoscriveVoceComputo"])
         cls.ns = ns
         cls.n = 0
 
@@ -284,8 +289,30 @@ class TestVoceRegistrataReale(unittest.TestCase):
         formula = cella.Formula
         cella.Value = cella.Value + 100       # sovrascrive l'importo con un valore
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({2: []}, []))
+        variate = self.ns["_voci_con_importo_variato"](sh, doc, 2, da, a)
+        self.assertEqual(len(variate), 1)
+        inizio, originario, attuale = variate[0]
+        self.assertIn(sh.getCellByPosition(0, inizio - 1).CellStyle, INIZIO_VOCE)
+        self.assertEqual(round(float(attuale) - float(originario), 2), 100.0)
         cella.Formula = formula
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_avviso_mostra_importi_originario_e_attuale_della_voce_variata(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        da, a = [(d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 2][0]
+        fine = next(r for r in range(a, da - 1, -1) if sh.getCellByPosition(0, r).CellStyle in FINE_VOCE)
+        cella = sh.getCellByPosition(15, fine)
+        cella.Value = cella.Value + 100
+        self.dialogs.YesNoDialog.reset_mock()
+        self.dialogs.YesNoDialog.return_value = 0
+        self.ns["controlla_sal_registrati"](sh, doc)
+        chiamata = self.dialogs.YesNoDialog.call_args[1]
+        self.assertEqual(chiamata["FontName"], "Liberation Mono")
+        testo = chiamata["Text"]
+        self.assertIn("SAL 2: importi variati\n  Originario ", testo)
+        self.assertIn("  Voce a riga ", testo)
+        self.assertEqual(testo.count("Originario"), 2)
 
     def test_prezzo_elenco_prezzi_varia_solo_l_importo_non_le_misure(self):
         doc, sh = self._doc()
@@ -323,9 +350,11 @@ class TestVoceRegistrataReale(unittest.TestCase):
         self._registra_tutti(doc, sh)
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Importo_Lib_5"))
+        self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "ImportiVoci_Lib_5"))
         self.ns["_rimuovi_libretto"](doc, "5")
         self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
         self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "Importo_Lib_5"))
+        self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "ImportiVoci_Lib_5"))
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_4"))
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
 

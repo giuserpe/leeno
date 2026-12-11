@@ -42,7 +42,7 @@ class _DocUtilsFinto:
         self.proprieta.pop(nome, None)
 
 
-def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CONTAB, contenuti=None):
+def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CONTAB, contenuti=None, importi=None):
     """
     Foglio e documento finti. aree: {nome area: (indice foglio, riga inizio, riga fine)};
     righe_fine_voce: righe con lo stile di fine voce (le altre hanno uno stile qualsiasi).
@@ -62,10 +62,12 @@ def _scenario(aree, righe_fine_voce, nome_foglio="CONTABILITA", foglio=FOGLIO_CO
     range_creati = []
 
     contenuti = {} if contenuti is None else contenuti
+    importi = {} if importi is None else importi
 
     def intervallo(c0, r0, c1, r1):
         r = SimpleNamespace(Validation=MagicMock(), coord=(c0, r0, c1, r1),
-                            getFormulaArray=lambda: tuple(contenuti.get(i, ("",) * 7) for i in range(r0, r1 + 1)))
+                            getFormulaArray=lambda: tuple(contenuti.get(i, ("",) * 7) for i in range(r0, r1 + 1)),
+                            getDataArray=lambda: tuple((importi.get(i, ""),) for i in range(r0, r1 + 1)))
         range_creati.append(r)
         return r
 
@@ -102,9 +104,10 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.docutils = _DocUtilsFinto()
         self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                            "proteggi_misure_sal", "_impronte_righe", "registra_impronta_sal",
+                            "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "registra_impronta_sal",
                             "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA"),
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
+                "_PREFISSO_IMPORTO", "_COL_IMPORTO"),
                self.ns_contab)
         self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
@@ -236,6 +239,42 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
     def test_impronta_assente_viene_creata_senza_allarmi(self):
         oSheet, doc, _c = self._sal_con_misure()
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, [1]))
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+
+    def _sal_con_importi(self):
+        # voci a righe 10 e 20 (fine voce); la riga 5 e' un subtotale di categoria, non va sommata
+        importi = {5: 300.5, 10: 100.25, 20: 200.25}
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {10, 20}, importi=importi)
+        self._doc(doc)
+        return oSheet, doc, importi
+
+    def test_importo_sal_somma_solo_le_righe_di_fine_voce(self):
+        oSheet, _doc, _i = self._sal_con_importi()
+        self.assertEqual(self.ns_contab["_importo_sal"](oSheet, 4, 20), "300.50")
+
+    def test_impronta_registra_e_rileva_variazione_dell_importo_totale(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.assertEqual(self.docutils.proprieta["Importo_Lib_1"], "300.50")
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+        importi[20] = 210.25  # stesse misure, importo diverso (es. prezzo)
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: []}, []))
+
+    def test_importo_assente_in_documento_precedente_non_da_allarme(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        del self.docutils.proprieta["Importo_Lib_1"]
+        importi[20] = 999.0
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+        self.assertEqual(self.docutils.proprieta["Importo_Lib_1"], "1099.25")
+
+    def test_controlla_importo_variato_segnala_e_accettando_aggiorna(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        importi[10] = 1.0
+        self.mock_dialogs.YesNoDialog.return_value = 1
+        self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: []})
+        self.assertIn("SAL 1: importo totale variato", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
 
     def test_controlla_senza_alterazioni_non_mostra_dialoghi(self):

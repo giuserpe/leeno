@@ -78,9 +78,10 @@ class TestVoceRegistrataReale(unittest.TestCase):
               "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                "proteggi_misure_sal", "_impronte_righe", "registra_impronta_sal", "verifica_impronte_sal",
+                "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "registra_impronta_sal", "verifica_impronte_sal",
                 "controlla_sal_registrati", "_rimuovi_libretto"),
-               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA"), ns)
+               ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
+                "_PREFISSO_IMPORTO", "_COL_IMPORTO"), ns)
         cls.ns = ns
         cls.n = 0
 
@@ -257,19 +258,48 @@ class TestVoceRegistrataReale(unittest.TestCase):
         vecchio = cella.Value
         cella.Value = vecchio + 1          # digitazione / incolla
         alterati, _ = self.ns["verifica_impronte_sal"](sh, doc)
-        self.assertEqual(alterati, {2: [riga + 1]})
+        # le righe alterate sono solo del SAL 2; i SAL successivi possono variare solo nell'importo totale
+        self.assertEqual({n: v for n, v in alterati.items() if v}, {2: [riga + 1]})
+        self.assertTrue(all(v == [] for n, v in alterati.items() if n != 2))
         cella.Value = vecchio              # ripristino: torna integro
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
         cella.clearContents(1 + 4 + 16)    # Canc
-        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc)[0], {2: [riga + 1]})
+        alterati, _ = self.ns["verifica_impronte_sal"](sh, doc)
+        self.assertEqual({n: v for n, v in alterati.items() if v}, {2: [riga + 1]})
 
-    def test_impronta_ignora_prezzo_elenco_prezzi_e_celle_fuori_da_c_i(self):
+    def test_importo_sal_coincide_con_il_totale_del_libretto(self):
+        doc, sh = self._doc()
+        for nSal, da, a in self.ns["intervalli_registrati"](sh, doc):
+            area = self._aree(doc)["_Lib_%d" % nSal]
+            totale = next(sh.getCellByPosition(15, r).Value for r in range(area.StartRow, area.EndRow + 1)
+                          if sh.getCellByPosition(0, r).CellStyle == "Livello-0-scritta")
+            self.assertEqual(self.ns["_importo_sal"](sh, da, a), "%.2f" % totale, "SAL %d" % nSal)
+
+    def test_impronta_rileva_variazione_dell_importo_con_misure_invariate(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        da, a = [(d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 2][0]
+        fine = next(r for r in range(a, da - 1, -1) if sh.getCellByPosition(0, r).CellStyle in FINE_VOCE)
+        cella = sh.getCellByPosition(15, fine)
+        formula = cella.Formula
+        cella.Value = cella.Value + 100       # sovrascrive l'importo con un valore
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({2: []}, []))
+        cella.Formula = formula
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_prezzo_elenco_prezzi_varia_solo_l_importo_non_le_misure(self):
         doc, sh = self._doc()
         self._registra_tutti(doc, sh)
         ep = doc.Sheets.getByName("Elenco Prezzi")
         riga_ep = next(r for r in range(3, 200) if ep.getCellByPosition(0, r).String
                        and ep.getCellByPosition(4, r).Type.value == "VALUE")
         ep.getCellByPosition(4, riga_ep).Value = ep.getCellByPosition(4, riga_ep).Value + 10
+        alterati, _ = self.ns["verifica_impronte_sal"](sh, doc)
+        self.assertTrue(all(v == [] for v in alterati.values()), alterati)
+
+    def test_impronta_ignora_celle_fuori_da_c_i(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
         da, a = [(d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 1][0]
         sh.getCellByPosition(9, da + 3).String = "fuori da C:I"      # colonna J
         sh.getCellByPosition(1, da + 3).String = "fuori da C:I"      # colonna B
@@ -292,8 +322,10 @@ class TestVoceRegistrataReale(unittest.TestCase):
         doc, sh = self._doc()
         self._registra_tutti(doc, sh)
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
+        self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Importo_Lib_5"))
         self.ns["_rimuovi_libretto"](doc, "5")
         self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_5"))
+        self.assertIsNone(self.docutils.getDocUserDefinedAttribute(doc, "Importo_Lib_5"))
         self.assertIsNotNone(self.docutils.getDocUserDefinedAttribute(doc, "Impronta_Lib_4"))
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
 

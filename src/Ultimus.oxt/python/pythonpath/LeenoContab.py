@@ -122,6 +122,8 @@ _RE_NOME_LIB = re.compile(r'_Lib_(\d+)')
 _COL_MISURE = (2, 8)  # colonne C:I delle righe di misura
 _TITOLO_PROTEZIONE = 'Voce registrata'
 _PREFISSO_IMPRONTA = 'Impronta_Lib_'
+_PREFISSO_IMPORTO = 'Importo_Lib_'
+_COL_IMPORTO = 15  # colonna P: importo della voce, sulla riga di fine voce
 
 
 def _ultima_riga_voce(oSheet, daRiga, aRiga):
@@ -227,39 +229,64 @@ def _impronte_righe(oSheet, da, a):
     return [format(zlib.crc32('\x1f'.join(str(c) for c in riga).encode('utf-8')), '08x') for riga in dati]
 
 
+def _importo_sal(oSheet, da, a):
+    '''
+    Importo totale (stringa con 2 decimali) delle voci del libretto da..a: somma della
+    colonna P sulle sole righe di fine voce. Una lettura di colonna; lo stile si legge
+    solo per le righe con un valore (i subtotali di categoria non vanno sommati).
+    '''
+    valori = oSheet.getCellRangeByPosition(_COL_IMPORTO, da, _COL_IMPORTO, a).getDataArray()
+    totale = 0.0
+    for i, riga in enumerate(valori):
+        v = riga[0]
+        if isinstance(v, float) and v and oSheet.getCellByPosition(0, da + i).CellStyle in _STILI_FINE_VOCE:
+            totale += v
+    return '%.2f' % (totale + 0.0)
+
+
 def registra_impronta_sal(oSheet, oDoc, nSal):
     '''
     Salva nel documento l'impronta delle misure (C:I) del SAL nSal: un crc32 per riga,
-    calcolato su formule e testi (non sui valori, quindi non dipende da prezzi e ricalcoli).
+    calcolato su formule e testi, e l'importo totale del SAL (vedi _importo_sal).
     '''
     for sal, da, a in intervalli_registrati(oSheet, oDoc):
         if sal == nSal:
             DocUtils.setDocUserDefinedAttribute(
                 oDoc, _PREFISSO_IMPRONTA + str(sal), ','.join(_impronte_righe(oSheet, da, a)))
+            DocUtils.setDocUserDefinedAttribute(
+                oDoc, _PREFISSO_IMPORTO + str(sal), _importo_sal(oSheet, da, a))
 
 
 def verifica_impronte_sal(oSheet, oDoc):
     '''
-    Confronta le misure (C:I) dei SAL registrati con l'impronta salvata alla registrazione.
-    Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based modificate] oppure None se
-    righe aggiunte o eliminate}; nuovi = SAL senza impronta (documenti precedenti), a cui
-    viene salvata quella attuale. Non modifica le misure.
+    Confronta le misure (C:I) e l'importo totale dei SAL registrati con quanto salvato alla
+    registrazione. Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based modificate],
+    None se righe aggiunte o eliminate, [] se cambia solo l'importo totale}; nuovi = SAL senza
+    impronta (documenti precedenti), a cui viene salvata quella attuale. Un SAL con impronta ma
+    senza importo salvato riceve l'importo attuale, senza allarme. Non modifica le misure.
     '''
     alterati, nuovi = {}, []
     for sal, da, a in intervalli_registrati(oSheet, oDoc):
         attuali = _impronte_righe(oSheet, da, a)
+        importo = _importo_sal(oSheet, da, a)
         nome = _PREFISSO_IMPRONTA + str(sal)
+        nome_importo = _PREFISSO_IMPORTO + str(sal)
         salvate = DocUtils.getDocUserDefinedAttribute(oDoc, nome)
         if salvate is None:
             DocUtils.setDocUserDefinedAttribute(oDoc, nome, ','.join(attuali))
+            DocUtils.setDocUserDefinedAttribute(oDoc, nome_importo, importo)
             nuovi.append(sal)
             continue
+        importo_salvato = DocUtils.getDocUserDefinedAttribute(oDoc, nome_importo)
+        if importo_salvato is None:
+            DocUtils.setDocUserDefinedAttribute(oDoc, nome_importo, importo)
+            importo_salvato = importo
         salvate = salvate.split(',')
         if len(salvate) != len(attuali):
             alterati[sal] = None
         else:
             diverse = [da + i + 1 for i, (x, y) in enumerate(zip(salvate, attuali)) if x != y]
-            if diverse:
+            if diverse or importo != importo_salvato:
                 alterati[sal] = diverse
     return alterati, nuovi
 
@@ -277,6 +304,8 @@ def controlla_sal_registrati(oSheet, oDoc):
     for sal, diverse in sorted(alterati.items()):
         if diverse is None:
             righe.append(f"SAL {sal}: righe aggiunte o eliminate")
+        elif not diverse:
+            righe.append(f"SAL {sal}: importo totale variato")
         else:
             elenco = ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
             righe.append(f"SAL {sal}: righe {elenco}")
@@ -944,6 +973,7 @@ def _rimuovi_libretto(oDoc, nSal):
     oSheet.setPrintAreas(())
     try:
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPRONTA + str(nSal))
+        DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(nSal))
     except Exception as _exc:
         LeenoUtils.log_errore('_rimuovi_libretto: impronta %s' % nome, _exc)
     return daRiga

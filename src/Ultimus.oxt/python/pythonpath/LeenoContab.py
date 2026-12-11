@@ -296,6 +296,17 @@ def _formatta_importo(testo):
     return f"{float(testo):,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
+def _righe_tabella_sal(voci):
+    '''
+    Righe di testo a larghezza fissa (per un carattere monospazio) con gli importi
+    incolonnati a destra. voci: [(SAL, importo originario, importo attuale, modifiche)].
+    '''
+    larg = max([len(v[1]) for v in voci] + [len(v[2]) for v in voci] + [len('Originario')])
+    righe = [f"{'SAL':>3}  {'Originario':>{larg}}  {'Attuale':>{larg}}  Modifiche"]
+    righe += [f"{sal:>3}  {orig:>{larg}}  {att:>{larg}}  {dettaglio}" for sal, orig, att, dettaglio in voci]
+    return righe
+
+
 def controlla_sal_registrati(oSheet, oDoc):
     '''
     Avvisa se le misure dei SAL registrati risultano modificate dopo la registrazione
@@ -306,30 +317,24 @@ def controlla_sal_registrati(oSheet, oDoc):
     if not alterati:
         return alterati
     intervalli = {sal: (da, a) for sal, da, a in intervalli_registrati(oSheet, oDoc)}
-    righe = []
+    voci = []
     for sal, diverse in sorted(alterati.items()):
         originario = DocUtils.getDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(sal))
-        importi = ''
-        if originario is not None and sal in intervalli:
-            importi = (f"importo originario {_formatta_importo(originario)}\n"
-                       f"attuale {_formatta_importo(_importo_sal(oSheet, *intervalli[sal]))}")
+        originario = _formatta_importo(originario) if originario is not None else '-'
+        attuale = _formatta_importo(_importo_sal(oSheet, *intervalli[sal])) if sal in intervalli else '-'
         if diverse is None:
             dettaglio = "righe aggiunte o eliminate"
         elif diverse:
             dettaglio = "righe " + ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
         else:
             dettaglio = "importo totale variato"
-        if not importi:
-            righe.append(f"SAL {sal}: {dettaglio}")
-        elif diverse == []:
-            righe.append(f"SAL {sal}: {dettaglio}, {importi}")
-        else:
-            righe.append(f"SAL {sal}: {dettaglio} \n({importi})")
+        voci.append((str(sal), originario, attuale, dettaglio))
     accetta = Dialogs.YesNoDialog(
         Title="ATTENZIONE! SAL registrato modificato",
         Text="Le misure di SAL già registrati risultano modificate dopo la registrazione:\n\n"
-             + "\n".join(righe)
-             + "\n\nVuoi accettare le modifiche e aggiornare l'impronta di controllo?")
+             + "\n".join(_righe_tabella_sal(voci))
+             + "\n\nVuoi accettare le modifiche e aggiornare l'impronta di controllo?",
+        FontName="Liberation Mono")
     if accetta == 1:
         for sal in alterati:
             registra_impronta_sal(oSheet, oDoc, sal)

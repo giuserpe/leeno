@@ -143,9 +143,10 @@ def getBigIconSize():
     return siz, siz
 
 
-def getTextBox(txt):
+def getTextBox(txt, FontName=None):
     '''
     Get the size needed to display a multiline text box
+    FontName: carattere con cui misurare il testo (predefinito se None)
     BEWARE : SIZE IN PIXEL !
     '''
     ctx = LeenoUtils.getComponentContext()
@@ -153,6 +154,8 @@ def getTextBox(txt):
 
     textModel = serviceManager.createInstance(
         "com.sun.star.awt.UnoControlFixedTextModel")
+    if FontName:
+        textModel.FontName = FontName
     text = serviceManager.createInstance(
         "com.sun.star.awt.UnoControlFixedText")
     text.setModel(textModel)
@@ -1030,7 +1033,7 @@ class FixedText(DialogItem):
                  FixedWidth=None, FixedHeight=None,
                  Align=0,
                  TextColor=None, BackgroundColor=None,
-                 Border=0, BorderColor=None):
+                 Border=0, BorderColor=None, FontName=None):
         ''' constructor '''
         super().__init__(Id=Id,
                          MinWidth=MinWidth, MinHeight=MinHeight,
@@ -1042,12 +1045,13 @@ class FixedText(DialogItem):
         self._backgroundColor = BackgroundColor
         self._border = Border
         self._borderColor = BorderColor
+        self._fontName = FontName
 
     def calcMinSize(self):
         '''
         Calculate widget's minimum size
         '''
-        return getTextBox(self._text)
+        return getTextBox(self._text, self._fontName)
 
     def getProps(self):
         '''
@@ -1063,6 +1067,7 @@ class FixedText(DialogItem):
             'BackgroundColor': self._backgroundColor,
             'Border': self._border,
             'BorderColor': self._borderColor,
+            'FontName': self._fontName,
         }
 
     def dump(self,  indent):
@@ -2796,12 +2801,22 @@ def DLG_ask(IconType="info", Image=None, Title=None, Text=None):
     return _mapBasicYesNo(result)
 
 
-def YesNoDialog(IconType="question", Title=None, Text=None):
+def YesNoDialog(IconType="question", Title=None, Text=None, FontName=None):
     """
-    Dialogo Sì/No nativo LibreOffice.
-    Restituisce 1 per Sì, 0 per No.
+    Dialogo Sì/No. Restituisce 1 per Sì, 0 per No.
+    Nativo LibreOffice; con FontName (es. "Liberation Mono", per testi incolonnati)
+    usa un dialogo del modulo, perché la message box nativa non permette di scegliere
+    il carattere e manda a capo il testo.
     """
-    return DLG_ask(IconType=IconType, Title=Title, Text=Text)
+    if not FontName:
+        return DLG_ask(IconType=IconType, Title=Title, Text=Text)
+    bottom = HSizer()
+    bottom.add(Button(Label='Sì', MinWidth=MINBTNWIDTH, RetVal=1))
+    bottom.add(Spacer())
+    bottom.add(Button(Label='No', MinWidth=MINBTNWIDTH, RetVal=0))
+    dlg = Dialog(Title=Title or 'Question',
+                 Items=[FixedText(Text=Text or '', FontName=FontName), Spacer(), bottom])
+    return 1 if dlg.run() == 1 else 0
 
 
 def YesNoCancelDialog(IconType="question", Image=None, Title=None, Text=None):

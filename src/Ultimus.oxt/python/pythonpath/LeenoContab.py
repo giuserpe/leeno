@@ -311,7 +311,7 @@ def controlla_sal_registrati(oSheet, oDoc):
         originario = DocUtils.getDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(sal))
         importi = ''
         if originario is not None and sal in intervalli:
-            importi = (f"importo originario {_formatta_importo(originario)}, "
+            importi = (f"importo originario {_formatta_importo(originario)}\n"
                        f"attuale {_formatta_importo(_importo_sal(oSheet, *intervalli[sal]))}")
         if diverse is None:
             dettaglio = "righe aggiunte o eliminate"
@@ -324,7 +324,7 @@ def controlla_sal_registrati(oSheet, oDoc):
         elif diverse == []:
             righe.append(f"SAL {sal}: {dettaglio}, {importi}")
         else:
-            righe.append(f"SAL {sal}: {dettaglio} ({importi})")
+            righe.append(f"SAL {sal}: {dettaglio} \n({importi})")
     accetta = Dialogs.YesNoDialog(
         Title="ATTENZIONE! SAL registrato modificato",
         Text="Le misure di SAL già registrati risultano modificate dopo la registrazione:\n\n"

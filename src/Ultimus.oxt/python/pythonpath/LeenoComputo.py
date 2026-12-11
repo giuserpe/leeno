@@ -718,12 +718,19 @@ def MENU_inserisci_somme_lavori_sicurezza():
     - Arancione tenue (0xFFEDD0) se il codice_voce inizia con 'VDS_'
     - Viola tenue     (0xEDD5FF) per tutte le altre voci
     """
-    # Colori tenui
-    COLORE_ARANCIONE = 0xFFEDD0  # VDS_
-    COLORE_VIOLA     = 0xEDD5FF  # tutte le altre
-    COLORE_AZZURRO   = 0xD0E5FF  # azzurro tenue per incidenza su contratto
-    # COLORE_ARANCIONE = "comp sotto Euro Originale"
-    # COLORE_VIOLA     = "comp sotto Euro Originale"
+    # Palette ergonomica a bassa saturazione e alto contrasto per testo nero/rosso
+    COLORE_LAVORI    = 0xEEF2F7  # Grigio-azzurro tenue (Lavori / % / Ribasso)
+    COLORE_SICUREZZA = 0xFDF3E7  # Ambra chiarissimo (VDS_ / Sicurezza)
+    COLORE_TOT_NETTO = 0xE8F5E9  # Verde salvia tenue (Totale netto)
+    COLORE_AVANZAM   = 0xE6F2FA  # Celeste polvere tenue (% Avanzamento su contratto)
+    COLORI_COLONNE = (
+        COLORE_LAVORI,
+        COLORE_SICUREZZA,
+        COLORE_LAVORI,
+        COLORE_LAVORI,
+        COLORE_TOT_NETTO,
+        COLORE_AVANZAM,
+    )
 
     oDoc = LeenoUtils.getDocument()
     if not oDoc:
@@ -795,13 +802,12 @@ def MENU_inserisci_somme_lavori_sicurezza():
     from com.sun.star.beans import PropertyValue
 
     class VdsSumListener(unohelper.Base, XRangeSelectionListener):
-        def __init__(self, controller, f_ord, f_vds, c_ord, c_vds):
+        def __init__(self, controller, f_ord, f_vds, colori_colonne):
             '''Inizializza il listener con il controller e i parametri per le formule.'''
             self.controller = controller
             self.formula_ordinarie = f_ord
             self.formula_vds = f_vds
-            self.color_ordinarie = c_ord
-            self.color_vds = c_vds
+            self.colori_colonne = colori_colonne
         def done(self, event):
             try:
                 from LeenoContab import _col_letter, trova_cella_contratto_S2
@@ -813,45 +819,29 @@ def MENU_inserisci_somme_lavori_sicurezza():
                 
                 row_idx = cell_left.CellAddress.Row
                 col_idx = cell_left.CellAddress.Column
-                cell_right = sheet.getCellByPosition(col_idx + 1, row_idx)
-                cell_right_right = sheet.getCellByPosition(col_idx + 2, row_idx)
-                cell_right_2 = sheet.getCellByPosition(col_idx + 3, row_idx)
-                cell_right_3 = sheet.getCellByPosition(col_idx + 4, row_idx)
-                cell_right_4 = sheet.getCellByPosition(col_idx + 5, row_idx)
+                intestazioni = ("Lavori", "Sicurezza", "%", "Ribasso", "Totale netto", "% Avanzamento")
+                for offset, (titolo, colore) in enumerate(zip(intestazioni, self.colori_colonne)):
+                    c_head = sheet.getCellByPosition(col_idx + offset, row_idx)
+                    c_head.String = titolo
+                    c_head.HoriJustify = 2
+                    c_head.VertJustify = 2
+                    c_head.CharWeight = 150
+                    c_head.CellBackColor = colore
 
                 cell_down = sheet.getCellByPosition(col_idx, row_idx + 1)
                 cell_down_right = sheet.getCellByPosition(col_idx + 1, row_idx + 1)
                 cell_down_right_right = sheet.getCellByPosition(col_idx + 2, row_idx + 1)
 
-                cell_left.String = "Lavori"
-                cell_left.HoriJustify = 2
-                cell_left.VertJustify = 2
-                cell_right.String = "Sicurezza"
-                cell_right.HoriJustify = 2
-                cell_right.VertJustify = 2
-                cell_right_right.String = "%"
-                cell_right_right.HoriJustify = 2
-                cell_right_right.VertJustify = 2
-                cell_right_2.String = "Ribasso"
-                cell_right_2.HoriJustify = 2
-                cell_right_2.VertJustify = 2
-                cell_right_3.String = "Totale netto"
-                cell_right_3.HoriJustify = 2
-                cell_right_3.VertJustify = 2
-                cell_right_4.String = "% Avanzamento"
-                cell_right_4.HoriJustify = 2
-                cell_right_4.VertJustify = 2
-
                 cell_down.Formula = self.formula_ordinarie
                 cell_down.NumberFormat = 5
                 cell_down.CharWeight = 150
-                cell_down.CellBackColor = COLORE_VIOLA
+                cell_down.CellBackColor = self.colori_colonne[0]
                 cell_down.VertJustify = 2
 
                 cell_down_right.Formula = self.formula_vds
                 cell_down_right.NumberFormat = 5
-                cell_down_right.CharWeight = 150                
-                cell_down_right.CellBackColor = COLORE_ARANCIONE
+                cell_down_right.CharWeight = 150
+                cell_down_right.CellBackColor = self.colori_colonne[1]
                 cell_down_right.VertJustify = 2
 
                 # Valore del ribasso da S2 a destra del risultato della Sicurezza
@@ -864,7 +854,7 @@ def MENU_inserisci_somme_lavori_sicurezza():
                         cell_down_right_right.Value = valore_rib
                         cell_down_right_right.NumberFormat = LeenoFormat.getNumFormat('0,000%')
                         cell_down_right_right.CharWeight = 150
-                        cell_down_right_right.CellBackColor = COLORE_VIOLA
+                        cell_down_right_right.CellBackColor = self.colori_colonne[2]
                         cell_down_right_right.VertJustify = 2
 
                         # "Ribasso" (= AO * AM)
@@ -875,7 +865,7 @@ def MENU_inserisci_somme_lavori_sicurezza():
                         cell_result.Formula = f"={col_ao}{calc_row}*{col_am}{calc_row}"
                         cell_result.NumberFormat = 5  # formato valuta rosso
                         cell_result.CharWeight = 150
-                        cell_result.CellBackColor = COLORE_VIOLA
+                        cell_result.CellBackColor = self.colori_colonne[3]
                         cell_result.VertJustify = 2
 
                         # Formula a destra del risultato della Sicurezza (=AP2+AN2+AM2)
@@ -887,7 +877,7 @@ def MENU_inserisci_somme_lavori_sicurezza():
                         cell_result_tot.NumberFormat = 5  # formato valuta
                         cell_result_tot.CharWeight = 150
                         cell_result_tot.VertJustify = 2
-                        cell_result_tot.CellBackColor = COLORE_VERDE_SPUNTA
+                        cell_result_tot.CellBackColor = self.colori_colonne[4]
 
                         # Rapporto in percentuale tra "Totale netto" e "Importo a contratto"
                         cell_ratio = sheet.getCellByPosition(col_idx + 5, row_idx + 1)
@@ -920,27 +910,13 @@ def MENU_inserisci_somme_lavori_sicurezza():
 
                         cell_ratio.NumberFormat = LeenoFormat.getNumFormat('0,000%')
                         cell_ratio.CharWeight = 150
-                        cell_ratio.CellBackColor = COLORE_AZZURRO
+                        cell_ratio.CellBackColor = self.colori_colonne[5]
                         cell_ratio.VertJustify = 2
 
                 except Exception as e:
                     # pyrefly: ignore [missing-import]
                     import DLG
                     DLG.chi(f"Errore nel recupero del ribasso da S2: {e}")
-
-                cell_left.CellBackColor = COLORE_VIOLA
-                cell_right.CellBackColor = COLORE_ARANCIONE
-                cell_right_right.CellBackColor = COLORE_VIOLA
-                cell_right_2.CellBackColor = COLORE_VIOLA
-                cell_right_3.CellBackColor = COLORE_VERDE_SPUNTA
-                cell_right_4.CellBackColor = COLORE_AZZURRO
-                
-                cell_left.CharWeight = 150
-                cell_right.CharWeight = 150
-                cell_right_right.CharWeight = 150
-                cell_right_2.CharWeight = 150
-                cell_right_3.CharWeight = 150
-                cell_right_4.CharWeight = 150
 
             except Exception as e:
                 DLG.MsgBox(f"Errore nell'inserimento delle somme: {e}", 'Errore')
@@ -960,7 +936,7 @@ def MENU_inserisci_somme_lavori_sicurezza():
             pass
 
     controller = oDoc.CurrentController
-    listener = VdsSumListener(controller, formula_ordinarie, formula_vds, COLORE_VIOLA, COLORE_ARANCIONE)
+    listener = VdsSumListener(controller, formula_ordinarie, formula_vds, COLORI_COLONNE)
     controller.addRangeSelectionListener(listener)
 
     props = (

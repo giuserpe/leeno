@@ -78,7 +78,7 @@ class TestVoceRegistrataReale(unittest.TestCase):
               "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "registra_impronta_sal", "verifica_impronte_sal",
+                "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "_formatta_importo", "registra_impronta_sal", "verifica_impronte_sal",
                 "controlla_sal_registrati", "_rimuovi_libretto"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
                 "_PREFISSO_IMPORTO", "_COL_IMPORTO"), ns)

@@ -291,6 +291,11 @@ def verifica_impronte_sal(oSheet, oDoc):
     return alterati, nuovi
 
 
+def _formatta_importo(testo):
+    '''Importo salvato ('1234.50') in formato italiano ('1.234,50').'''
+    return f"{float(testo):,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
 def controlla_sal_registrati(oSheet, oDoc):
     '''
     Avvisa se le misure dei SAL registrati risultano modificate dopo la registrazione
@@ -300,15 +305,26 @@ def controlla_sal_registrati(oSheet, oDoc):
     alterati, _nuovi = verifica_impronte_sal(oSheet, oDoc)
     if not alterati:
         return alterati
+    intervalli = {sal: (da, a) for sal, da, a in intervalli_registrati(oSheet, oDoc)}
     righe = []
     for sal, diverse in sorted(alterati.items()):
+        originario = DocUtils.getDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(sal))
+        importi = ''
+        if originario is not None and sal in intervalli:
+            importi = (f"importo originario {_formatta_importo(originario)}, "
+                       f"attuale {_formatta_importo(_importo_sal(oSheet, *intervalli[sal]))}")
         if diverse is None:
-            righe.append(f"SAL {sal}: righe aggiunte o eliminate")
-        elif not diverse:
-            righe.append(f"SAL {sal}: importo totale variato")
+            dettaglio = "righe aggiunte o eliminate"
+        elif diverse:
+            dettaglio = "righe " + ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
         else:
-            elenco = ', '.join(str(r) for r in diverse[:10]) + (' ...' if len(diverse) > 10 else '')
-            righe.append(f"SAL {sal}: righe {elenco}")
+            dettaglio = "importo totale variato"
+        if not importi:
+            righe.append(f"SAL {sal}: {dettaglio}")
+        elif diverse == []:
+            righe.append(f"SAL {sal}: {dettaglio}, {importi}")
+        else:
+            righe.append(f"SAL {sal}: {dettaglio} ({importi})")
     accetta = Dialogs.YesNoDialog(
         Title="ATTENZIONE! SAL registrato modificato",
         Text="Le misure di SAL già registrati risultano modificate dopo la registrazione:\n\n"

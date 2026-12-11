@@ -104,7 +104,7 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.docutils = _DocUtilsFinto()
         self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                            "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "registra_impronta_sal",
+                            "proteggi_misure_sal", "_impronte_righe", "_importo_sal", "_formatta_importo", "registra_impronta_sal",
                             "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
                 "_PREFISSO_IMPORTO", "_COL_IMPORTO"),
@@ -260,6 +260,10 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         importi[20] = 210.25  # stesse misure, importo diverso (es. prezzo)
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: []}, []))
 
+    def test_formatta_importo_in_formato_italiano(self):
+        f = self.ns_contab["_formatta_importo"]
+        self.assertEqual((f("161475.75"), f("0.00"), f("-1234.5")), ("161.475,75", "0,00", "-1.234,50"))
+
     def test_importo_assente_in_documento_precedente_non_da_allarme(self):
         oSheet, doc, importi = self._sal_con_importi()
         self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
@@ -274,7 +278,8 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         importi[10] = 1.0
         self.mock_dialogs.YesNoDialog.return_value = 1
         self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: []})
-        self.assertIn("SAL 1: importo totale variato", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
+        self.assertIn("SAL 1: importo totale variato, importo originario 300,50, attuale 201,25",
+                      self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
 
     def test_controlla_senza_alterazioni_non_mostra_dialoghi(self):
@@ -290,6 +295,7 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.mock_dialogs.YesNoDialog.return_value = 1
         self.assertEqual(self.ns_contab["controlla_sal_registrati"](oSheet, doc), {1: [11]})
         self.assertIn("SAL 1: righe 11", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
+        self.assertIn("importo originario 0,00, attuale 0,00)", self.mock_dialogs.YesNoDialog.call_args[1]["Text"])
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
 
     def test_controlla_rifiuta_mantiene_l_allarme(self):

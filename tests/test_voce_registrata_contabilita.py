@@ -2,6 +2,7 @@ import ast
 import re
 import unittest
 import zlib
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -101,13 +102,16 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.ns_contab["re"] = re
         self.ns_contab["uno"] = MagicMock()
         self.ns_contab["zlib"] = zlib
+        self.ns_contab["date"] = date
         self.docutils = _DocUtilsFinto()
         self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
-                            "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo", "_righe_sal_alterati", "registra_impronta_sal",
+                            "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo",
+                "_sal_sbloccati", "_registra_correzione", "sblocca_misure_sal", "sblocca_sal", "blocca_sal", "_righe_sal_alterati", "registra_impronta_sal",
                             "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
-                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO"),
+                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO",
+                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI", "_SAL_SBLOCCATI"),
                self.ns_contab)
         self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]
@@ -263,6 +267,83 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
         importi[20] = 210.25  # stesse misure, importo diverso (es. prezzo)
         self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({1: []}, []))
+
+    def test_sblocca_sal_toglie_la_protezione_e_la_voce_non_e_piu_registrata(self):
+        oSheet, doc, _importi = self._sal_con_importi()
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.assertTrue(self.ns_contab["sblocca_sal"](oSheet, doc, 1))
+        self.assertFalse(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.assertEqual(self.intervalli_registrati(oSheet, doc), [])
+        self.assertEqual(self.intervalli_registrati(oSheet, doc, tutti=True), [(1, 4, 20)])
+        self.ns_contab["uno"].Enum.assert_called_with("com.sun.star.sheet.ValidationType", "ANY")
+
+    def test_sblocca_sal_inesistente_non_fa_nulla(self):
+        oSheet, doc, _importi = self._sal_con_importi()
+        self.assertFalse(self.ns_contab["sblocca_sal"](oSheet, doc, 7))
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+
+    def test_i_controlli_ignorano_il_sal_sbloccato_salvo_richiesta(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        importi[10] = 1.0
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc, solo={1}), ({1: []}, []))
+
+    def test_blocca_sal_accettando_registra_la_correzione_e_riprotegge(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        importi[10] = 1.0
+        self.mock_dialogs.YesNoDialog.return_value = 1
+        self.assertTrue(self.ns_contab["blocca_sal"](oSheet, doc))
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.assertEqual(self.ns_contab["verifica_impronte_sal"](oSheet, doc), ({}, []))
+        self.assertRegex(self.docutils.proprieta["Correzioni_Lib_1"],
+                         r"^\d{4}-\d{2}-\d{2} 300,50 -> 201,25$")
+        self.ns_contab["uno"].Enum.assert_any_call("com.sun.star.sheet.ValidationType", "CUSTOM")
+
+    def test_blocca_sal_senza_modifiche_riblocca_senza_dialoghi(self):
+        oSheet, doc, _importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        self.assertTrue(self.ns_contab["blocca_sal"](oSheet, doc))
+        self.mock_dialogs.YesNoDialog.assert_not_called()
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.assertNotIn("Correzioni_Lib_1", self.docutils.proprieta)
+
+    def test_blocca_sal_rifiutando_lascia_il_sal_sbloccato(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        importi[10] = 1.0
+        self.mock_dialogs.YesNoDialog.return_value = 0
+        self.assertFalse(self.ns_contab["blocca_sal"](oSheet, doc))
+        self.assertFalse(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.assertNotIn("Correzioni_Lib_1", self.docutils.proprieta)
+
+    def test_sal_registrati_integri_riblocca_i_sal_sbloccati_prima_di_emettere(self):
+        oSheet, doc, importi = self._sal_con_importi()
+        doc.Sheets = SimpleNamespace(hasByName=lambda n: True, getByName=lambda n: oSheet)
+        self.ns_contab["registra_impronta_sal"](oSheet, doc, 1)
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        importi[10] = 1.0
+        self.mock_dialogs.YesNoDialog.return_value = 1
+        self.assertTrue(self.ns_contab["sal_registrati_integri"](doc))
+        self.assertTrue(self.is_voce_registrata(oSheet, 10, oDoc=doc))
+        self.mock_dialogs.YesNoDialog.return_value = 0
+        self.ns_contab["sblocca_sal"](oSheet, doc, 1)
+        importi[10] = 2.0
+        self.assertFalse(self.ns_contab["sal_registrati_integri"](doc))
+        self.mock_dialogs.Exclamation.assert_called()
+
+    def test_correzioni_conservano_le_ultime_dieci(self):
+        oSheet, doc, _importi = self._sal_con_importi()
+        for i in range(12):
+            self.ns_contab["_registra_correzione"](doc, 1, "1,00", "%d,00" % i)
+        voci = self.docutils.proprieta["Correzioni_Lib_1"].split(" | ")
+        self.assertEqual(len(voci), 10)
+        self.assertTrue(voci[0].endswith("-> 2,00") and voci[-1].endswith("-> 11,00"))
 
     def test_blocchi_sal_importo_originario_sopra_e_attuale_sotto(self):
         righe = self.ns_contab["_righe_sal_alterati"]([

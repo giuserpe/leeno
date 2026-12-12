@@ -12,6 +12,7 @@ import os
 import re
 import unittest
 import zlib
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -75,15 +76,17 @@ class TestVoceRegistrataReale(unittest.TestCase):
         cls.leeno_utils = MagicMock()
         cls.docutils = _DocUtilsFinto()
         cls.dialogs = MagicMock()
-        ns = {"re": re, "uno": uno, "zlib": zlib, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
+        ns = {"re": re, "uno": uno, "zlib": zlib, "date": date, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
               "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
                 "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo",
+                "_sal_sbloccati", "_registra_correzione", "sblocca_misure_sal", "sblocca_sal", "blocca_sal",
                 "_righe_sal_alterati", "registra_impronta_sal", "verifica_impronte_sal",
                 "controlla_sal_registrati", "_rimuovi_libretto"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
-                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO"), ns)
+                "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO",
+                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI", "_SAL_SBLOCCATI"), ns)
         ns_computo = {}
         carica(PYTHONPATH_DIR / "LeenoComputo.py", ("circoscriveVoceComputo",), (), ns_computo)
         ns["LeenoComputo"] = SimpleNamespace(circoscriveVoceComputo=ns_computo["circoscriveVoceComputo"])
@@ -92,6 +95,7 @@ class TestVoceRegistrataReale(unittest.TestCase):
 
     def _doc(self):
         type(self).n += 1
+        self.ns["_SAL_SBLOCCATI"].clear()
         doc = self.sessione.apri_copia(ESEMPIO, "voce_reg%d" % self.n)
         return doc, doc.Sheets.getByName("CONTABILITA")
 
@@ -296,6 +300,32 @@ class TestVoceRegistrataReale(unittest.TestCase):
         self.assertEqual(round(float(attuale) - float(originario), 2), 100.0)
         cella.Formula = formula
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_sblocca_correggi_riblocca_su_documento_reale(self):
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        da, a = [(d, a) for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 2][0]
+        misure = sh.getCellRangeByPosition(2, da, 8, a)
+        self.assertEqual(misure.Validation.Type.value, "CUSTOM")
+        self.assertTrue(self.ns["is_voce_registrata"](sh, da, oDoc=doc))
+        self.assertTrue(self.ns["sblocca_sal"](sh, doc, 2))
+        self.assertEqual(misure.Validation.Type.value, "ANY")
+        self.assertFalse(self.ns["is_voce_registrata"](sh, da, oDoc=doc))
+        fine = next(r for r in range(a, da - 1, -1) if sh.getCellByPosition(0, r).CellStyle in FINE_VOCE)
+        cella = sh.getCellByPosition(15, fine)
+        cella.Value = cella.Value + 100
+        self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc)[0].get(2), None)  # sbloccato: non controllato
+        self.dialogs.YesNoDialog.reset_mock()
+        self.dialogs.YesNoDialog.return_value = 0
+        self.assertFalse(self.ns["blocca_sal"](sh, doc))          # rifiutato: resta sbloccato
+        self.assertEqual(misure.Validation.Type.value, "ANY")
+        self.dialogs.YesNoDialog.return_value = 1
+        self.assertTrue(self.ns["blocca_sal"](sh, doc))           # accettato: riprotetto
+        self.assertEqual(misure.Validation.Type.value, "CUSTOM")
+        self.assertTrue(self.ns["is_voce_registrata"](sh, da, oDoc=doc))
+        self.assertNotIn(2, self.ns["verifica_impronte_sal"](sh, doc, solo={2})[0])
+        self.assertRegex(self.docutils.getDocUserDefinedAttribute(doc, "Correzioni_Lib_2"),
+                         r"^\d{4}-\d{2}-\d{2} [\d.,]+ -> [\d.,]+$")
 
     def test_avviso_mostra_importi_originario_e_attuale_della_voce_variata(self):
         doc, sh = self._doc()

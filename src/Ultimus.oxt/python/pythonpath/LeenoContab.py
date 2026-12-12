@@ -124,6 +124,10 @@ _TITOLO_PROTEZIONE = 'Voce registrata'
 _PREFISSO_IMPRONTA = 'Impronta_Lib_'
 _PREFISSO_IMPORTO = 'Importo_Lib_'
 _PREFISSO_IMPORTI_VOCI = 'ImportiVoci_Lib_'
+_PREFISSO_CORREZIONI = 'Correzioni_Lib_'
+_MAX_CORREZIONI = 10
+# SAL sbloccati per correzione: stato di sessione {RuntimeUID del documento: {nSal}}, mai salvato
+_SAL_SBLOCCATI = {}
 _COL_IMPORTO = 15  # colonna P: importo della voce, sulla riga di fine voce
 
 
@@ -138,10 +142,17 @@ def _ultima_riga_voce(oSheet, daRiga, aRiga):
     return None
 
 
-def intervalli_registrati(oSheet, oDoc=None):
+def _sal_sbloccati(oDoc):
+    '''Insieme (modificabile) dei SAL sbloccati per correzione nella sessione.'''
+    return _SAL_SBLOCCATI.setdefault(getattr(oDoc, 'RuntimeUID', None) or id(oDoc), set())
+
+
+def intervalli_registrati(oSheet, oDoc=None, tutti=False):
     '''
     Intervalli di righe di CONTABILITA occupati dalle voci dei SAL registrati:
     [(nSal, riga_inizio, riga_fine_ultima_voce)], uno per nome area '_Lib_n'.
+    Esclude i SAL sbloccati per correzione (vedi sblocca_sal), che non sono piu'
+    protetti, salvo tutti=True (per ricalcolare l'impronta o ribloccarli).
     E' l'unica fonte del criterio "voce registrata": il nome area non si perde
     sovrascrivendo le celle. Le righe di firme e chiusura in fondo al libretto
     restano fuori, perche' li' si inseriscono le nuove voci.
@@ -168,6 +179,9 @@ def intervalli_registrati(oSheet, oDoc=None):
             continue
         if fine is not None:
             intervalli.append((int(m.group(1)), area.StartRow, fine))
+    if not tutti:
+        sbloccati = _sal_sbloccati(oDoc)
+        intervalli = [i for i in intervalli if i[0] not in sbloccati]
     return intervalli
 
 
@@ -281,7 +295,7 @@ def registra_impronta_sal(oSheet, oDoc, nSal):
     Salva nel documento l'impronta delle misure (C:I) del SAL nSal: un crc32 per riga,
     calcolato su formule e testi, e l'importo totale del SAL (vedi _importo_sal).
     '''
-    for sal, da, a in intervalli_registrati(oSheet, oDoc):
+    for sal, da, a in intervalli_registrati(oSheet, oDoc, tutti=True):
         if sal == nSal:
             DocUtils.setDocUserDefinedAttribute(
                 oDoc, _PREFISSO_IMPRONTA + str(sal), ','.join(_impronte_righe(oSheet, da, a)))
@@ -292,16 +306,19 @@ def registra_impronta_sal(oSheet, oDoc, nSal):
                 oDoc, _PREFISSO_IMPORTI_VOCI + str(sal), ','.join(_fmt2(v) for _riga, v in voci))
 
 
-def verifica_impronte_sal(oSheet, oDoc):
+def verifica_impronte_sal(oSheet, oDoc, solo=None):
     '''
     Confronta le misure (C:I) e gli importi (totale e per voce) dei SAL registrati con quanto
     salvato alla registrazione. Ritorna (alterati, nuovi): alterati = {nSal: [righe 1-based
     modificate], None se righe aggiunte o eliminate, [] se cambiano solo gli importi}; nuovi =
     SAL senza impronta (documenti precedenti), a cui viene salvata quella attuale. Un SAL con
     impronta ma senza importi salvati riceve quelli attuali, senza allarme. Non modifica le misure.
+    Non controlla i SAL sbloccati per correzione, salvo siano indicati in `solo` (insieme di SAL).
     '''
     alterati, nuovi = {}, []
-    for sal, da, a in intervalli_registrati(oSheet, oDoc):
+    for sal, da, a in intervalli_registrati(oSheet, oDoc, tutti=solo is not None):
+        if solo is not None and sal not in solo:
+            continue
         attuali = _impronte_righe(oSheet, da, a)
         voci = _importi_voci(oSheet, da, a)
         importo = _fmt2(sum(v for _riga, v in voci))
@@ -368,16 +385,28 @@ def _righe_sal_alterati(voci):
     return righe
 
 
-def controlla_sal_registrati(oSheet, oDoc):
+def _registra_correzione(oDoc, nSal, originario, attuale):
+    '''
+    Aggiunge al documento la traccia di una modifica accettata (data, importo originario e
+    attuale del SAL), nella proprieta' Correzioni_Lib_n; conserva le ultime _MAX_CORREZIONI.
+    '''
+    nome = _PREFISSO_CORREZIONI + str(nSal)
+    voci = [v for v in (DocUtils.getDocUserDefinedAttribute(oDoc, nome) or '').split(' | ') if v]
+    voci.append(f"{date.today().isoformat()} {originario} -> {attuale}")
+    DocUtils.setDocUserDefinedAttribute(oDoc, nome, ' | '.join(voci[-_MAX_CORREZIONI:]))
+
+
+def controlla_sal_registrati(oSheet, oDoc, solo=None):
     '''
     Avvisa se le misure dei SAL registrati risultano modificate dopo la registrazione
     (incolla, Canc, trascinamento: la convalida non li intercetta) e chiede se accettare
-    le modifiche aggiornando l'impronta. Ritorna i SAL alterati.
+    le modifiche aggiornando l'impronta; l'accettazione lascia traccia (_registra_correzione).
+    solo: insieme di SAL da controllare, anche se sbloccati. Ritorna i SAL alterati.
     '''
-    alterati, _nuovi = verifica_impronte_sal(oSheet, oDoc)
+    alterati, _nuovi = verifica_impronte_sal(oSheet, oDoc, solo)
     if not alterati:
         return alterati
-    intervalli = {sal: (da, a) for sal, da, a in intervalli_registrati(oSheet, oDoc)}
+    intervalli = {sal: (da, a) for sal, da, a in intervalli_registrati(oSheet, oDoc, tutti=True)}
     voci = []
     for sal, diverse in sorted(alterati.items()):
         originario = DocUtils.getDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(sal))
@@ -401,8 +430,10 @@ def controlla_sal_registrati(oSheet, oDoc):
              + "\n\nVuoi accettare le modifiche e aggiornare l'impronta di controllo?",
         FontName="Liberation Mono")
     if accetta == 1:
+        importi = {int(v[0]): v[1:3] for v in voci}
         for sal in alterati:
             registra_impronta_sal(oSheet, oDoc, sal)
+            _registra_correzione(oDoc, sal, *importi[sal])
     return alterati
 
 
@@ -416,6 +447,12 @@ def sal_registrati_integri(oDoc):
     if not oDoc.Sheets.hasByName('CONTABILITA'):
         return True
     oSheet = oDoc.Sheets.getByName('CONTABILITA')
+    if _sal_sbloccati(oDoc) and not blocca_sal(oSheet, oDoc):
+        Dialogs.Exclamation(
+            Title="Operazione annullata",
+            Text="Ci sono SAL sbloccati per correzione le cui modifiche non sono state accettate.\n\n"
+                 "Verifica le righe indicate oppure accetta le modifiche per procedere.")
+        return False
     if not controlla_sal_registrati(oSheet, oDoc):
         return True
     if not verifica_impronte_sal(oSheet, oDoc)[0]:
@@ -426,6 +463,85 @@ def sal_registrati_integri(oDoc):
              "Verifica le righe indicate oppure accetta le modifiche per procedere."
     )
     return False
+
+
+def sblocca_misure_sal(oSheet, oDoc, nSal):
+    '''Toglie la convalida STOP dalle misure del SAL nSal (inverso di proteggi_misure_sal).'''
+    for sal, da, a in intervalli_registrati(oSheet, oDoc, tutti=True):
+        if sal == nSal:
+            oRange = oSheet.getCellRangeByPosition(_COL_MISURE[0], da, _COL_MISURE[1], a)
+            val = oRange.Validation
+            val.Type = uno.Enum('com.sun.star.sheet.ValidationType', 'ANY')
+            val.ShowErrorMessage = False
+            oRange.Validation = val
+
+
+def sblocca_sal(oSheet, oDoc, nSal):
+    '''
+    Sblocca il SAL nSal per correggerne le misure: toglie la convalida e lo esclude dai
+    controlli di voce registrata. Stato di sessione: non viene salvato nel documento, che
+    alla riapertura ritrova il SAL protetto (e le modifiche da accettare). Ritorna True se sbloccato.
+    '''
+    if nSal not in {sal for sal, _da, _a in intervalli_registrati(oSheet, oDoc, tutti=True)}:
+        return False
+    _sal_sbloccati(oDoc).add(nSal)
+    sblocca_misure_sal(oSheet, oDoc, nSal)
+    return True
+
+
+def blocca_sal(oSheet, oDoc):
+    '''
+    Riblocca i SAL sbloccati per correzione: mostra le modifiche (importi originario e
+    attuale) e chiede se accettarle; accettando aggiorna l'impronta e riapplica la
+    protezione. I SAL con modifiche non accettate restano sbloccati.
+    Ritorna True se tutti i SAL sono stati ribloccati.
+    '''
+    sbloccati = set(_sal_sbloccati(oDoc))
+    if not sbloccati:
+        return True
+    controlla_sal_registrati(oSheet, oDoc, solo=sbloccati)
+    ancora = set(verifica_impronte_sal(oSheet, oDoc, solo=sbloccati)[0])
+    for sal in sorted(sbloccati - ancora):
+        _sal_sbloccati(oDoc).discard(sal)
+        proteggi_misure_sal(oSheet, oDoc, sal)
+    return not ancora
+
+
+def MENU_SbloccaSAL():
+    '''
+    Correzione di un SAL registrato. Se ci sono SAL sbloccati li riblocca, verificando e
+    registrando le correzioni; altrimenti sblocca il SAL della riga corrente di CONTABILITA.
+    '''
+    PL.chiudi_dialoghi()
+    oDoc = LeenoUtils.getDocument()
+    if not oDoc.Sheets.hasByName('CONTABILITA'):
+        return
+    oSheet = oDoc.Sheets.getByName('CONTABILITA')
+    sbloccati = sorted(_sal_sbloccati(oDoc))
+    if sbloccati:
+        elenco = ', '.join(str(s) for s in sbloccati)
+        if Dialogs.YesNoDialog(
+                Title="SAL sbloccati per correzione",
+                Text=f"SAL sbloccati: {elenco}.\n\n"
+                     "Vuoi ribloccarli ora e verificare le correzioni?") == 1 and blocca_sal(oSheet, oDoc):
+            Dialogs.Info(Text="SAL ribloccati.")
+        return
+    nSal = 0
+    if oDoc.CurrentController.ActiveSheet.Name == 'CONTABILITA':
+        nSal = sal_della_riga(oSheet, PL.LeggiPosizioneCorrente()[1], oDoc)
+    if not nSal:
+        Dialogs.Exclamation(
+            Title="Sblocca SAL",
+            Text="Posizionati su una voce di un SAL registrato in CONTABILITA e riprova.")
+        return
+    if Dialogs.YesNoDialog(
+            IconType="warning", Title="Sblocca SAL per correzione",
+            Text=f"Stai per sbloccare il SAL n. {nSal} per correggerne le misure.\n\n"
+                 "Le correzioni modificano anche gli importi dei SAL successivi.\n"
+                 "Rilancia questo comando per ribloccare: le modifiche vengono verificate\n"
+                 "e registrate. Prima di emettere atti o PDF il SAL viene ribloccato in automatico.\n\n"
+                 "Vuoi procedere?") == 1:
+        sblocca_sal(oSheet, oDoc, nSal)
 
 
 def sbloccaContabilita(oSheet, lrow):
@@ -1061,6 +1177,8 @@ def _rimuovi_libretto(oDoc, nSal):
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPRONTA + str(nSal))
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTO + str(nSal))
         DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_IMPORTI_VOCI + str(nSal))
+        DocUtils.removeDocUserDefinedAttribute(oDoc, _PREFISSO_CORREZIONI + str(nSal))
+        _sal_sbloccati(oDoc).discard(nSal)
     except Exception as _exc:
         LeenoUtils.log_errore('_rimuovi_libretto: impronta %s' % nome, _exc)
     return daRiga

@@ -55,3 +55,7 @@ Un documento nuovo ha già `Default`, `Heading`, `Text`, `Note`... con la propri
 ## Formule nelle copie
 
 `importSheet` copia le formule: in un documento senza gli altri fogli danno `#RIF!` o risultati diversi. Per tenere i valori: `queryContentCells(16)` sul foglio vivo, poi `setDataArray(getDataArray())` sulle stesse aree della copia. Le formule in errore non sopravvivono a `setDataArray` (restano formule con `#N/D`): si ricerca con `queryFormulaCells(4)` e si copia il testo dell'errore (`String`).
+
+## Stato di sessione: mai in variabili di modulo
+
+`LeenoDispatcher.trigger` esegue `reloadLeenoModules()` a ogni comando: tutte le variabili a livello di modulo tornano al valore iniziale. Uno stato che deve durare tra due comandi (es. i SAL sbloccati per correzione) va tenuto con `LeenoGlobals.getGlobalVar/setGlobalVar` (dizionario `builtins`) e non salvato nel file. Nei test con `carica` ogni nuovo namespace equivale a un ricaricamento: ricostruirlo tra due chiamate per verificarlo (`test_voce_registrata_reale.py`, `_nuovo_ns`).

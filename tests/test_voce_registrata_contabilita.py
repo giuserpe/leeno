@@ -103,6 +103,8 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.ns_contab["uno"] = MagicMock()
         self.ns_contab["zlib"] = zlib
         self.ns_contab["date"] = date
+        globali = {}
+        self.ns_contab["LeenoGlobals"] = SimpleNamespace(getGlobalVar=globali.get, setGlobalVar=globali.__setitem__)
         self.docutils = _DocUtilsFinto()
         self.ns_contab["DocUtils"] = self.docutils
         carica(SRC_CONTAB, ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
@@ -111,7 +113,7 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
                             "verifica_impronte_sal", "controlla_sal_registrati", "sal_registrati_integri"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
                 "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO",
-                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI", "_SAL_SBLOCCATI"),
+                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI"),
                self.ns_contab)
         self.proteggi_misure_sal = self.ns_contab["proteggi_misure_sal"]
         self.is_voce_registrata = self.ns_contab["is_voce_registrata"]

@@ -126,8 +126,6 @@ _PREFISSO_IMPORTO = 'Importo_Lib_'
 _PREFISSO_IMPORTI_VOCI = 'ImportiVoci_Lib_'
 _PREFISSO_CORREZIONI = 'Correzioni_Lib_'
 _MAX_CORREZIONI = 10
-# SAL sbloccati per correzione: stato di sessione {RuntimeUID del documento: {nSal}}, mai salvato
-_SAL_SBLOCCATI = {}
 _COL_IMPORTO = 15  # colonna P: importo della voce, sulla riga di fine voce
 
 
@@ -143,8 +141,16 @@ def _ultima_riga_voce(oSheet, daRiga, aRiga):
 
 
 def _sal_sbloccati(oDoc):
-    '''Insieme (modificabile) dei SAL sbloccati per correzione nella sessione.'''
-    return _SAL_SBLOCCATI.setdefault(getattr(oDoc, 'RuntimeUID', None) or id(oDoc), set())
+    '''
+    Insieme (modificabile) dei SAL sbloccati per correzione nella sessione, mai salvato nel file.
+    Lo stato sta in LeenoGlobals ({RuntimeUID del documento: {nSal}}) e non in una variabile di
+    modulo: il dispatcher ricarica tutti i moduli a ogni comando e la variabile andrebbe persa.
+    '''
+    stato = LeenoGlobals.getGlobalVar('sal_sbloccati')
+    if stato is None:
+        stato = {}
+        LeenoGlobals.setGlobalVar('sal_sbloccati', stato)
+    return stato.setdefault(getattr(oDoc, 'RuntimeUID', None) or id(oDoc), set())
 
 
 def intervalli_registrati(oSheet, oDoc=None, tutti=False):

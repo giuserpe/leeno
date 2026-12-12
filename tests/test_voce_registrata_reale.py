@@ -76,8 +76,17 @@ class TestVoceRegistrataReale(unittest.TestCase):
         cls.leeno_utils = MagicMock()
         cls.docutils = _DocUtilsFinto()
         cls.dialogs = MagicMock()
+        cls.globali = {}
+        cls.ns = cls._nuovo_ns()
+        cls.n = 0
+
+    @classmethod
+    def _nuovo_ns(cls):
+        '''Namespace con le funzioni compilate dal sorgente; richiamarlo di nuovo equivale al
+        reloadLeenoModules() che il dispatcher esegue a ogni comando.'''
         ns = {"re": re, "uno": uno, "zlib": zlib, "date": date, "VALUE": 1, "STRING": 4, "FORMULA": 16, "HARDATTR": 32,
-              "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs}
+              "LeenoUtils": cls.leeno_utils, "DocUtils": cls.docutils, "Dialogs": cls.dialogs,
+              "LeenoGlobals": SimpleNamespace(getGlobalVar=cls.globali.get, setGlobalVar=cls.globali.__setitem__)}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
                ("_ultima_riga_voce", "intervalli_registrati", "sal_della_riga", "is_voce_registrata",
                 "proteggi_misure_sal", "_impronte_righe", "_fmt2", "_importi_voci", "_importo_sal", "_voci_con_importo_variato", "_formatta_importo",
@@ -86,16 +95,15 @@ class TestVoceRegistrataReale(unittest.TestCase):
                 "controlla_sal_registrati", "_rimuovi_libretto"),
                ("_RE_NOME_LIB", "_STILI_FINE_VOCE", "_COL_MISURE", "_TITOLO_PROTEZIONE", "_PREFISSO_IMPRONTA",
                 "_PREFISSO_IMPORTO", "_PREFISSO_IMPORTI_VOCI", "_MAX_VOCI_ELENCATE", "_COL_IMPORTO",
-                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI", "_SAL_SBLOCCATI"), ns)
+                "_PREFISSO_CORREZIONI", "_MAX_CORREZIONI"), ns)
         ns_computo = {}
         carica(PYTHONPATH_DIR / "LeenoComputo.py", ("circoscriveVoceComputo",), (), ns_computo)
         ns["LeenoComputo"] = SimpleNamespace(circoscriveVoceComputo=ns_computo["circoscriveVoceComputo"])
-        cls.ns = ns
-        cls.n = 0
+        return ns
 
     def _doc(self):
         type(self).n += 1
-        self.ns["_SAL_SBLOCCATI"].clear()
+        self.globali.clear()
         doc = self.sessione.apri_copia(ESEMPIO, "voce_reg%d" % self.n)
         return doc, doc.Sheets.getByName("CONTABILITA")
 
@@ -300,6 +308,18 @@ class TestVoceRegistrataReale(unittest.TestCase):
         self.assertEqual(round(float(attuale) - float(originario), 2), 100.0)
         cella.Formula = formula
         self.assertEqual(self.ns["verifica_impronte_sal"](sh, doc), ({}, []))
+
+    def test_stato_di_sblocco_sopravvive_al_ricaricamento_dei_moduli(self):
+        # il dispatcher ricarica i moduli a ogni comando: lo stato non puo' stare in una variabile di modulo
+        doc, sh = self._doc()
+        self._registra_tutti(doc, sh)
+        da = [d for n, d, a in self.ns["intervalli_registrati"](sh, doc) if n == 2][0]
+        self.assertTrue(self.ns["sblocca_sal"](sh, doc, 2))
+        ns2 = self._nuovo_ns()                       # secondo comando, moduli ricaricati
+        self.assertFalse(ns2["is_voce_registrata"](sh, da, oDoc=doc))
+        self.dialogs.YesNoDialog.reset_mock()
+        self.assertTrue(ns2["blocca_sal"](sh, doc))
+        self.assertTrue(self._nuovo_ns()["is_voce_registrata"](sh, da, oDoc=doc))
 
     def test_sblocca_correggi_riblocca_su_documento_reale(self):
         doc, sh = self._doc()

@@ -8452,6 +8452,7 @@
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21670_4184712957" office:name="Generazione Atti Contabili" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Generazione Atti Contabili<text:tab/>49</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__generazione_stato_finale" office:name="Generazione dello Stato Finale" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Generazione dello Stato Finale<text:tab/>50</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading___Annullamento_Atti_Contabili" office:name="Annullamento Atti Contabili" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Annullamento Atti Contabili<text:tab/>51</text:a></text:p>
+     <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading___Correzione_SAL_Registrato" office:name="Correzione di un SAL registrato" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Correzione di un SAL registrato<text:tab/>51</text:a></text:p>
      <text:p text:style-name="P18"><text:a xlink:type="simple" xlink:href="#__RefHeading__7499_13646895041" office:name="COPERTINE E DOCUMENTI DI GESTIONE" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">12. COPERTINE E DOCUMENTI DI GESTIONE<text:tab/>52</text:a></text:p>
      <text:p text:style-name="P18"><text:a xlink:type="simple" xlink:href="#__RefHeading__55842_517197219" office:name="MANIPOLAZIONI FINALI E STAMPA" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">13. MANIPOLAZIONI FINALI E STAMPA<text:tab/>54</text:a></text:p>
      <text:p text:style-name="P19"><text:a xlink:type="simple" xlink:href="#__RefHeading__9717_467177799" office:name="Premesse" text:style-name="Index_20_Link" text:visited-style-name="Index_20_Link">Premesse<text:tab/>54</text:a></text:p>
@@ -9026,6 +9027,20 @@
      </table:table-cell>
      <table:table-cell table:style-name="Table5.A2" office:value-type="string">
       <text:p text:style-name="P41">Brogliaccio 0.7.12: &quot;Aggiungi foto&quot; apre direttamente la fotocamera integrata, con anteprima, zoom (cursore o pizzicamento) e tasto Scatta, senza la scelta tra fotocamera e file; schermate rigenerate.</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.D2" office:value-type="string">
+      <text:p text:style-name="P42"/>
+     </table:table-cell>
+    </table:table-row>
+    <table:table-row>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P43">3.26.xx-rev2.31</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P44">Dicembre 2026</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P41">Contabilità: controllo dei SAL registrati su misure e importi (totale e per voce), avviso con importi originario e attuale, sblocco per singolo SAL con riblocco e traccia delle correzioni; nuova sezione &quot;Correzione di un SAL registrato&quot;.</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="Table5.D2" office:value-type="string">
       <text:p text:style-name="P42"/>
@@ -37993,6 +38008,22 @@
      <text:p text:style-name="P387"><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T654">Elimina tutti:</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> svuota l&apos;intera contabilità, cancellando tutti i SAL generati fino a quel momento. Trattandosi di una procedura distruttiva, è sempre opportuno eseguirla con cautela, </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T1004">sebbene le misure inserite nel <text:s/>foglio </text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T998">CONTABILIT</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T1005">A</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> rimarranno intatte.</text:span></text:p>
     </text:list-item>
    </text:list>
+   <text:h text:style-name="OOoHeading_20_1" text:outline-level="3"><text:bookmark-start text:name="__RefHeading___Correzione_SAL_Registrato"/><text:span text:style-name="Ultimus_5f_Testo">Correzione di un SAL registrato</text:span><text:bookmark-end text:name="__RefHeading___Correzione_SAL_Registrato"/></text:h>
+   <text:p text:style-name="P384"><text:span text:style-name="Ultimus_5f_Testo">Dopo la generazione degli atti, le misure dei SAL registrati sono protette: la digitazione diretta nelle colonne da C a I delle loro voci viene rifiutata con un avviso e i comandi di LeenO che modificano le voci non operano su quelle righe. Ad ogni apertura del file, e prima di generare atti contabili o esportare i PDF, LeenO confronta le misure e gli importi (totale del SAL e importo di ciascuna voce) con quelli salvati alla registrazione. Se rileva differenze, ad esempio dopo un incolla o una cancellazione, mostra una finestra con l’importo originario e l’importo attuale di ciascun SAL, le righe modificate e le prime cinque voci con importo variato, e chiede se accettare le modifiche.</text:span></text:p>
+   <text:p text:style-name="P384"><text:span text:style-name="Ultimus_5f_Testo">Per correggere un errore senza annullare il SAL, dal Menù Viste del foglio CONTABILITA si usa il pulsante </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T653">Sblocca / Blocca SAL</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> del riquadro </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T653">Correzione SAL</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo">:</text:span></text:p>
+   <text:list text:style-name="L1">
+    <text:list-item>
+     <text:p text:style-name="P386"><text:span text:style-name="Ultimus_5f_Testo">Posizionare il cursore su una voce del SAL da correggere e premere </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T653">Sblocca / Blocca SAL</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo">. Dopo la conferma il SAL non è più protetto e le sue voci si possono modificare anche con i comandi di LeenO.</text:span></text:p>
+    </text:list-item>
+    <text:list-item>
+     <text:p text:style-name="P386"><text:span text:style-name="Ultimus_5f_Testo">Eseguire le correzioni.</text:span></text:p>
+    </text:list-item>
+    <text:list-item>
+     <text:p text:style-name="P386"><text:span text:style-name="Ultimus_5f_Testo">Premere di nuovo </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T653">Sblocca / Blocca SAL</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> e confermare il riblocco. LeenO mostra l’importo originario e quello attuale del SAL e delle voci modificate: accettando, l’impronta di controllo viene aggiornata e la protezione ripristinata; rifiutando, il SAL resta sbloccato.</text:span></text:p>
+    </text:list-item>
+   </text:list>
+   <text:p text:style-name="P384"><text:span text:style-name="Ultimus_5f_Testo">Lo sblocco vale solo per la sessione di lavoro: chiudendo il file con un SAL sbloccato, alla riapertura il SAL risulta di nuovo protetto e le modifiche vengono proposte per l’accettazione. Prima di generare atti contabili o esportare i PDF, i SAL ancora sbloccati vengono ribloccati automaticamente con la stessa verifica; se le modifiche non vengono accettate l’operazione è annullata.</text:span></text:p>
+   <text:p text:style-name="P384"><text:span text:style-name="Ultimus_5f_Testo">Le correzioni possono variare anche gli importi dei SAL successivi, che al controllo seguente compaiono tra i SAL da accettare. Ogni modifica accettata viene annotata nelle proprietà personalizzate del documento (File > Proprietà), alla voce Correzioni_Lib_n, con la data e gli importi originario e attuale (le ultime dieci).</text:span></text:p>
    <text:list text:continue-list="list134260828094610" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P388" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__7499_13646895041"/><text:span text:style-name="T939">COPERTINE</text:span> E DOCUMENTI DI GESTIONE<text:bookmark-end text:name="__RefHeading__7499_13646895041"/></text:h>

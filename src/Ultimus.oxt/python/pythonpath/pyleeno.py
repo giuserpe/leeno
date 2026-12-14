@@ -80,6 +80,7 @@ import LeenoDialogs as DLG
 import LeenoEvents
 import LeenoSettings as LS
 import LeenoPagina
+import LeenoCopertine
 import DocUtils
 # import Debug
 import LeenoVariante
@@ -2637,7 +2638,7 @@ Vuoi procedere comunque?'''
     }
 
     for tab in oDoc.getSheets().getElementNames():
-        if tab in esclusi:
+        if tab in esclusi or LeenoCopertine.e_copertina(tab):
             continue
         try:
             oSheet = oDoc.getSheets().getByName(tab)
@@ -10758,14 +10759,14 @@ def GetRegistryKeyContent(sKeyName, bForUpdate):
 def DelPrintArea ():
     '''
     Cancella area di stampa di tutti i fogli ad esclusione di quello
-    corrente e del foglio cP_Cop
+    corrente e delle copertine (cP_Cop, cT_Cop e quelle per elaborato)
     '''
     LeenoUtils.DocumentRefresh(True)
     oDoc = LeenoUtils.getDocument()
     nome = oDoc.CurrentController.ActiveSheet.Name
     lista_fogli = oDoc.Sheets.ElementNames
     for el in lista_fogli:
-        if el not in (nome, 'cP_Cop'):
+        if el != nome and not LeenoCopertine.e_copertina(el):
             oSheet = oDoc.getSheets().getByName(el)
             oSheet.setPrintAreas(())
     return

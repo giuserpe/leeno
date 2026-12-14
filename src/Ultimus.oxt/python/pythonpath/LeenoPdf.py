@@ -14,6 +14,7 @@ import DocUtils
 import SheetUtils
 import Dialogs
 import LeenoSettings
+import LeenoCopertine
 import LeenoPagina
 import LeenoSheetUtils
 import LeenoConfig
@@ -77,62 +78,15 @@ def storeExportSettings(oDoc, es):
     cfg.writeBlock('ImpostazioniExport', es, True)
 
 
-def prepareCover(oDoc, nDoc, docSubst):
+def prepareCover(oDoc, nDoc, docSubst, chiave=None, nSal=None):
     '''
-    prepare cover page, if there's one
-    copy to nDoc document and fill it's data
-    return true if we've got a cover, false otherwise
-    docSubst is a dictionary with additional variable replacements
-    mostly used for [PAGINE], [DOCUMENTO] and [NUMERO_DOCUMENTO]
-    which are document dependent data
+    Aggiunge al documento di stampa nDoc la copertina dell'elaborato `chiave` e la compila
+    (scelta e compilazione sono in LeenoCopertine).
+    docSubst: segnaposto che prevalgono su quelli di S2, soprattutto [DOCUMENTO] e [NUMERO_DOCUMENTO].
+    [PAGINE] resta nella copertina fino a preparaCopia, che lo sostituisce con il numero reale.
+    Ritorna True se la copertina e' stata aggiunta.
     '''
-    # load print settings and look for cover
-    data, covers = LeenoSettings.loadPrintSettings(oDoc)
-    fileCopertine = data.get('fileCopertine')
-    copertina = data.get('copertina')
-    if fileCopertine is None or copertina is None:
-        return False
-    if fileCopertine == '' or copertina == '':
-        return False
-
-    cDoc = DocUtils.loadDocument(fileCopertine)
-    if cDoc is None:
-        return False
-    if not copertina in cDoc.Sheets:
-        cDoc.close(False)
-        del cDoc
-        return False
-
-    # we need to copy page style too
-    sheet = cDoc.Sheets[copertina]
-    pageStyle = sheet.PageStyle
-    if pageStyle is not None and pageStyle != '':
-        pageStyles = cDoc.StyleFamilies.getByName('PageStyles')
-        style = pageStyles.getByName(pageStyle)
-        SheetUtils.copyPageStyle(nDoc, style)
-
-    # cover is OK, copy to new document
-    pos = nDoc.Sheets.Count
-    nDoc.Sheets.importSheet(cDoc, copertina, pos)
-    SheetUtils.copiaValoriFormule(sheet, nDoc.Sheets[pos])  # la copertina non ha gli altri fogli: valori, non formule
-
-    # if page has a print area, copy it too...
-    nDoc.Sheets[pos].PageStyle = sheet.PageStyle
-    if len(sheet.PrintAreas) > 0:
-        nDoc.Sheets[pos].PrintAreas = sheet.PrintAreas
-
-    # replaces all placeholders: dati di S2 (con ripiego sulle impostazioni di lavoro) e docSubst
-    settings = LeenoSettings.valori_segnaposto(
-        oDoc, nomefile=LeenoSettings.nome_file_documento(oDoc), extra=docSubst)
-    # le copertine scritte con la versione precedente usano [OGGETTO] per il titolo del documento
-    if '[DOCUMENTO]' in settings:
-        settings.setdefault('[OGGETTO]', settings['[DOCUMENTO]'])
-    SheetUtils.replaceText(nDoc.Sheets[pos], settings)
-
-    # close cover document and return
-    cDoc.close(False)
-    del cDoc
-    return True
+    return LeenoCopertine.aggiungi_copertina(oDoc, nDoc, chiave, docSubst, nSal) is not None
 
 
 _DLG_ESPORTAZIONE_PDF = (
@@ -334,6 +288,46 @@ def _pagineFoglio(oSheet, area=None):
     return len([b for b in breaks if area.StartRow < b.Position <= area.EndRow]) + 1
 
 
+def _pagineStampa(nDoc, oSheet, area=None):
+    """
+    Numero di pagine che il foglio produce in stampa, a layout definitivo. Si chiede al motore di
+    stampa (getRendererCount sull'area): RowPageBreaks elenca le sole interruzioni manuali, senza
+    quelle automatiche, e darebbe un numero troppo basso.
+    """
+    aree = oSheet.getPrintAreas()
+    indirizzo = aree[0] if aree else area
+    try:
+        if indirizzo is None:
+            return nDoc.getRendererCount(oSheet, ())
+        zona = oSheet.getCellRangeByPosition(indirizzo.StartColumn, indirizzo.StartRow,
+                                             indirizzo.EndColumn, indirizzo.EndRow)
+        return nDoc.getRendererCount(zona, ())
+    except Exception as _exc:
+        LeenoUtils.log_errore('LeenoPdf: conteggio pagine di ' + oSheet.Name, _exc)
+        return _pagineFoglio(oSheet, indirizzo)
+
+
+def _numeraSenzaCopertina(nDocPdf, nSheet, nomiStili, copertina, oDoc, nomeFoglio, ctx):
+    """
+    Con la copertina nel documento di stampa la numerazione deve ignorarla: la prima pagina
+    dell'elaborato e' la 1 e il totale non la comprende. Il totale e' un testo (il campo [PAGINE]
+    conterebbe anche la copertina) e si scrive anche nella copertina stessa.
+    """
+    nomeCopertina = LeenoCopertine.nome_copertina(copertina)
+    if not (nomeCopertina and nDocPdf.Sheets.hasByName(nomeCopertina)):
+        return
+    pagine = str(_pagineStampa(nDocPdf, nSheet))
+    SheetUtils.replaceText(nDocPdf.Sheets.getByName(nomeCopertina), {'[PAGINE]': pagine})
+    extra = dict(ctx['extra'] or {})
+    extra['[PAGINE]'] = pagine
+    ctx2 = dict(ctx, extra=extra, testate={})
+    pageStyles = nDocPdf.StyleFamilies.getByName('PageStyles')
+    for nomeStile in nomiStili:
+        oStile = pageStyles.getByName(nomeStile)
+        oStile.FirstPageNumber = 1
+        LeenoPagina.applica_stile_pagina(oDoc, oStile, nomeFoglio, ctx2, nDocPdf)
+
+
 def _indirizzoArea(oSheet, raffronto=None):
     """Area di stampa del foglio come in MENU_sistema_pagine (LeenoPagina.area_stampa), come indirizzo."""
     inizio, colonna, fine = LeenoPagina.area_stampa(oSheet, raffronto)
@@ -377,7 +371,8 @@ def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
                       vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
-                      analisi=False, riempiLarghezza=False, adattaAltezze=True, senzaRigheRipetute=False):
+                      analisi=False, riempiLarghezza=False, adattaAltezze=True, senzaRigheRipetute=False,
+                      copertina=None):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -394,6 +389,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     adattaAltezze: sulla copia adatta l'altezza delle righe al contenuto (adattaAltezzaRiga); non per gli atti
         contabili, le cui altezze, righe di riempimento e salti pagina sono fissati all'emissione.
     senzaRigheRipetute: nella copia non ripete in ogni pagina le righe da ripetere del foglio (CdP).
+    copertina: chiave dell'elaborato in LeenoCopertine.FOGLI_COPERTINA (None: nessuna copertina).
     Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale).
     I salti pagina, e il numero di pagine [PAGINE] della copertina, si leggono dalla copia dopo l'altezza righe.
     """
@@ -453,19 +449,17 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
             if fine < area.EndRow:
                 nSheet.PrintAreas = (nSheet.getCellRangeByPosition(
                     area.StartColumn, area.StartRow, area.EndColumn, fine).RangeAddress,)
-        # numero di pagine dalle interruzioni della copia, a layout definitivo
-        copertine = [foglio for foglio in nDocPdf.Sheets if foglio.Name != nomeFoglio]
-        if copertine:
-            aree = nSheet.getPrintAreas()
-            SheetUtils.replaceText(copertine[0], {'[PAGINE]': str(_pagineFoglio(nSheet, aree[0] if aree else area))})
         if fondoBianco:
             LeenoSheetUtils.SbiancaCellePrintArea(nSheet, conservaAltezze=True)
+        _numeraSenzaCopertina(nDocPdf, nSheet, nomiStili, copertina, oDoc, nomeFoglio, ctx)
 
     # [PAGINE] resta com'e' nella copertina fino a preparaCopia, che lo sostituisce con il numero reale
     docSubst['[PAGINE]'] = '[PAGINE]'
     printAreas = {nomeFoglio: area} if area is not None else None
-    SheetUtils.pdfExport(oDoc, selection, destPath, preparaCopia,
-                         lambda oDoc, nDoc: prepareCover(oDoc, nDoc, docSubst), printAreas)
+    coverBuilder = None
+    if copertina:
+        coverBuilder = lambda oDoc, nDoc: prepareCover(oDoc, nDoc, docSubst, copertina, nSal)
+    SheetUtils.pdfExport(oDoc, selection, destPath, preparaCopia, coverBuilder, printAreas)
 
 
 def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True):
@@ -473,7 +467,7 @@ def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True):
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'ElencoPrezzi.pdf', 'ELENCO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('ELENCO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False,
-                      riempiLarghezza=True)
+                      riempiLarghezza=True, copertina='ELENCO')
 
 
 def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):
@@ -481,20 +475,21 @@ def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'QuadroRaffronto.pdf', 'RAFFRONTO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RAFFRONTO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, True),
-                      stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO, impagina=True, raffronto=True)
+                      stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO, impagina=True, raffronto=True,
+                      copertina='RAFFRONTO')
 
 
 def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio Analisi di Prezzo nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Analisi di Prezzo', 'AnalisiPrezzo.pdf', 'ANALISI',
                       fondoBianco=fondoBianco, areaDa=_areaAnalisi,
-                      impagina=True, analisi=True)
+                      impagina=True, analisi=True, copertina='ANALISI')
 
 
 def PdfVariante(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio VARIANTE nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco,
-                      impagina=True)
+                      impagina=True, copertina='VARIANTE')
 
 
 def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
@@ -503,20 +498,20 @@ def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
     _esportaPdfFoglio(destFolder, nTavola, foglio, 'CostiManodopera_Variante.pdf' if variante else 'CostiManodopera.pdf',
                       foglio, fondoBianco=fondoBianco,
                       titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
-                      vistaManodopera=True, impagina=True)
+                      vistaManodopera=True, impagina=True, copertina='MDO')
 
 
 def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF la Lista delle Lavorazioni e Forniture (foglio Richiesta offerta, colonne A:H)."""
     _esportaPdfFoglio(destFolder, nTavola, 'Richiesta offerta', 'RichiestaOfferta.pdf', 'RICHIESTA',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RICHIESTA'),
-                      areaDa=_areaRichiesta, tagliaPaginaVuota=True)
+                      areaDa=_areaRichiesta, tagliaPaginaVuota=True, copertina='RICHIESTA')
 
 
 def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True):
     """Esporta in formato PDF il foglio COMPUTO nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'ComputoMetrico.pdf', 'COMPUTO', fondoBianco=fondoBianco,
-                      impagina=True)
+                      impagina=True, copertina='COMPUTO')
 
 
 def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
@@ -547,7 +542,8 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
     nomeFile, chiave = _DOCUMENTI_SAL[tipo]
     _esportaPdfFoglio(destFolder, nTavola, nomeFoglio,
                       f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco,
-                      adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'))
+                      adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'),
+                      copertina=None if tipo == 'CdP' else chiave)
     return True
 
 
@@ -661,10 +657,17 @@ def MENU_Pdf():
     Dialogs.Info(Title='Esportazione PDF',
                  Text="Inizia l'esportazione di %d elaborati.\n"
                       "L'operazione potrebbe richiedere qualche minuto: attendere il messaggio di fine lavoro." % len(lavori))
+    LeenoCopertine.preleva_avvisi()
     fallite = _eseguiConAttesa(lavori) + assenti
+    # avvisi delle copertine (mancanti, segnaposto non risolti): un solo messaggio a fine lavoro
+    avvisi = LeenoCopertine.preleva_avvisi()
+    testoAvvisi = ('\n\nCopertine:\n' + '\n'.join(avvisi)) if avvisi else ''
     if fallite:
         Dialogs.Exclamation(Title='Esportazione PDF',
-                            Text='Non sono stati esportati: ' + ', '.join(fallite) + '.')
+                            Text='Non sono stati esportati: ' + ', '.join(fallite) + '.' + testoAvvisi)
+    elif avvisi:
+        Dialogs.Exclamation(Title='Esportazione PDF',
+                            Text='Esportazione completata: %d elaborati salvati in\n%s%s' % (len(lavori), destFolder, testoAvvisi))
     else:
         Dialogs.Info(Title='Esportazione PDF',
                      Text='Esportazione completata: %d elaborati salvati in\n%s' % (len(lavori), destFolder))

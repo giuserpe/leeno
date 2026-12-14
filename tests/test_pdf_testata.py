@@ -68,11 +68,14 @@ def _carica_pdf(ps=None, **extra):
         "LeenoSheetUtils": MagicMock(),
         "SheetUtils": MagicMock(),
         "DocUtils": MagicMock(),
+        # senza copertina: la numerazione non va toccata
+        "LeenoCopertine": SimpleNamespace(nome_copertina=lambda chiave: None, aggiungi_copertina=MagicMock(),
+                                          preleva_avvisi=lambda: []),
     }
     ns.update(extra)
     return carica(
         PYTHONPATH_DIR / "LeenoPdf.py",
-        ("prepareCover", "_tavola", "_pagineFoglio", "_esportaPdfFoglio", "_indirizzoArea", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
+        ("prepareCover", "_tavola", "_pagineFoglio", "_pagineStampa", "_numeraSenzaCopertina", "_esportaPdfFoglio", "_indirizzoArea", "_areaElenco", "_areaAnalisi", "_areaRichiesta", "_ultimaRigaStampata", "PdfRichiestaOfferta",
          "PdfElencoPrezzi", "PdfQuadroRaffronto", "PdfComputoMetrico", "PdfVariante",
          "PdfAnalisiPrezzo", "PdfCostiManodopera", "PdfAttoSal", "_eseguiConAttesa", "MENU_Pdf"),
         ("_DOCUMENTI_SAL", "_RIGHE_VUOTE_RICHIESTA", "_MESSAGGIO_ATTESA", "_SAL_FINALE", "_NUMERI_TAVOLA"), ns)
@@ -370,22 +373,41 @@ class TestEsportazione(unittest.TestCase):
         copia, nSheet, _ = self._copia_preparata()
         nSheet.setPrintTitleRows.assert_not_called()
 
-    def test_pagine_della_copertina_dalle_interruzioni_della_copia_dopo_l_altezza_righe(self):
-        ordine = []
+    def _copia_con_copertina(self, ordine=None):
+        """Copia di stampa con copertina e foglio da 17 pagine di stampa (area dichiarata)."""
+        ordine = [] if ordine is None else ordine
+        self.ns["LeenoCopertine"] = SimpleNamespace(nome_copertina=lambda chiave: "cP_Cop_Computo",
+                                                    aggiungi_copertina=MagicMock(), preleva_avvisi=lambda: [])
         self.ns["LeenoSheetUtils"].adattaAltezzaRiga.side_effect = lambda *a, **k: ordine.append("altezza")
-        self.sheet_utils.replaceText.side_effect = lambda *a: ordine.append("pagine")
         self.ns["PdfComputoMetrico"]("c", 1)
         preparaCopia = self._argomenti_pdfexport()[3]
         copia = MagicMock()
-        cover = SimpleNamespace(Name="cT_Cop")
-        nSheet = copia.Sheets.getByName.return_value
+        cover = MagicMock()
+        nSheet = MagicMock()
         nSheet.Name = "COMPUTO"
         nSheet.getPrintAreas.return_value = (_area(0, 2, 41, 119),)
-        nSheet.RowPageBreaks = [SimpleNamespace(Position=p) for p in (0, 40, 80, 130)]
+        copia.Sheets.getByName.side_effect = lambda n: cover if n == "cP_Cop_Computo" else nSheet
         copia.Sheets.__iter__ = lambda self: iter([cover, nSheet])
+        copia.getRendererCount.side_effect = lambda zona, opz: 17
         preparaCopia(copia, ["PageStyle_COMPUTO_A4"])
-        self.sheet_utils.replaceText.assert_called_once_with(cover, {"[PAGINE]": "3"})  # 2 interne all'area + 1
-        self.assertEqual(ordine, ["altezza", "pagine"])
+        return copia, cover, nSheet
+
+    def test_con_la_copertina_il_totale_pagine_e_quello_del_foglio_dal_motore_di_stampa(self):
+        ordine = []
+        self.sheet_utils.replaceText.side_effect = lambda *a: ordine.append("pagine")
+        copia, cover, nSheet = self._copia_con_copertina(ordine)
+        self.sheet_utils.replaceText.assert_called_once_with(cover, {"[PAGINE]": "17"})
+        self.assertEqual(ordine, ["altezza", "pagine"])  # a layout definitivo
+        # il totale e' un testo e la numerazione riparte da 1: la copertina non conta
+        ctx2 = self.pagina.applica_stile_pagina.call_args_list[-1][0][3]
+        self.assertEqual(ctx2["extra"]["[PAGINE]"], "17")
+        stile = copia.StyleFamilies.getByName.return_value.getByName.return_value
+        self.assertEqual(stile.FirstPageNumber, 1)
+
+    def test_senza_copertina_la_numerazione_resta_automatica(self):
+        self.ns["PdfComputoMetrico"]("c", 1)
+        copia, nSheet, stile = self._copia_preparata()
+        copia.getRendererCount.assert_not_called()
 
     def test_la_copertina_riceve_il_segnaposto_pagine_intatto(self):
         self.ns["PdfComputoMetrico"]("c", 1)
@@ -727,44 +749,20 @@ class TestAvvisiEsportazione(unittest.TestCase):
 
 
 class TestCopertina(unittest.TestCase):
-    def test_i_segnaposto_della_copertina_usano_s2_e_il_documento(self):
-        sheet_utils = MagicMock()
-        doc_utils = MagicMock()
-        cover_doc = MagicMock()
-        cover_doc.Sheets.__contains__.return_value = True
-        cover_doc.Sheets.__getitem__.return_value = SimpleNamespace(PageStyle="", PrintAreas=())
-        doc_utils.loadDocument.return_value = cover_doc
-        ns = _carica_pdf({"fileCopertine": "c.ods", "copertina": "Copertina 1"},
-                         SheetUtils=sheet_utils, DocUtils=doc_utils)
-        nDoc = MagicMock()
-        nDoc.Sheets.Count = 1
-        docSubst = {"[DOCUMENTO]": "Libretto delle Misure", "[NUMERO_DOCUMENTO]": "5", "[PAGINE]": 7, "[SAL]": "2"}
-        self.assertTrue(ns["prepareCover"](_documento(), nDoc, docSubst))
-        (_, sostituzioni), _ = sheet_utils.replaceText.call_args
-        self.assertEqual(sostituzioni["[PROGETTO]"], "Lavori di prova")
-        self.assertEqual(sostituzioni["[COMMITTENTE]"], "Comune di Matera")
-        self.assertEqual(sostituzioni["[FILE]"], "Prova Esempio.ods")
-        self.assertEqual((sostituzioni["[DOCUMENTO]"], sostituzioni["[PAGINE]"], sostituzioni["[SAL]"]),
-                         ("Libretto delle Misure", 7, "2"))
+    def test_prepare_cover_delega_a_leenocopertine(self):
+        copertine = SimpleNamespace(aggiungi_copertina=MagicMock(return_value=object()))
+        ns = _carica_pdf(LeenoCopertine=copertine)
+        docSubst = {"[DOCUMENTO]": "Libretto delle Misure"}
+        self.assertTrue(ns["prepareCover"]("doc", "nDoc", docSubst, "LIBRETTO", 2))
+        copertine.aggiungi_copertina.assert_called_once_with("doc", "nDoc", "LIBRETTO", docSubst, 2)
 
-    def test_la_copertina_importata_ha_i_valori_al_posto_delle_formule(self):
-        sheet_utils = MagicMock()
-        doc_utils = MagicMock()
-        cover_doc = MagicMock()
-        cover_doc.Sheets.__contains__.return_value = True
-        foglio = SimpleNamespace(PageStyle="", PrintAreas=())
-        cover_doc.Sheets.__getitem__.return_value = foglio
-        doc_utils.loadDocument.return_value = cover_doc
-        ns = _carica_pdf({"fileCopertine": "c.ods", "copertina": "Copertina 1"},
-                         SheetUtils=sheet_utils, DocUtils=doc_utils)
-        nDoc = MagicMock()
-        nDoc.Sheets.Count = 1
-        ns["prepareCover"](_documento(), nDoc, {})
-        sheet_utils.copiaValoriFormule.assert_called_once_with(foglio, nDoc.Sheets[1])
+    def test_senza_copertina_prepare_cover_ritorna_falso(self):
+        ns = _carica_pdf(LeenoCopertine=SimpleNamespace(aggiungi_copertina=MagicMock(return_value=None)))
+        self.assertFalse(ns["prepareCover"]("doc", "nDoc", {}, "CDP"))
 
-    def test_senza_copertina_non_fa_nulla(self):
-        ns = _carica_pdf({"fileCopertine": "", "copertina": ""})
-        self.assertFalse(ns["prepareCover"](_documento(), MagicMock(), {}))
+    def test_il_cdp_non_ha_copertina_gli_altri_atti_si(self):
+        sorgente = (PYTHONPATH_DIR / "LeenoPdf.py").read_text(encoding="utf-8")
+        self.assertIn("copertina=None if tipo == 'CdP' else chiave", sorgente)
 
 
 if __name__ == "__main__":

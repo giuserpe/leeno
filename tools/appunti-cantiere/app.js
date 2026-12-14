@@ -940,6 +940,9 @@
       streamCamera.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }).catch(function () { /* zoom non applicabile: resta il valore precedente */ });
     } else { v.style.transform = 'scale(' + z + ')'; }
     zoomVal = z; s.value = z;
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
+      b.classList.toggle('attivo', Math.abs(parseFloat(b.getAttribute('data-z')) - z) < 0.05);
+    });
     document.getElementById('cam-zoom-val').textContent = (Math.round(z * 10) / 10).toString().replace('.', ',') + 'x';
   }
   function chiudiFotocamera() {
@@ -961,6 +964,14 @@
         sl.min = zoomHw ? zoomHw.min : 1;
         sl.max = zoomHw ? zoomHw.max : 4;
         sl.step = zoomHw && cap.zoom.step ? cap.zoom.step : 0.1;
+        var minZ = zoomHw ? zoomHw.min : 1, maxZ = zoomHw ? zoomHw.max : 4;
+        Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
+          var z = parseFloat(b.getAttribute('data-z'));
+          b.disabled = z < minZ - 0.001 || z > maxZ + 0.001;
+        });
+        var fmt = function (n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); };
+        document.getElementById('cam-zoom-info').textContent = (zoomHw ? 'Zoom della fotocamera: da ' : 'Zoom digitale: da ') + fmt(minZ) + 'x a ' + fmt(maxZ) + 'x' +
+          (minZ > 0.6 ? ' (0,6x non disponibile in questo browser)' : '');
         v.srcObject = s;
         document.getElementById('camera').hidden = false;
         impostaZoom(1);
@@ -980,6 +991,9 @@
     document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
     document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
     document.getElementById('cam-zoom').addEventListener('input', function (ev) { impostaZoom(parseFloat(ev.target.value)); });
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
+      b.addEventListener('click', function () { impostaZoom(parseFloat(b.getAttribute('data-z'))); });
+    });
     // Pizzicamento con due dita sull'anteprima
     (function () {
       var vista = document.getElementById('cam-vista'), punti = {}, d0 = 0, z0 = 1;

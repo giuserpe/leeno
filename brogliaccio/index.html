@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121a23">
-<meta name="brogliaccio-versione" content="0.7.14">
+<meta name="brogliaccio-versione" content="0.7.15">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Brogliaccio per LeenO</title>
@@ -76,6 +76,8 @@ button.cta-grande { width:100%; margin:.6rem 0; padding:.85rem 1rem; font-size:1
 .cam-preset button { margin:0; min-height:44px; min-width:64px; padding:.3rem .8rem; border-radius:22px; background:transparent; color:#fff; border:1px solid rgba(255,255,255,.5); }
 .cam-preset button.attivo { background:#fff; color:#000; border-color:#fff; font-weight:700; }
 .cam-preset button:disabled { opacity:.35; }
+#cam-lente[hidden] { display:none; }
+#cam-lente { border-style:dashed; }
 #cam-zoom-info { text-align:center; color:rgba(255,255,255,.7); font:.78rem var(--display); padding:.3rem 1rem 0; }
 .cam-barra { display:flex; justify-content:space-between; gap:1rem; padding:1rem; padding-bottom:calc(1rem + env(safe-area-inset-bottom, 0px)); }
 .cam-barra button { flex:1; margin:0; min-height:56px; }
@@ -148,7 +150,7 @@ footer.dona a:hover { background:var(--cta); color:#fff; }
 <div id="camera" hidden>
   <div class="cam-vista" id="cam-vista"><video id="cam-video" playsinline muted autoplay></video></div>
   <div class="cam-zoom"><span>Zoom</span><input type="range" id="cam-zoom" min="1" max="4" step="0.1" value="1"><output id="cam-zoom-val">1x</output></div>
-  <div class="cam-preset" id="cam-preset"><button type="button" data-z="0.6">0,6x</button><button type="button" data-z="1">1x</button><button type="button" data-z="2">2x</button></div>
+  <div class="cam-preset" id="cam-preset"><button type="button" data-z="0.6">0,6x</button><button type="button" data-z="1">1x</button><button type="button" data-z="2">2x</button><button type="button" id="cam-lente" hidden>Obiettivo</button></div>
   <div id="cam-zoom-info"></div>
   <div class="cam-barra">
     <button type="button" id="cam-chiudi">Annulla</button>

@@ -940,7 +940,7 @@
       streamCamera.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }).catch(function () { /* zoom non applicabile: resta il valore precedente */ });
     } else { v.style.transform = 'scale(' + z + ')'; }
     zoomVal = z; s.value = z;
-    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button[data-z]'), function (b) {
       b.classList.toggle('attivo', Math.abs(parseFloat(b.getAttribute('data-z')) - z) < 0.05);
     });
     document.getElementById('cam-zoom-val').textContent = (Math.round(z * 10) / 10).toString().replace('.', ',') + 'x';
@@ -952,30 +952,71 @@
     zoomHw = null; zoomVal = 1;
     document.getElementById('camera').hidden = true;
   }
+  // Obiettivi: il browser espone lo zoom ottico solo dell'obiettivo principale (da 1x). Gli altri obiettivi posteriori (per esempio
+  // l'ultragrandangolo 0,6x) compaiono, se il sistema li rende visibili alle app, come fotocamere separate: il pulsante Obiettivo le alterna
+  // e la scelta viene ricordata.
+  var LENTE_KEY = 'appunti-cantiere-lente';
+  var camerePost = [], camIdx = 0;
+  function fermaStream() {
+    if (streamCamera) { streamCamera.getTracks().forEach(function (t) { t.stop(); }); streamCamera = null; }
+  }
+  function formatoZoom(n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); }
+  function configuraStream(s) {
+    streamCamera = s;
+    var v = document.getElementById('cam-video'), sl = document.getElementById('cam-zoom');
+    var cap = (s.getVideoTracks()[0].getCapabilities && s.getVideoTracks()[0].getCapabilities()) || {};
+    zoomHw = (cap.zoom && cap.zoom.max > cap.zoom.min) ? { min: cap.zoom.min, max: cap.zoom.max } : null;
+    sl.min = zoomHw ? zoomHw.min : 1;
+    sl.max = zoomHw ? zoomHw.max : 4;
+    sl.step = zoomHw && cap.zoom.step ? cap.zoom.step : 0.1;
+    var minZ = zoomHw ? zoomHw.min : 1, maxZ = zoomHw ? zoomHw.max : 4;
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button[data-z]'), function (b) {
+      var z = parseFloat(b.getAttribute('data-z'));
+      b.disabled = z < minZ - 0.001 || z > maxZ + 0.001;
+    });
+    v.srcObject = s;
+    document.getElementById('camera').hidden = false;
+    impostaZoom(1);
+    aggiornaInfoCamera(minZ, maxZ);
+    return v.play();
+  }
+  function aggiornaInfoCamera(minZ, maxZ) {
+    var info = (zoomHw ? 'Zoom della fotocamera: da ' : 'Zoom digitale: da ') + formatoZoom(minZ) + 'x a ' + formatoZoom(maxZ) + 'x';
+    if (minZ > 0.6) {
+      info += camerePost.length > 1 ? ' (per 0,6x prova Obiettivo)' : ' (0,6x non disponibile: il telefono espone una sola fotocamera posteriore)';
+    }
+    info += ' | Fotocamere posteriori viste dal browser: ' + camerePost.length;
+    document.getElementById('cam-zoom-info').textContent = info;
+    var bl = document.getElementById('cam-lente');
+    if (bl) { bl.hidden = camerePost.length < 2; bl.textContent = 'Obiettivo ' + (camIdx + 1) + '/' + camerePost.length; }
+  }
+  function apriLente(deviceId) {
+    fermaStream();
+    var video = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    if (deviceId) { video.deviceId = { exact: deviceId }; } else { video.facingMode = { ideal: 'environment' }; }
+    return navigator.mediaDevices.getUserMedia({ video: video, audio: false }).then(configuraStream);
+  }
+  function elencaCamere(s) {
+    if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve();
+    return navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      camerePost = ds.filter(function (d) { return d.kind === 'videoinput' && !/front|anterior|user|selfie/i.test(d.label); });
+      var corrente = s.getVideoTracks()[0].getSettings ? s.getVideoTracks()[0].getSettings().deviceId : null;
+      camIdx = 0;
+      camerePost.forEach(function (d, i) { if (d.deviceId === corrente) camIdx = i; });
+    }).catch(function () { camerePost = []; });
+  }
   function apriFotocamera() {
     var selettore = document.getElementById('file-foto');
     if (!cameraOk || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { selettore.click(); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
-      .then(function (s) {
-        streamCamera = s;
-        var v = document.getElementById('cam-video'), sl = document.getElementById('cam-zoom');
-        var cap = (s.getVideoTracks()[0].getCapabilities && s.getVideoTracks()[0].getCapabilities()) || {};
-        zoomHw = (cap.zoom && cap.zoom.max > cap.zoom.min) ? { min: cap.zoom.min, max: cap.zoom.max } : null;
-        sl.min = zoomHw ? zoomHw.min : 1;
-        sl.max = zoomHw ? zoomHw.max : 4;
-        sl.step = zoomHw && cap.zoom.step ? cap.zoom.step : 0.1;
-        var minZ = zoomHw ? zoomHw.min : 1, maxZ = zoomHw ? zoomHw.max : 4;
-        Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
-          var z = parseFloat(b.getAttribute('data-z'));
-          b.disabled = z < minZ - 0.001 || z > maxZ + 0.001;
-        });
-        var fmt = function (n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); };
-        document.getElementById('cam-zoom-info').textContent = (zoomHw ? 'Zoom della fotocamera: da ' : 'Zoom digitale: da ') + fmt(minZ) + 'x a ' + fmt(maxZ) + 'x' +
-          (minZ > 0.6 ? ' (0,6x non disponibile in questo browser)' : '');
-        v.srcObject = s;
-        document.getElementById('camera').hidden = false;
-        impostaZoom(1);
-        return v.play();
+    var salvata = null;
+    try { salvata = localStorage.getItem(LENTE_KEY); } catch (e) { /* senza memoria locale si usa l'obiettivo predefinito */ }
+    apriLente(null)
+      .then(function () { return elencaCamere(streamCamera); })
+      .then(function () {
+        var i = -1;
+        camerePost.forEach(function (d, k) { if (d.deviceId === salvata) i = k; });
+        if (i >= 0 && i !== camIdx) { camIdx = i; return apriLente(camerePost[i].deviceId).then(function () { aggiornaInfoCamera(zoomHw ? zoomHw.min : 1, zoomHw ? zoomHw.max : 4); }); }
+        aggiornaInfoCamera(zoomHw ? zoomHw.min : 1, zoomHw ? zoomHw.max : 4);
       })
       .catch(function (e) {
         chiudiFotocamera();
@@ -984,16 +1025,26 @@
         } else { selettore.click(); }
       });
   }
+  function cambiaLente() {
+    if (camerePost.length < 2) return;
+    camIdx = (camIdx + 1) % camerePost.length;
+    var id = camerePost[camIdx].deviceId;
+    apriLente(id).then(function () {
+      try { localStorage.setItem(LENTE_KEY, id); } catch (e) { /* scelta non ricordata */ }
+      aggiornaInfoCamera(zoomHw ? zoomHw.min : 1, zoomHw ? zoomHw.max : 4);
+    }).catch(function () { avviso('Obiettivo non disponibile.'); chiudiFotocamera(); });
+  }
   // Se index.html in cache e' piu' vecchio di app.js (cache mista dopo un aggiornamento) mancano gli elementi della fotocamera:
   // senza questa verifica l'errore bloccherebbe l'avvio (per esempio l'elenco del meteo) e Aggiungi foto usa il selettore di sistema.
-  var cameraOk = !!(document.getElementById('camera') && document.getElementById('cam-video') && document.getElementById('cam-zoom') && document.getElementById('cam-scatta') && document.getElementById('cam-chiudi'));
+  var cameraOk = !!(document.getElementById('camera') && document.getElementById('cam-video') && document.getElementById('cam-zoom') && document.getElementById('cam-scatta') && document.getElementById('cam-lente') && document.getElementById('cam-chiudi'));
   if (cameraOk) {
     document.getElementById('cam-chiudi').addEventListener('click', chiudiFotocamera);
     document.addEventListener('visibilitychange', function () { if (document.hidden) chiudiFotocamera(); });
     document.getElementById('cam-zoom').addEventListener('input', function (ev) { impostaZoom(parseFloat(ev.target.value)); });
-    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#cam-preset button[data-z]'), function (b) {
       b.addEventListener('click', function () { impostaZoom(parseFloat(b.getAttribute('data-z'))); });
     });
+    document.getElementById('cam-lente').addEventListener('click', cambiaLente);
     // Pizzicamento con due dita sull'anteprima
     (function () {
       var vista = document.getElementById('cam-vista'), punti = {}, d0 = 0, z0 = 1;

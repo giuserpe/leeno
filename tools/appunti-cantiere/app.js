@@ -2,6 +2,33 @@
 /* Brogliaccio per LeenO: interfaccia. Dati solo su questo dispositivo. */
 (function () {
   'use strict';
+  // Se l'avvio fallisce, mostra l'errore invece di una pagina vuota (i dati sul telefono non vengono toccati).
+  window.addEventListener('error', function (ev) {
+    var a = document.getElementById('app');
+    if (a && !a.children.length) { a.textContent = 'Errore di avvio: ' + (ev.message || 'sconosciuto') + '. Ricarica la pagina: i dati sul telefono non sono stati toccati.'; }
+  });
+  // Cache mista dopo un aggiornamento: index.html e app.js di versioni diverse. Si eliminano il service worker e la cache
+  // dell'app (mai i dati dei cantieri, che stanno in localStorage e IndexedDB) e si ricarica, una sola volta per sessione.
+  function rigenera() {
+    var FLAG = 'brogliaccio-rigenera';
+    try {
+      if (sessionStorage.getItem(FLAG)) { sessionStorage.removeItem(FLAG); return false; }
+      sessionStorage.setItem(FLAG, '1');
+    } catch (e) { return false; }
+    var attese = [];
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      attese.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    }
+    if (window.caches) {
+      attese.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    }
+    var a = document.getElementById('app');
+    if (a) a.textContent = 'Aggiornamento in corso...';
+    Promise.all(attese).catch(function () { /* si ricarica comunque */ }).then(function () { location.reload(); });
+    return true;
+  }
+  var metaVersione = document.querySelector('meta[name="brogliaccio-versione"]');
+  if ((!metaVersione || metaVersione.getAttribute('content') !== window.Core.VERSIONE) && rigenera()) return;
   var C = window.Core, KEY = 'appunti-cantiere-v1', TEMA_KEY = 'appunti-cantiere-tema';
   var cantiereApertoId = null, dataAperta = null, urlFotoAttive = [];
   var cantiereApertoRif = null, giornoApertoRif = null;

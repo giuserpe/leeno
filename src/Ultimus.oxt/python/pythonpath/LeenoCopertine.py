@@ -53,6 +53,7 @@ _SEGNAPOSTI_PAGINA = ('[PAGINA]', '[PAGINE]')
 # Ogni voce: (segnaposto, etichetta, occorrenza dell'etichetta o None per la prima non vuota).
 _SEGNAPOSTI_S2 = (
     ('[LOCALITA]', 'Località', None),
+    ('[PROVINCIA]', 'Provincia', None),
     ('[APPALTATORE]', 'Appaltatore', None),
     ('[CONTRATTO_IMPORTO]', 'Importo contrattuale', 1),
     ('[CONTRATTO_REPERTORIO]', 'Repertorio n.', 1),
@@ -211,6 +212,50 @@ def segnaposto_residui(oSheet):
     return residui
 
 
+# colonna da cui si misurano i testi delle celle unite (fuori dall'area di stampa)
+_COLONNA_MISURA = 12
+
+
+def adatta_altezze(oSheet):
+    """
+    Porta ogni riga con testo almeno all'altezza che il testo richiede. Le righe vuote e quelle
+    piu' alte del necessario restano come sono: danno il ritmo verticale della copertina.
+    adattaAltezzaRiga non serve: Calc ignora le celle unite nell'altezza ottimale e riporterebbe
+    a un'altezza minima anche le righe di spaziatura. Il testo di una cella unita si misura percio'
+    in una cella di pari larghezza, a destra dell'area di stampa, che poi si svuota.
+    """
+    aree = oSheet.PrintAreas
+    if not aree:
+        return
+    ultima, colonne = aree[0].EndRow, aree[0].EndColumn
+    for r in range(ultima + 1):
+        misure = []
+        for c in range(colonne + 1):
+            cella = oSheet.getCellByPosition(c, r)
+            if not cella.String:
+                continue
+            zona = oSheet.createCursorByRange(cella)
+            zona.collapseToMergedArea()
+            misure.append((cella, zona.Size.Width))
+        if not misure:
+            continue
+        for i, (cella, larghezza) in enumerate(misure):
+            colonna = oSheet.Columns.getByIndex(_COLONNA_MISURA + i)
+            colonna.Width = larghezza
+            aus = oSheet.getCellByPosition(_COLONNA_MISURA + i, r)
+            aus.String = cella.String
+            aus.CharFontName = cella.CharFontName
+            aus.CharHeight = cella.CharHeight
+            aus.CharWeight = cella.CharWeight
+            aus.IsTextWrapped = True
+        riga = oSheet.Rows.getByIndex(r)
+        altezza = riga.Height
+        riga.OptimalHeight = True
+        necessaria = riga.Height
+        riga.Height = max(altezza, necessaria)
+        oSheet.getCellRangeByPosition(_COLONNA_MISURA, r, _COLONNA_MISURA + len(misure) - 1, r).clearContents(23)
+
+
 def aggiungi_copertina(oDoc, nDoc, chiave, docSubst=None, nSal=None):
     """
     Aggiunge al documento di stampa nDoc la copertina dell'elaborato `chiave` e la compila.
@@ -246,4 +291,11 @@ def aggiungi_copertina(oDoc, nDoc, chiave, docSubst=None, nSal=None):
     residui = segnaposto_residui(copia)
     if residui:
         avvisa('Copertina %s: segnaposto non risolti %s' % (nome, ', '.join(residui)))
+    adatta_altezze(copia)
+    aree = copia.PrintAreas
+    if aree:
+        zona = copia.getCellRangeByPosition(aree[0].StartColumn, aree[0].StartRow, aree[0].EndColumn, aree[0].EndRow)
+        pagine = nDoc.getRendererCount(zona, ())
+        if pagine > 1:
+            avvisa('Copertina %s: occupa %d pagine, va ridotto il contenuto' % (nome, pagine))
     return copia

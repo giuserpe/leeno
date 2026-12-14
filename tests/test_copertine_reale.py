@@ -60,10 +60,10 @@ class TestCopertineReali(unittest.TestCase):
         import re
         ns["re"] = re
         carica(PYTHONPATH_DIR / "LeenoCopertine.py",
-               ("e_copertina", "nome_copertina", "avvisa", "preleva_avvisi", "_percorso_template",
+               ("e_copertina", "nome_copertina", "avvisa", "preleva_avvisi", "_percorso_template", "adatta_altezze",
                 "assicura_copertine", "_importa_copertina", "_data_sal", "valori_copertina",
                 "segnaposto_residui", "aggiungi_copertina"),
-               ("FOGLI_COPERTINA", "_PREFISSI", "_PERCORSO_TEMPLATE", "_SEGNAPOSTI_PAGINA", "_SEGNAPOSTI_S2",
+               ("FOGLI_COPERTINA", "_PREFISSI", "_PERCORSO_TEMPLATE", "_SEGNAPOSTI_PAGINA", "_SEGNAPOSTI_S2", "_COLONNA_MISURA",
                 "_avvisi"), ns)
         ns["_percorso_template"] = lambda: str(TEMPLATE)
         cls.m = ns
@@ -80,7 +80,7 @@ class TestCopertineReali(unittest.TestCase):
         for nome in ("cP_Cop_Computo", "cT_Cop_SAL"):
             foglio = self.doc.Sheets.getByName(nome)
             self.assertFalse(foglio.IsVisible)
-            self.assertEqual(foglio.PageStyle, "Page_Style_COPERTINE")
+            self.assertEqual(foglio.PageStyle, "Page_Style_COPERTINA_PDF")
         self.assertFalse(self.doc.Sheets.hasByName("cP_Cop_Elenco"))
 
     def test_2_la_copertina_modificata_dall_utente_non_si_sovrascrive(self):
@@ -95,7 +95,7 @@ class TestCopertineReali(unittest.TestCase):
         copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "COMPUTO", {"[DOCUMENTO]": "Computo di prova"})
         self.assertIsNotNone(copia)
         self.assertTrue(copia.IsVisible)
-        testo = " ".join(copia.getCellByPosition(c, r).String for r in range(40) for c in range(4))
+        testo = " ".join(copia.getCellByPosition(c, r).String for r in range(40) for c in range(5))
         oggetto = self.m["SheetUtils"].leggi_dato_etichettato(self.doc.Sheets.getByName("S2"), "OGGETTO")
         self.assertTrue(oggetto)
         self.assertIn(oggetto, testo)
@@ -104,7 +104,7 @@ class TestCopertineReali(unittest.TestCase):
         self.assertNotIn("[PROGETTO]", testo)
         # il foglio del file di lavoro conserva i segnaposto: segue S2 anche dopo le modifiche
         vivo = self.doc.Sheets.getByName("cP_Cop_Computo")
-        self.assertIn("[PROGETTO]", " ".join(vivo.getCellByPosition(c, r).String for r in range(40) for c in range(4)))
+        self.assertIn("[PROGETTO]", " ".join(vivo.getCellByPosition(c, r).String for r in range(40) for c in range(5)))
 
     def test_4_pagine_resta_nella_copertina_e_i_residui_si_segnalano(self):
         self.m["preleva_avvisi"]()
@@ -113,13 +113,38 @@ class TestCopertineReali(unittest.TestCase):
         vivo.getCellRangeByName("B1").String = "[NON_ESISTE]"
         copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "LIBRETTO",
                                              {"[PAGINE]": "[PAGINE]", "[SAL]": "3"}, 3)
-        testo = " ".join(copia.getCellByPosition(c, r).String for r in range(40) for c in range(4))
+        testo = " ".join(copia.getCellByPosition(c, r).String for r in range(40) for c in range(5))
         self.assertIn("[PAGINE]", testo)
         self.assertIn("n. 3", testo)
         self.assertTrue(any("[NON_ESISTE]" in a for a in self.m["preleva_avvisi"]()))
         vivo.getCellRangeByName("B1").String = ""
 
-    def test_5_il_cdp_non_ha_copertina(self):
+    def test_5_gli_atti_contabili_non_hanno_la_data_la_localita_e_nel_corpo(self):
+        oggi = date.today().strftime("%d/%m/%Y")
+        localita = self.m["SheetUtils"].leggi_dato_etichettato(self.doc.Sheets.getByName("S2"), "Località")
+        self.assertTrue(localita)
+        for chiave in ("LIBRETTO", "REGISTRO", "SAL"):
+            copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), chiave, {"[SAL]": "1"}, 1)
+            testo = " ".join(copia.getCellByPosition(c, r).String for r in range(40) for c in range(5))
+            self.assertNotIn(oggi, testo, chiave)
+            self.assertIn(localita, testo, chiave)
+
+    def test_6_un_oggetto_lungo_non_viene_tagliato_e_i_bordi_non_ci_sono(self):
+        s2 = self.doc.Sheets.getByName("S2")
+        cella = s2.getCellRangeByName("C3")
+        originale = cella.String
+        cella.String = "OPERE DI RIQUALIFICAZIONE " * 12
+        try:
+            copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "COMPUTO", {})
+        finally:
+            cella.String = originale
+        riga = next(r for r in range(40) if copia.getCellByPosition(1, r).String.startswith("OPERE DI"))
+        self.assertGreater(copia.Rows.getByIndex(riga).Height, 3000)  # piu' dei 20 mm previsti
+        stile = self.doc.StyleFamilies.getByName("PageStyles").getByName("Page_Style_COPERTINA_PDF")
+        self.assertEqual(stile.TopBorder.OuterLineWidth, 0)
+        self.assertEqual(stile.BottomBorder.OuterLineWidth, 0)
+
+    def test_7_il_cdp_non_ha_copertina(self):
         self.assertIsNone(self.m["aggiungi_copertina"](self.doc, self._nuovo(), "CDP"))
 
 

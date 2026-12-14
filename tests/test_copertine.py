@@ -101,6 +101,11 @@ class TestTemplate(unittest.TestCase):
         for nome in m["FOGLI_COPERTINA"].values():
             self.assertIn('table:name="%s"' % nome, contenuto, nome)
 
+    def test_nessuna_copertina_ripete_la_scritta_del_piede_di_pagina(self):
+        contenuto = zipfile.ZipFile(TEMPLATE).read("content.xml").decode("utf-8")
+        for m in re.finditer(r'<table:table table:name="(c[PT]_Cop_[^"]+)".*?</table:table>', contenuto, re.S):
+            self.assertNotIn("realizzato con", m.group(0), m.group(1))
+
     def test_i_segnaposto_delle_copertine_sono_noti(self):
         # ogni [SEGNAPOSTO] scritto nelle copertine del template deve avere un valore
         sorgente = MODULO.read_text(encoding="utf-8")

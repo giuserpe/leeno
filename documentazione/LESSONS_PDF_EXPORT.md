@@ -44,6 +44,8 @@ Scelta e compilazione sono in `LeenoCopertine.py`; `LeenoPdf.prepareCover` è so
 - Una copertina per elaborato, fogli `cP_Cop_*` (computo) e `cT_Cop_*` (atti contabili) del template `Computo_LeenO.ods`; il CdP non ne ha. I prefissi sono quelli che nascondono e mostrano `MENU_mostra_tabs_computo` e `MENU_mostra_tabs_contab`.
 - La copertina si copia nel file di lavoro, nascosta, alla prima esportazione dell'elaborato e non si tocca più: l'utente può modificarla. Nel foglio del file di lavoro restano i segnaposto, che si sostituiscono con i dati di S2 solo nella copia di stampa. Un foglio nascosto non si stampa: la copia va resa visibile.
 - La copertina non conta nella numerazione: `_numeraSenzaCopertina` imposta `FirstPageNumber = 1` sugli stili dell'elaborato e scrive il totale come testo (il campo `[PAGINE]` conterebbe anche la copertina). Senza copertina il campo resta.
+- Le copertine usano `Page_Style_COPERTINA_PDF`, gemello senza bordi di `Page_Style_COPERTINE` (che le copertine storiche `cP_Cop` e `cT_Cop` continuano a usare).
+- `adattaAltezzaRiga` non va usata sulle copertine: Calc ignora le celle unite nell'altezza ottimale e la funzione riporterebbe al minimo le righe di spaziatura. `LeenoCopertine.adatta_altezze` misura il testo in una cella ausiliaria di pari larghezza e fa solo crescere le righe.
 - Una copertina deve stare in una pagina (la verifica è `getRendererCount`): con le righe troppo alte esce su due e il totale delle pagine sbaglia.
 - Copertina mancante o segnaposto non risolti non fermano l'esportazione: `LeenoCopertine.avvisa` accumula e `MENU_Pdf` mostra un solo messaggio a fine lavoro.
 

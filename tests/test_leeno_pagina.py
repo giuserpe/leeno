@@ -27,7 +27,7 @@ def _motore():
     ls.STILE_PAGINA_CDP = CDP
     ls.STILI_TESTATA = frozenset((COMPUTO, "PageStyle_Elenco Prezzi", "PageStyle_Analisi di Prezzo"))
     ls.STILI_ATTI_CONTABILI = frozenset((SAL, "PageStyle_REGISTRO_A4", "Page_Style_Libretto_Misure2"))
-    ls.loadPrintSettings.return_value = ({"x": 1}, None)
+    ls.loadPrintSettings.return_value = {"x": 1}
     ls.nome_file_documento.return_value = "prova.ods"
     ls.documento_dello_stile.side_effect = lambda nome, foglio: (
         "VARIANTE" if nome == COMPUTO and foglio == "VARIANTE" else

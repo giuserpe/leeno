@@ -46,6 +46,9 @@ Scelta e compilazione sono in `LeenoCopertine.py`; `LeenoPdf.prepareCover` è so
 - La copertina non conta nella numerazione: `_numeraSenzaCopertina` imposta `FirstPageNumber = 1` sugli stili dell'elaborato e scrive il totale come testo (il campo `[PAGINE]` conterebbe anche la copertina). Senza copertina il campo resta.
 - Le copertine usano `Page_Style_COPERTINA_PDF`, gemello senza bordi di `Page_Style_COPERTINE` (che le copertine storiche `cP_Cop` e `cT_Cop` continuano a usare).
 - `adattaAltezzaRiga` non va usata sulle copertine: Calc ignora le celle unite nell'altezza ottimale e la funzione riporterebbe al minimo le righe di spaziatura. `LeenoCopertine.adatta_altezze` misura il testo in una cella ausiliaria di pari larghezza e fa solo crescere le righe.
+- Piè di pagina delle copertine: a sinistra sempre "realizzato con LeenO.org", a destra il testo dell'impostazione `studioTecnico` (Impostazioni stampa / PDF), entrambi a 6 pt. Si scrivono sullo stile della copia di stampa (`imposta_piede`), non sullo stile del file di lavoro.
+- La prima riga di ogni copertina è lo spazio vuoto in alto: `adatta_altezze` le assegna quel che resta del corpo pagina, così il contenuto sta in fondo e il vuoto in cima anche quando l'oggetto è lungo.
+- La spunta "Stampa le copertine" (`cbCopertine`, `ImpostazioniExport`) arriva alle funzioni `Pdf*` come `conCopertina`; senza spunta `_esportaPdfFoglio` non riceve la chiave della copertina e `pdfExport` non ha il costruttore di copertina.
 - Una copertina deve stare in una pagina (la verifica è `getRendererCount`): con le righe troppo alte esce su due e il totale delle pagine sbaglia.
 - Copertina mancante o segnaposto non risolti non fermano l'esportazione: `LeenoCopertine.avvisa` accumula e `MENU_Pdf` mostra un solo messaggio a fine lavoro.
 

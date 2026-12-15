@@ -94,8 +94,8 @@ class TestLogicaDialogo(unittest.TestCase):
 
     def test_i_nomi_usati_esistono_nell_xdl(self):
         ids = _ids_xdl()
-        attesi = {"docSel", "btnPredefiniti", "cbFirme", "lblSegnaposto", "fileCopertine", "copertina",
-                  "btnSfoglia", "btnOk", "btnAnnulla", "imgAnteprima"}
+        attesi = {"docSel", "btnPredefiniti", "cbFirme", "lblSegnaposto", "lblStudio", "studioTecnico",
+                  "btnOk", "btnAnnulla", "imgAnteprima"}
         attesi |= set(TESTI) | {"lbl_" + k for k in TESTI}
         attesi |= {"chip_" + c for c in self.ns["_SEGNAPOSTI_CHIP"]}
         self.assertEqual(attesi - ids, set())
@@ -407,8 +407,8 @@ class TestDialogoReale(unittest.TestCase):
     def setUp(self):
         self.errori.clear()
 
-    def _dialogo(self, ps=None, chiave="COMPUTO", covers=()):
-        oDlg, ascolt, controllo = self.ns["PrintSettingsDialog"](ps or {}, covers, chiave, url=self.url,
+    def _dialogo(self, ps=None, chiave="COMPUTO"):
+        oDlg, ascolt, controllo = self.ns["PrintSettingsDialog"](ps or {}, chiave, url=self.url,
                                                                   immagini=False)
         self.addCleanup(oDlg.dispose)
         return oDlg, ascolt, controllo
@@ -467,17 +467,18 @@ class TestDialogoReale(unittest.TestCase):
         self.assertEqual(m.getByName("lblSegnaposto").Label, self.ns["_NOTA_SENZA_TESTATA"])
 
     def test_salvataggio_completo(self):
-        oDlg, ascolt, controllo = self._dialogo(ps={"fileCopertine": "", "copertina": ""}, covers=("A", "B"))
+        oDlg, ascolt, controllo = self._dialogo(ps={"studioTecnico": "Studio A"})
         m = oDlg.getModel()
         m.getByName("intSx").Text = "Ente di prova"
         ascolt.itemStateChanged(self._evento(oDlg, "docSel", Selected=6))
         m.getByName("ppSx").Text = "Libretto [FILE]"
-        oDlg.getControl("copertina").selectItem("B", True)
-        ps = self.ns["_leggiImpostazioniStampa"](oDlg, {"fileCopertine": "x.ods"}, controllo)
-        self.assertEqual(ps["copertina"], "B")
+        self.assertEqual(m.getByName("studioTecnico").Text, "Studio A")
+        m.getByName("studioTecnico").Text = "Studio B - tel. 1"
+        ps = self.ns["_leggiImpostazioniStampa"](oDlg, {}, controllo)
+        self.assertEqual(ps["studioTecnico"], "Studio B - tel. 1")
         m.getByName("cbFirme").State = 0
         ascolt.itemStateChanged(self._evento(oDlg, "cbFirme"))
-        ps = self.ns["_leggiImpostazioniStampa"](oDlg, {"fileCopertine": "x.ods"}, controllo)
+        ps = self.ns["_leggiImpostazioniStampa"](oDlg, {}, controllo)
         self.assertEqual(json.loads(ps["documenti"]),
                          {"COMPUTO": {"intSx": "Ente di prova"},
                           "LIBRETTO": {"ppSx": "Libretto [FILE]", "ppCenter": ""}})

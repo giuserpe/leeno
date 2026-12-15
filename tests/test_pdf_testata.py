@@ -44,7 +44,7 @@ def _impostazioni(ps):
         {"os": os, "re": re, "json": json,
          "SheetUtils": SimpleNamespace(leggi_dato_etichettato=lettore["leggi_dato_etichettato"]),
          "loadJobSettings": lambda _doc: {}})
-    ns["loadPrintSettings"] = lambda _doc: (dict(ps), [])
+    ns["loadPrintSettings"] = lambda _doc: dict(ps)
     return SimpleNamespace(**{k: v for k, v in ns.items() if not k.startswith("__")})
 
 
@@ -96,7 +96,7 @@ class TestTestata(unittest.TestCase):
             doc, documento=docSubst.get("[DOCUMENTO]", ""), nSal=docSubst.get("[SAL]") or None,
             nomefile=ls.nome_file_documento(doc),
             extra={k: v for k, v in docSubst.items() if k == "[NUMERO_DOCUMENTO]"})
-        testi = ls.impostazioni_documento(ls.loadPrintSettings(doc)[0], chiave)
+        testi = ls.impostazioni_documento(ls.loadPrintSettings(doc), chiave)
         return ls.testata_a_schermo(testi, valori, chiave)
 
     def test_computo_come_la_stampa_a_schermo(self):
@@ -760,9 +760,16 @@ class TestCopertina(unittest.TestCase):
         ns = _carica_pdf(LeenoCopertine=SimpleNamespace(aggiungi_copertina=MagicMock(return_value=None)))
         self.assertFalse(ns["prepareCover"]("doc", "nDoc", {}, "CDP"))
 
+    def test_senza_la_spunta_non_si_aggiunge_la_copertina(self):
+        ns = _carica_pdf()
+        ns["PdfComputoMetrico"]("c", 1, True, conCopertina=False)
+        self.assertIsNone(ns["SheetUtils"].pdfExport.call_args[0][4])
+        ns["PdfComputoMetrico"]("c", 1, True)
+        self.assertIsNotNone(ns["SheetUtils"].pdfExport.call_args[0][4])
+
     def test_il_cdp_non_ha_copertina_gli_altri_atti_si(self):
         sorgente = (PYTHONPATH_DIR / "LeenoPdf.py").read_text(encoding="utf-8")
-        self.assertIn("copertina=None if tipo == 'CdP' else chiave", sorgente)
+        self.assertIn("copertina=chiave if conCopertina and tipo != 'CdP' else None", sorgente)
 
 
 if __name__ == "__main__":

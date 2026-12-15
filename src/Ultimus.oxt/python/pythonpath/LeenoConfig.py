@@ -161,8 +161,7 @@ class Config(Borg):
             ('Lavoro', 'revisione', '(str)'),
             ('Lavoro', 'dataRevisione', '(date)' + LeenoUtils.date2String(date.today(), 1)),
 
-            ('ImpostazioniStampa', 'fileCopertine', '(str)'),
-            ('ImpostazioniStampa', 'copertina', '(str)'),
+            ('ImpostazioniStampa', 'studioTecnico', '(str)'),
             ('ImpostazioniStampa', 'intSx', '(str)[COMMITTENTE]'),
             ('ImpostazioniStampa', 'intCenter', '(str)'),
             ('ImpostazioniStampa', 'intDx', '(str)[PROGETTO]'),
@@ -182,6 +181,8 @@ class Config(Borg):
             ('ImpostazioniExport', 'cbRegistro', '(bool)False'),
             ('ImpostazioniExport', 'cbSAL', '(bool)False'),
             ('ImpostazioniExport', 'cbCdP', '(bool)False'),
+            ('ImpostazioniExport', 'cbCopertine', '(bool)True'),
+            ('ImpostazioniExport', 'cbCopertine', '(bool)True'),
             ('ImpostazioniExport', 'cbFondoBianco', '(bool)True'),
 
             # In LeenoConfig.py -> _initDefaults()

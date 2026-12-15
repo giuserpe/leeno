@@ -32,11 +32,12 @@ _EXPORTSETTINGSITEMS = (
     'cbRegistro',
     'cbSAL',
     'cbCdP',
+    'cbCopertine',
     'cbFondoBianco',
 )
 
 # caselle attive se il valore manca (documenti o config precedenti)
-_EXPORTCBDEFAULT = {'cbFondoBianco': True}
+_EXPORTCBDEFAULT = {'cbCopertine': True, 'cbFondoBianco': True}
 
 # Numero di tavola di ogni elaborato: fisso, a due cifre, progressivo nell'ordine del dialogo.
 # L'associazione elaborato-numero e' univoca e non si modifica.
@@ -462,62 +463,63 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     SheetUtils.pdfExport(oDoc, selection, destPath, preparaCopia, coverBuilder, printAreas)
 
 
-def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True):
+def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF il foglio Elenco Prezzi nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'ElencoPrezzi.pdf', 'ELENCO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('ELENCO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False,
-                      riempiLarghezza=True, copertina='ELENCO')
+                      riempiLarghezza=True, copertina='ELENCO' if conCopertina else None)
 
 
-def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True):
+def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF, A4 orizzontale, il Quadro di Raffronto: il foglio Elenco Prezzi fino alla colonna Z."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'QuadroRaffronto.pdf', 'RAFFRONTO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RAFFRONTO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, True),
                       stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO, impagina=True, raffronto=True,
-                      copertina='RAFFRONTO')
+                      copertina='RAFFRONTO' if conCopertina else None)
 
 
-def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True):
+def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF il foglio Analisi di Prezzo nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Analisi di Prezzo', 'AnalisiPrezzo.pdf', 'ANALISI',
                       fondoBianco=fondoBianco, areaDa=_areaAnalisi,
-                      impagina=True, analisi=True, copertina='ANALISI')
+                      impagina=True, analisi=True, copertina='ANALISI' if conCopertina else None)
 
 
-def PdfVariante(destFolder, nTavola, fondoBianco=True):
+def PdfVariante(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF il foglio VARIANTE nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco,
-                      impagina=True, copertina='VARIANTE')
+                      impagina=True, copertina='VARIANTE' if conCopertina else None)
 
 
-def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO'):
+def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO', conCopertina=True):
     """Esporta in formato PDF COMPUTO (o VARIANTE) nella vista Incidenza Manodopera, applicata alla sola copia."""
     variante = foglio == 'VARIANTE'
     _esportaPdfFoglio(destFolder, nTavola, foglio, 'CostiManodopera_Variante.pdf' if variante else 'CostiManodopera.pdf',
                       foglio, fondoBianco=fondoBianco,
                       titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
-                      vistaManodopera=True, impagina=True, copertina='MDO')
+                      vistaManodopera=True, impagina=True, copertina='MDO' if conCopertina else None)
 
 
-def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True):
+def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF la Lista delle Lavorazioni e Forniture (foglio Richiesta offerta, colonne A:H)."""
     _esportaPdfFoglio(destFolder, nTavola, 'Richiesta offerta', 'RichiestaOfferta.pdf', 'RICHIESTA',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RICHIESTA'),
-                      areaDa=_areaRichiesta, tagliaPaginaVuota=True, copertina='RICHIESTA')
+                      areaDa=_areaRichiesta, tagliaPaginaVuota=True, copertina='RICHIESTA' if conCopertina else None)
 
 
-def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True):
+def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True, conCopertina=True):
     """Esporta in formato PDF il foglio COMPUTO nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'ComputoMetrico.pdf', 'COMPUTO', fondoBianco=fondoBianco,
-                      impagina=True, copertina='COMPUTO')
+                      impagina=True, copertina='COMPUTO' if conCopertina else None)
 
 
-def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
+def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True, conCopertina=True):
     """
     Esporta in formato PDF un atto contabile (tipo: Libretto, Registro, SAL, CdP)
     del SAL nSal. Ritorna False se l'area del SAL non esiste.
+    conCopertina: aggiunge la copertina dell'elaborato (il CdP non ne ha).
     Con nSal = _SAL_FINALE esporta lo Stato Finale (area _SAL_FINALE del foglio SAL), numerato
     come l'ultimo SAL + 1; gli altri atti non hanno una versione finale e ritornano False.
     """
@@ -543,7 +545,7 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True):
     _esportaPdfFoglio(destFolder, nTavola, nomeFoglio,
                       f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco,
                       adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'),
-                      copertina=None if tipo == 'CdP' else chiave)
+                      copertina=chiave if conCopertina and tipo != 'CdP' else None)
     return True
 
 
@@ -608,36 +610,37 @@ def MENU_Pdf():
         return
 
     fb = es['cbFondoBianco']
+    cop = es['cbCopertine']
     ha = oDoc.Sheets.hasByName
 
     # elaborati, nell'ordine del dialogo; i fogli facoltativi mancanti vengono segnalati a fine lavoro
     lavori = []
     assenti = []
     if es['cbAnalisi']:
-        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, _NUMERI_TAVOLA['Analisi'], fb)))
+        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, _NUMERI_TAVOLA['Analisi'], fb, conCopertina=cop)))
     if es['cbElencoPrezzi']:
-        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, _NUMERI_TAVOLA['ElencoPrezzi'], fb)))
+        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, _NUMERI_TAVOLA['ElencoPrezzi'], fb, conCopertina=cop)))
     if es['cbComputoMetrico']:
-        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, _NUMERI_TAVOLA['ComputoMetrico'], fb)))
+        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, _NUMERI_TAVOLA['ComputoMetrico'], fb, conCopertina=cop)))
     if es['cbRichiesta']:
         if ha('Richiesta offerta'):
             lavori.append(('Lista delle Lavorazioni e Forniture',
-                           lambda: PdfRichiestaOfferta(destFolder, _NUMERI_TAVOLA['Richiesta'], fb)))
+                           lambda: PdfRichiestaOfferta(destFolder, _NUMERI_TAVOLA['Richiesta'], fb, conCopertina=cop)))
         else:
             assenti.append('Lista delle Lavorazioni e Forniture (foglio assente)')
     if es['cbVariante']:
         if ha('VARIANTE'):
-            lavori.append(('Variante', lambda: PdfVariante(destFolder, _NUMERI_TAVOLA['Variante'], fb)))
+            lavori.append(('Variante', lambda: PdfVariante(destFolder, _NUMERI_TAVOLA['Variante'], fb, conCopertina=cop)))
         else:
             assenti.append('Variante (foglio assente)')
     if es['cbCostiManodopera']:
-        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb)))
+        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, conCopertina=cop)))
         # con la Variante selezionata anche i suoi costi di manodopera, con la stessa tavola
         if es['cbVariante'] and ha('VARIANTE'):
             lavori.append(('Costi Manodopera (Variante)',
-                           lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, 'VARIANTE')))
+                           lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, 'VARIANTE', conCopertina=cop)))
     if es['cbQuadroRaffronto']:
-        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, _NUMERI_TAVOLA['QuadroRaffronto'], fb)))
+        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, _NUMERI_TAVOLA['QuadroRaffronto'], fb, conCopertina=cop)))
     # atti contabili del SAL scelto (o dello Stato Finale: esiste solo lo Stato di Avanzamento Lavori)
     if nSal:
         for tipo in _DOCUMENTI_SAL:
@@ -650,7 +653,7 @@ def MENU_Pdf():
                 nome += ' (SAL finale)'
             else:
                 nome += ' (SAL ' + str(nSal) + ')'
-            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, _NUMERI_TAVOLA[tipo], tipo, nSal, oDoc, fb)))
+            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, _NUMERI_TAVOLA[tipo], tipo, nSal, oDoc, fb, conCopertina=cop)))
 
     if not lavori and not assenti:
         return

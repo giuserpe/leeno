@@ -29,7 +29,7 @@ def contesto_stampa(oDoc, n_sal=None, extra=None, titolo=None):
     extra { dict | None } : altri segnaposto {'[NOME]': valore}, es. [NUMERO_DOCUMENTO] del PDF
     titolo { str | None } : [DOCUMENTO] fisso; se None segue le colonne visibili (titolo_a_schermo)
     '''
-    printSettings, dummy = LS.loadPrintSettings(oDoc)
+    printSettings = LS.loadPrintSettings(oDoc)
     return {
         'printSettings': printSettings,
         'nomefile': LS.nome_file_documento(oDoc),

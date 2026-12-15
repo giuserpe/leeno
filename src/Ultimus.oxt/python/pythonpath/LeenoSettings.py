@@ -39,8 +39,7 @@ _JOBSETTINGSITEMS = (
 )
 
 _PRINTSETTINGSITEMS = (
-    'fileCopertine',
-    'copertina',
+    'studioTecnico',
     'intSx',
     'intCenter',
     'intDx',
@@ -630,52 +629,21 @@ def MENU_JobSettings():
         js = dlg.getData(_JOBSETTINGSITEMS)
         storeJobSettings(oDoc, js)
 
-def fixupCover(coversPath, coverName):
-    """
-    Verifica se la copertina specificata è disponibile e restituisce la lista delle copertine disponibili e quella selezionata.
-
-    Args:
-        coversPath: Il percorso del file delle copertine.
-        coverName: Il nome della copertina da verificare.
-
-    Returns:
-        tuple: Una tupla contenente la lista delle copertine disponibili e il nome della copertina selezionata.
-    """
-    covers = ()
-    if coversPath is not None and coversPath != '':
-        covers = SheetUtils.getSheetNames(coversPath)
-
-    # controlla che la copertina specificata sia tra quelle disponibili
-    # (uno potrebbe aver modificato il file...)
-    if coverName in covers:
-        return covers, coverName
-    if len(covers) > 0:
-        coverName = covers[0]
-    else:
-        coverName = ''
-    return covers, coverName
-
 def loadPrintSettings(oDoc):
     """
-    Carica le impostazioni di stampa e le copertine disponibili dal documento.
+    Carica le impostazioni di stampa del documento o, se mancano, quelle predefinite.
 
     Args:
         oDoc: Il documento dal quale caricare le impostazioni.
 
     Returns:
-        tuple: Una tupla contenente un dizionario con le impostazioni di stampa e una lista di copertine disponibili.
+        dict: Le impostazioni di stampa (intestazioni, piè di pagina, testo delle copertine...).
     """
     cfg = LeenoConfig.Config()
     data = DocUtils.loadDataBlock(oDoc, 'ImpostazioniStampa')
     if data is None or len(data) == 0:
         data = cfg.readBlock('ImpostazioniStampa', True)
-
-    # legge i nomi delle copertine dal file fornito, se esistente
-    covers, copertina = fixupCover(data.get('fileCopertine', ''), data.get('copertina', ''))
-
-    data['copertina'] = copertina
-
-    return data, covers
+    return data
 
 def storePrintSettings(oDoc, js):
     """
@@ -874,11 +842,6 @@ class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XFocusList
                 self._inserisci_chip(nome[len('chip_'):])
             elif nome == 'btnPredefiniti':
                 self._controllo.ripristina()
-            elif nome == 'btnSfoglia':
-                file = Dialogs.FileSelect(est='*.ods')
-                if file is not None:
-                    self._oDlg.getModel().getByName('fileCopertine').Text = file
-                    self._oDlg.getModel().getByName('fileCopertine').HelpText = file
         except Exception as _exc:
             LeenoUtils.log_errore('PrintSettingsDialog: azione', _exc)
 
@@ -903,11 +866,10 @@ class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XFocusList
         return None
 
 
-def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAMPA, immagini=True):
+def PrintSettingsDialog(ps, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAMPA, immagini=True):
     '''
     Crea il dialogo di configurazione dell'intestazione e del piè di pagina di stampa
-    (UltimusFree2.DlgImpostazioniStampa) precompilato con ps, con l'elenco covers e con il
-    documento `chiave`. Restituisce (oDlg, ascoltatore, controllo): l'ascoltatore va tenuto
+    (UltimusFree2.DlgImpostazioniStampa) precompilato con ps e con il documento `chiave`. Restituisce (oDlg, ascoltatore, controllo): l'ascoltatore va tenuto
     vivo fino alla chiusura; il controllo fornisce le stringhe di tutti i documenti.
     '''
     ctx = LeenoUtils.getComponentContext()
@@ -918,8 +880,6 @@ def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAM
     if immagini:
         base = LeenoUtils.LeenO_path() + '/python/pythonpath/'
         oModel.getByName('imgAnteprima').ImageURL = base + 'Icons-Big/preview.png'
-        oModel.getByName('btnSfoglia').ImageURL = base + 'Icons-16x16/file.png'
-        oModel.getByName('btnSfoglia').ImageAlign = 0
 
     for nome in _TESTI_STAMPA:
         oDlg.getControl(nome).addItems(_DOCSTRINGS, 0)
@@ -930,19 +890,11 @@ def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAM
         chiave = 'COMPUTO'
     oModel.getByName('docSel').SelectedItems = (chiavi.index(chiave),)
 
-    percorso = ps.get('fileCopertine', '') or ''
-    oModel.getByName('fileCopertine').Text = percorso
-    oModel.getByName('fileCopertine').HelpText = percorso
-
-    oList = oDlg.getControl('copertina')
-    if len(covers) > 0:
-        oList.addItems(tuple(covers), 0)
-        corrente = ps.get('copertina', '')
-        oList.selectItem(corrente if corrente in covers else covers[0], True)
+    oModel.getByName('studioTecnico').Text = ps.get('studioTecnico', '') or ''
 
     controllo = _ControlloImpostazioniStampa(oModel, ps, chiave)
     ascoltatore = _AscoltatoreImpostazioniStampa(oDlg, controllo)
-    for nome in ('btnPredefiniti', 'btnSfoglia') + tuple('chip_' + c for c in _SEGNAPOSTI_CHIP):
+    for nome in ('btnPredefiniti',) + tuple('chip_' + c for c in _SEGNAPOSTI_CHIP):
         oDlg.getControl(nome).addActionListener(ascoltatore)
     for nome in _TESTI_STAMPA:
         oDlg.getControl(nome).addFocusListener(ascoltatore)
@@ -954,10 +906,9 @@ def PrintSettingsDialog(ps, covers, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAM
 
 
 def _leggiImpostazioniStampa(oDlg, ps, controllo):
-    '''Impostazioni da salvare: file e copertina del dialogo, stringhe di tutti i documenti.'''
+    '''Impostazioni da salvare: testo delle copertine del dialogo, stringhe di tutti i documenti.'''
     res = dict(ps)
-    res['fileCopertine'] = oDlg.getModel().getByName('fileCopertine').Text
-    res['copertina'] = oDlg.getControl('copertina').getSelectedItem() or ''
+    res['studioTecnico'] = oDlg.getModel().getByName('studioTecnico').Text
     return aggiorna_impostazioni_documenti(res, controllo.risultato())
 
 
@@ -968,9 +919,9 @@ def MENU_PrintSettings():
     """
 
     oDoc = LeenoUtils.getDocument()
-    ps, covers = loadPrintSettings(oDoc)
+    ps = loadPrintSettings(oDoc)
 
-    oDlg, ascoltatore, controllo = PrintSettingsDialog(ps, covers, documento_stampa_iniziale(oDoc))
+    oDlg, ascoltatore, controllo = PrintSettingsDialog(ps, documento_stampa_iniziale(oDoc))
     try:
         esito = oDlg.execute()
         if esito == 1:

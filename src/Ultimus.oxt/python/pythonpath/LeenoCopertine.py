@@ -68,6 +68,14 @@ _SEGNAPOSTI_S2 = (
     ('[DATA_ULTIMAZIONE]', 'Data ultimazione', None),
     ('[IMPORTO_CONTRATTO]', 'Importo a contratto', None),
     ('[ANTICIPAZIONE]', 'Anticipazione', None),
+    ('[IMPORTO_PROGETTO]', 'Importo lavori a misura', None),
+    ('[IMPORTO_SICUREZZA]', 'Di cui per la sicurezza', None),
+    ('[SOMME_DISPOSIZIONE]', 'Somme a disposizione', 1),
+    ('[IMPORTO_VARIANTE]', 'Importo di variante', None),
+    ('[IMPORTO_SICUREZZA_VARIANTE]', 'Importo per la sicurezza (variante)', None),
+    ('[SOMME_DISPOSIZIONE_VARIANTE]', 'Somme a disposizione (variante)', None),
+    ('[NUMERO_SOSPENSIONI]', 'Numero sospensioni', None),
+    ('[NUOVA_DATA_ULTIMAZIONE]', 'Nuova data ultimazione', None),
 )
 
 # avvisi raccolti durante un'esportazione, mostrati una sola volta a fine lavoro
@@ -156,6 +164,22 @@ def _importa_copertina(oDoc, oTemplate, nome):
     nuovo.IsVisible = False
 
 
+def _dato_sopra(oS2, etichetta, ancora):
+    """
+    Valore di `etichetta` nella riga piu' vicina sopra la riga di `ancora` (colonna B, valore in C).
+    I giorni di sospensione si ripetono per ogni sospensione: il totale e' l'ultimo, quello sopra
+    "Numero sospensioni".
+    """
+    ancora_su, etichetta_su = ancora.upper(), etichetta.upper()
+    for r in range(0, 200):
+        if ancora_su in oS2.getCellByPosition(1, r).String.upper():
+            for sopra in range(r - 1, -1, -1):
+                if etichetta_su in oS2.getCellByPosition(1, sopra).String.upper():
+                    return oS2.getCellByPosition(2, sopra).String.strip()
+            break
+    return ''
+
+
 def _data_sal(oS2, nSal):
     """Data \"A tutto il\" del SAL nSal da S2: la colonna del SAL e' quella con il numero nella riga \"S.A.L. n.\"."""
     riga_sal = riga_data = None
@@ -188,6 +212,7 @@ def valori_copertina(oDoc, docSubst=None, nSal=None, oggi=None):
     oS2 = oDoc.Sheets.getByName('S2')
     for segnaposto, etichetta, occorrenza in _SEGNAPOSTI_S2:
         valori[segnaposto] = SheetUtils.leggi_dato_etichettato(oS2, etichetta, occorrenza)
+    valori['[GIORNI_SOSPENSIONE]'] = _dato_sopra(oS2, 'Giorni di sospensione', 'Numero sospensioni')
     valori['[DATA_SAL]'] = _data_sal(oS2, nSal)
     valori['[DATA_ODIERNA]'] = LeenoUtils.date2String(oggi or date.today(), 1)
     if docSubst:
@@ -214,15 +239,33 @@ def segnaposto_residui(oSheet):
 
 # colonna da cui si misurano i testi delle celle unite (fuori dall'area di stampa)
 _COLONNA_MISURA = 12
+# altezza minima dello spazio vuoto in cima (1/100 mm), dicitura e corpo del piè di pagina
+_ALTEZZA_MINIMA_SPAZIO = 300
+_TESTO_PIEDE_SINISTRA = 'realizzato con LeenO.org'
+_ALTEZZA_CARATTERE_PIEDE = 6
+# com.sun.star.util.NumberFormat.TEXT
+_FORMATO_TESTO = 256
 
 
-def adatta_altezze(oSheet):
+def altezza_disponibile(oStile):
+    """Altezza del corpo pagina dello stile (1/100 mm), meno 3 mm di margine."""
+    h = oStile.Height - oStile.TopMargin - oStile.BottomMargin
+    if oStile.HeaderIsOn:
+        h -= oStile.HeaderHeight + oStile.HeaderBodyDistance
+    if oStile.FooterIsOn:
+        h -= oStile.FooterHeight + oStile.FooterBodyDistance
+    return h - 300
+
+
+def adatta_altezze(oSheet, disponibile=None):
     """
     Porta ogni riga con testo almeno all'altezza che il testo richiede. Le righe vuote e quelle
     piu' alte del necessario restano come sono: danno il ritmo verticale della copertina.
     adattaAltezzaRiga non serve: Calc ignora le celle unite nell'altezza ottimale e riporterebbe
     a un'altezza minima anche le righe di spaziatura. Il testo di una cella unita si misura percio'
     in una cella di pari larghezza, a destra dell'area di stampa, che poi si svuota.
+    La prima riga e' lo spazio vuoto in alto: con `disponibile` (altezza del corpo pagina) prende
+    quel che resta, cosi' il contenuto sta in fondo alla pagina e il vuoto in cima.
     """
     aree = oSheet.PrintAreas
     if not aree:
@@ -254,6 +297,28 @@ def adatta_altezze(oSheet):
         necessaria = riga.Height
         riga.Height = max(altezza, necessaria)
         oSheet.getCellRangeByPosition(_COLONNA_MISURA, r, _COLONNA_MISURA + len(misure) - 1, r).clearContents(23)
+    if disponibile:
+        altre = sum(oSheet.Rows.getByIndex(r).Height for r in range(1, ultima + 1))
+        oSheet.Rows.getByIndex(0).Height = max(_ALTEZZA_MINIMA_SPAZIO, disponibile - altre)
+
+
+def imposta_piede(oStile, testoDestra):
+    """
+    Piè di pagina della copertina: a sinistra la dicitura di LeenO, a destra `testoDestra`
+    (impostazione studioTecnico), entrambi a 6 pt.
+    """
+    if not oStile.FooterIsOn:
+        return
+    for proprieta in ('RightPageFooterContent', 'LeftPageFooterContent'):
+        contenuto = getattr(oStile, proprieta)
+        for testo, stringa in ((contenuto.LeftText, _TESTO_PIEDE_SINISTRA), (contenuto.CenterText, ''),
+                               (contenuto.RightText, testoDestra or '')):
+            testo.String = stringa
+            cursore = testo.createTextCursor()
+            cursore.gotoStart(False)
+            cursore.gotoEnd(True)
+            cursore.CharHeight = _ALTEZZA_CARATTERE_PIEDE
+        setattr(oStile, proprieta, contenuto)
 
 
 def aggiungi_copertina(oDoc, nDoc, chiave, docSubst=None, nSal=None):
@@ -272,8 +337,11 @@ def aggiungi_copertina(oDoc, nDoc, chiave, docSubst=None, nSal=None):
     sorgente = oDoc.Sheets.getByName(nome)
 
     stile = sorgente.PageStyle
+    nStile = None
     if stile:
         SheetUtils.copyPageStyle(nDoc, oDoc.StyleFamilies.getByName('PageStyles').getByName(stile))
+        nStile = nDoc.StyleFamilies.getByName('PageStyles').getByName(stile)
+        imposta_piede(nStile, LeenoSettings.loadPrintSettings(oDoc).get('studioTecnico', ''))
 
     pos = nDoc.Sheets.Count
     nDoc.Sheets.importSheet(oDoc, nome, pos)
@@ -287,11 +355,17 @@ def aggiungi_copertina(oDoc, nDoc, chiave, docSubst=None, nSal=None):
     # nel file di lavoro la copertina e' nascosta, ma un foglio nascosto non si stampa
     copia.IsVisible = True
 
+    # i valori di S2 sono gia' testi formattati: senza il formato testo Calc li riconoscerebbe
+    # come date o numeri e li riscriverebbe secondo la lingua (10/10/2024 diventa 10/10/24)
+    if copia.PrintAreas:
+        a = copia.PrintAreas[0]
+        copia.getCellRangeByPosition(a.StartColumn, a.StartRow, a.EndColumn, a.EndRow).NumberFormat = \
+            nDoc.NumberFormats.getStandardFormat(_FORMATO_TESTO, uno.createUnoStruct('com.sun.star.lang.Locale'))
     SheetUtils.replaceText(copia, valori_copertina(oDoc, docSubst, nSal))
     residui = segnaposto_residui(copia)
     if residui:
         avvisa('Copertina %s: segnaposto non risolti %s' % (nome, ', '.join(residui)))
-    adatta_altezze(copia)
+    adatta_altezze(copia, altezza_disponibile(nStile) if nStile else None)
     aree = copia.PrintAreas
     if aree:
         zona = copia.getCellRangeByPosition(aree[0].StartColumn, aree[0].StartRow, aree[0].EndColumn, aree[0].EndRow)

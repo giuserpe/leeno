@@ -94,12 +94,39 @@ class TestAssicura(unittest.TestCase):
         self.assertEqual(m["preleva_avvisi"](), ["a"])
 
 
+class TestDialoghi(unittest.TestCase):
+    def test_il_dialogo_di_esportazione_ha_la_spunta_delle_copertine(self):
+        xdl = (ROOT / "src/Ultimus.oxt/UltimusFree2/DlgEsportazionePdf.xdl").read_text(encoding="utf-8")
+        self.assertIn('dlg:id="cbCopertine"', xdl)
+        pdf = (ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoPdf.py").read_text(encoding="utf-8")
+        self.assertIn("'cbCopertine',", pdf)
+        conf = (ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoConfig.py").read_text(encoding="utf-8")
+        self.assertIn("'cbCopertine', '(bool)True'", conf)
+
+    def test_le_impostazioni_stampa_hanno_il_testo_delle_copertine_e_non_piu_il_file(self):
+        xdl = (ROOT / "src/Ultimus.oxt/UltimusFree2/DlgImpostazioniStampa.xdl").read_text(encoding="utf-8")
+        self.assertIn('dlg:id="studioTecnico"', xdl)
+        for obsoleto in ("fileCopertine", "btnSfoglia", 'dlg:id="copertina"'):
+            self.assertNotIn(obsoleto, xdl)
+
+
 class TestTemplate(unittest.TestCase):
     def test_il_template_ha_una_copertina_nascosta_per_elaborato(self):
         m = _modulo()
         contenuto = zipfile.ZipFile(TEMPLATE).read("content.xml").decode("utf-8")
         for nome in m["FOGLI_COPERTINA"].values():
             self.assertIn('table:name="%s"' % nome, contenuto, nome)
+
+    def test_s2_ha_le_righe_di_variante_e_somme_a_disposizione_in_fondo(self):
+        contenuto = zipfile.ZipFile(TEMPLATE).read("content.xml").decode("utf-8")
+        i = contenuto.index('<table:table table:name="S2"')
+        s2 = contenuto[i:contenuto.index("</table:table>", i)]
+        etichette = ["Somme a disposizione:", "Importo di variante:", "Importo per la sicurezza (variante):",
+                     "Somme a disposizione (variante):"]
+        posizioni = [s2.index("<text:p>%s</text:p>" % e) for e in etichette]
+        self.assertEqual(posizioni, sorted(posizioni))  # nell'ordine: la prima occorrenza e' quella del progetto
+        # sotto I.V.A.: nessuna riga esistente cambia posizione
+        self.assertGreater(posizioni[0], s2.index("<text:p>I.V.A.:</text:p>"))
 
     def test_nessuna_copertina_ripete_la_scritta_del_piede_di_pagina(self):
         contenuto = zipfile.ZipFile(TEMPLATE).read("content.xml").decode("utf-8")
@@ -110,7 +137,7 @@ class TestTemplate(unittest.TestCase):
         # ogni [SEGNAPOSTO] scritto nelle copertine del template deve avere un valore
         sorgente = MODULO.read_text(encoding="utf-8")
         noti = set(re.findall(r"\(\s*'(\[[A-Z_]+\])'", sorgente))
-        noti |= {"[LOCALITA]", "[DATA_SAL]", "[DATA_ODIERNA]", "[PAGINE]", "[PAGINA]"}
+        noti |= {"[LOCALITA]", "[DATA_SAL]", "[DATA_ODIERNA]", "[GIORNI_SOSPENSIONE]", "[PAGINE]", "[PAGINA]"}
         settings = (ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoSettings.py").read_text(encoding="utf-8")
         noti |= set(re.findall(r"'(\[[A-Z_]+\])'", settings))
         contenuto = zipfile.ZipFile(TEMPLATE).read("content.xml").decode("utf-8")

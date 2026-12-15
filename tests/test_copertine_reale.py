@@ -76,7 +76,7 @@ class TestCopertineReali(unittest.TestCase):
         self.sessione.docs.append(n)
         return n
 
-    def test_1_la_copertina_arriva_nascosta_dal_template_solo_se_serve(self):
+    def test_01_la_copertina_arriva_nascosta_dal_template_solo_se_serve(self):
         self.assertFalse(self.doc.Sheets.hasByName("cP_Cop_Computo"))
         self.assertEqual(self.m["assicura_copertine"](self.doc, ("COMPUTO", "SAL")), [])
         for nome in ("cP_Cop_Computo", "cT_Cop_SAL"):
@@ -85,7 +85,7 @@ class TestCopertineReali(unittest.TestCase):
             self.assertEqual(foglio.PageStyle, "Page_Style_COPERTINA_PDF")
         self.assertFalse(self.doc.Sheets.hasByName("cP_Cop_Elenco"))
 
-    def test_2_la_copertina_modificata_dall_utente_non_si_sovrascrive(self):
+    def test_02_la_copertina_modificata_dall_utente_non_si_sovrascrive(self):
         self.m["assicura_copertine"](self.doc, ("COMPUTO",))
         foglio = self.doc.Sheets.getByName("cP_Cop_Computo")
         foglio.getCellRangeByName("B1").String = "TESTO MIO"
@@ -93,7 +93,7 @@ class TestCopertineReali(unittest.TestCase):
         self.assertEqual(self.doc.Sheets.getByName("cP_Cop_Computo").getCellRangeByName("B1").String, "TESTO MIO")
         foglio.getCellRangeByName("B1").String = ""
 
-    def test_3_la_copia_di_stampa_e_compilata_da_S2_e_visibile(self):
+    def test_03_la_copia_di_stampa_e_compilata_da_S2_e_visibile(self):
         copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "COMPUTO", {"[DOCUMENTO]": "Computo di prova"})
         self.assertIsNotNone(copia)
         self.assertTrue(copia.IsVisible)
@@ -108,7 +108,7 @@ class TestCopertineReali(unittest.TestCase):
         vivo = self.doc.Sheets.getByName("cP_Cop_Computo")
         self.assertIn("[PROGETTO]", " ".join(vivo.getCellByPosition(c, r).String for r in range(40) for c in range(7)))
 
-    def test_4_pagine_resta_nella_copertina_e_i_residui_si_segnalano(self):
+    def test_04_pagine_resta_nella_copertina_e_i_residui_si_segnalano(self):
         self.m["preleva_avvisi"]()
         self.m["assicura_copertine"](self.doc, ("LIBRETTO",))
         vivo = self.doc.Sheets.getByName("cT_Cop_Libretto")
@@ -121,7 +121,7 @@ class TestCopertineReali(unittest.TestCase):
         self.assertTrue(any("[NON_ESISTE]" in a for a in self.m["preleva_avvisi"]()))
         vivo.getCellRangeByName("B1").String = ""
 
-    def test_5_gli_atti_contabili_non_hanno_la_data_la_localita_e_nel_corpo(self):
+    def test_05_gli_atti_contabili_non_hanno_la_data_la_localita_e_nel_corpo(self):
         oggi = date.today().strftime("%d/%m/%Y")
         localita = self.m["SheetUtils"].leggi_dato_etichettato(self.doc.Sheets.getByName("S2"), "Località")
         self.assertTrue(localita)
@@ -131,7 +131,7 @@ class TestCopertineReali(unittest.TestCase):
             self.assertNotIn(oggi, testo, chiave)
             self.assertIn(localita, testo, chiave)
 
-    def test_6_un_oggetto_lungo_non_viene_tagliato_e_i_bordi_non_ci_sono(self):
+    def test_06_un_oggetto_lungo_non_viene_tagliato_e_i_bordi_non_ci_sono(self):
         s2 = self.doc.Sheets.getByName("S2")
         cella = s2.getCellRangeByName("C3")
         originale = cella.String
@@ -146,7 +146,7 @@ class TestCopertineReali(unittest.TestCase):
         self.assertEqual(stile.TopBorder.OuterLineWidth, 0)
         self.assertEqual(stile.BottomBorder.OuterLineWidth, 0)
 
-    def test_7_piede_6pt_con_il_testo_delle_impostazioni_e_vuoto_in_alto(self):
+    def test_07_piede_6pt_con_il_testo_delle_impostazioni_e_vuoto_in_alto(self):
         nDoc = self._nuovo()
         copia = self.m["aggiungi_copertina"](self.doc, nDoc, "COMPUTO", {})
         stile = nDoc.StyleFamilies.getByName("PageStyles").getByName(copia.PageStyle)
@@ -163,7 +163,7 @@ class TestCopertineReali(unittest.TestCase):
         self.assertGreater(altezze[0], max(altezze[1:]) * 2)
         self.assertLessEqual(sum(altezze), self.m["altezza_disponibile"](stile) + 1)
 
-    def test_8_provincia_sotto_la_localita_e_firma_sotto_la_data(self):
+    def test_08_provincia_sotto_la_localita_e_firma_sotto_la_data(self):
         copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "COMPUTO", {})
         vivo = self.doc.Sheets.getByName("cP_Cop_Computo")
         riga = next(r for r in range(40) if vivo.getCellByPosition(1, r).String == "[LOCALITA]")
@@ -171,9 +171,10 @@ class TestCopertineReali(unittest.TestCase):
         ruolo = next(r for r in range(40) if copia.getCellByPosition(4, r).String == "Il progettista")
         data = next(r for r in range(40) if copia.getCellByPosition(1, r).String == "Data")
         self.assertGreater(ruolo, data + 1)  # la firma sta sotto la data (etichetta e valore)
+        self.assertTrue(copia.getCellByPosition(4, ruolo + 1).String)  # il nome e' sulla riga subito sotto il ruolo
         self.assertEqual(copia.getCellByPosition(4, ruolo).TopBorder.OuterLineWidth, 0)  # senza linea
 
-    def test_9_il_sal_ha_i_dati_del_contratto_e_degli_importi_da_S2(self):
+    def test_09_il_sal_ha_i_dati_del_contratto_e_degli_importi_da_S2(self):
         copia = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "SAL", {"[SAL]": "5"}, 5)
         testo = " ".join(copia.getCellByPosition(c, r).String for r in range(60) for c in range(7))
         s2 = self.doc.Sheets.getByName("S2")
@@ -212,8 +213,10 @@ class TestCopertineReali(unittest.TestCase):
         self.assertTrue(stile.IsLandscape)
         self.assertGreater(stile.Width, stile.Height)
         self.assertFalse([a for a in self.m["preleva_avvisi"]() if "occupa" in a])  # non esce su due pagine
-        verticale = self.m["aggiungi_copertina"](self.doc, self._nuovo(), "COMPUTO", {})
-        self.assertFalse(verticale.Parent.StyleFamilies.getByName("PageStyles").getByName(verticale.PageStyle).IsLandscape)
+        nVerticale = self._nuovo()
+        verticale = self.m["aggiungi_copertina"](self.doc, nVerticale, "COMPUTO", {})
+        stileV = nVerticale.StyleFamilies.getByName("PageStyles").getByName(verticale.PageStyle)
+        self.assertFalse(stileV.IsLandscape)
 
     def test_12_il_cdp_non_ha_copertina(self):
         self.assertIsNone(self.m["aggiungi_copertina"](self.doc, self._nuovo(), "CDP"))

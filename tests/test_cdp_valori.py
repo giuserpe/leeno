@@ -26,6 +26,44 @@ def _carica():
     return ns["_congela_formule_cdp"]
 
 
+class TestEtichettaTotaleGenerale(unittest.TestCase):
+    """r_totgen: l'etichetta del template ha le lettere spaziate e va cercata cosi'."""
+
+    def test_etichetta_del_template_e_cercata_da_generacdp(self):
+        import re
+        import zipfile
+        modello = RADICE / "src" / "Ultimus.oxt" / "template" / "leeno" / "Computo_LeenO.ods"
+        contenuto = zipfile.ZipFile(modello).read("content.xml").decode("utf-8")
+        inizio = contenuto.index('table:name="CdP"')
+        foglio = contenuto[inizio:contenuto.index("</table:table>", inizio)]
+        def _testo(t):
+            t = re.sub(r'<text:s text:c="(\d+)"/>', lambda m: " " * int(m.group(1)), t)
+            return re.sub(r"<[^>]+>", "", t.replace("<text:s/>", " "))
+
+        testi = [_testo(t) for t in re.findall(r"<text:p[^>]*>.*?</text:p>", foglio, re.S)]
+        self.assertIn("T O T A L E   G E N E R A L E", testi)
+        self.assertGreaterEqual(CONTAB.read_text(encoding="utf-8").count("R('T O T A L E   G E N E R A L E')"), 2)
+
+
+class TestTestiCdp(unittest.TestCase):
+    def _testi(self, importo, articolo="", n_cert="5"):
+        tree = ast.parse(CONTAB.read_text(encoding="utf-8"))
+        nodi = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_testi_cdp"]
+        ns = {"numero_in_lettere_euro": lambda x: "lettere"}
+        exec(compile(ast.Module(body=nodi, type_ignores=[]), "LeenoContab.py", "exec"), ns)
+        return ns["_testi_cdp"](importo, articolo, n_cert)
+
+    def test_titolo_e_certifica_riportano_lo_stesso_importo(self):
+        certifica, titolo = self._testi(134771.32)
+        self.assertIn("DI euro 134.771,32", titolo)
+        self.assertIn("rata di euro 134.771,32 oltre IVA", certifica)
+        self.assertTrue(titolo.startswith("CERTIFICATO DI PAGAMENTO N. 5\nPER IL PAGAMENTO DELLA RATA N. 5"))
+
+    def test_articolo_mancante_resta_segnaposto(self):
+        certifica, _ = self._testi(10.0)
+        self.assertIn("articolo ____", certifica)
+
+
 @unittest.skipUnless(uno_harness.uno_disponibile(ESEMPIO),
                      "richiede LEENO_TEST_UNO=1, uno, soffice e LeenO_Esempio.ods")
 class TestCdpValori(unittest.TestCase):

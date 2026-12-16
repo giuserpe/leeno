@@ -4173,6 +4173,25 @@ def _copia_blocco_template_cdp(oDoc, oCdP, base_start_row):
         oTemplate.close(True)
 
 
+def _testi_cdp(importo, articolo, n_cert):
+    '''
+    Testi del CdP che riportano l'importo: (testo CERTIFICA, titolo). L'importo e' quello della cella
+    TOTALE GENERALE, cosi' titolo, certificazione e totale coincidono sempre.
+    '''
+    str_importo = f"{importo:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    certifica = (
+        "C E R T I F I C A\n"
+        f"CHE ai termini dell'articolo {articolo or '____'} del contratto si può pagare all'impresa "
+        f"la rata di euro {str_importo} oltre IVA, se dovuta, come per legge.\n\n"
+        f"Diconsi: (euro {numero_in_lettere_euro(importo)})."
+    )
+    titolo = (
+        f"CERTIFICATO DI PAGAMENTO N. {n_cert}\n"
+        f"PER IL PAGAMENTO DELLA RATA N. {n_cert} DI euro {str_importo}"
+    )
+    return certifica, titolo
+
+
 def _congela_formule_cdp(oDoc, oCdP, riga_da, riga_a, col_a):
     '''
     Sostituisce con i loro valori le formule del blocco CdP (righe riga_da..riga_a, colonne 0..col_a):
@@ -4346,7 +4365,7 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
     r_totdet   = R('TOTALE DETRAZIONE')
     r_credito  = R('RISULTA IL CREDITO')
     r_iva      = R('I.V.A.')
-    r_totgen   = R('TOTALE GENERALE')
+    r_totgen   = R('TOTALE GENERALE') or R('T O T A L E   G E N E R A L E')
     r_assic    = R('assicurato')
     r_certifica = R('C E R T I F I C A') or R('termini dell\'articolo') or R('si può pagare all\'impresa')
     r_luogo    = R('Luogo e data')
@@ -4476,7 +4495,7 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
             r_totdet   = R('TOTALE DETRAZIONE')
             r_credito  = R('RISULTA IL CREDITO')
             r_iva      = R('I.V.A.')
-            r_totgen   = R('TOTALE GENERALE')
+            r_totgen   = R('TOTALE GENERALE') or R('T O T A L E   G E N E R A L E')
             r_certifica = R('C E R T I F I C A') or R('termini dell\'articolo') or R('si può pagare all\'impresa')
             r_luogo    = R('Luogo e data')
             r_lavori   = R('Per lavori e somministrazioni')
@@ -4602,22 +4621,17 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
         importo_finale = round(_v, 2)
 
     str_n_cert = oS2.getCellByPosition(col_sal, r2_n_cert).String if r2_n_cert is not None else str(nSal)
-    str_importo = f"{importo_finale:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    certifica_testo, titolo_testo = _testi_cdp(importo_finale, articolo, str_n_cert)
 
+    _cella_certifica = None
     if r_certifica is not None:
-        in_lettere = numero_in_lettere_euro(importo_finale)
-        certifica_testo = (
-            "C E R T I F I C A\n"
-            f"CHE ai termini dell'articolo {articolo or '____'} del contratto si può pagare all'impresa "
-            f"la rata di euro {str_importo} oltre IVA, se dovuta, come per legge.\n\n"
-            f"Diconsi: (euro {in_lettere})."
-        )
         for c in range(10):
             cell = oCdP.getCellByPosition(c, r_certifica)
             txt_u = cell.String.upper()
             if 'C E R T I F I C A' in txt_u or 'TERMINI' in txt_u or 'PAGARE' in txt_u:
                 cell.String = certifica_testo
                 cell.IsTextWrapped = True
+                _cella_certifica = cell
                 break
 
     # ── 5. Firme ─────────────────────────────────────────────────────────
@@ -4662,17 +4676,15 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
     # ── 6. Titolo (CERTIFICATO DI PAGAMENTO...) ──────────────────────────
     r_tit_ancora = R('CERTIFICATO DI PAGAMENTO') or R('PAGAMENTO DELLA RATA')
 
+    _cella_titolo = None
     if r_tit_ancora is not None:
-        titolo_testo = (
-            f"CERTIFICATO DI PAGAMENTO N. {str_n_cert}\n"
-            f"PER IL PAGAMENTO DELLA RATA N. {str_n_cert} DI euro {str_importo}"
-        )
         for c in range(10):
             cell = oCdP.getCellByPosition(c, r_tit_ancora)
             txt = cell.String.upper()
             if 'CERTIFICATO' in txt or 'RATA' in txt or cell.Formula.startswith('="CERTIFICATO'):
                 cell.String = titolo_testo
                 cell.IsTextWrapped = True
+                _cella_titolo = cell
                 break
 
     # ── 7. Area nominata e stampa ────────────────────────────────────────
@@ -4692,6 +4704,17 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
 
     # I dati del CdP emesso sono valori, non formule
     _congela_formule_cdp(oDoc, oCdP, base_start_row, end_row_named, val_col)
+
+    # L'importo in cima al CdP e nel testo CERTIFICA coincide con il TOTALE GENERALE del foglio
+    if r_totgen is not None:
+        tot_generale = round(oCdP.getCellByPosition(val_col, r_totgen).Value, 2)
+        if tot_generale != importo_finale:
+            importo_finale = tot_generale
+            certifica_testo, titolo_testo = _testi_cdp(importo_finale, articolo, str_n_cert)
+            if _cella_certifica is not None:
+                _cella_certifica.String = certifica_testo
+            if _cella_titolo is not None:
+                _cella_titolo.String = titolo_testo
 
     oCdP.getCellRangeByPosition(0, start_row_named, val_col, end_row_named).Rows.OptimalHeight = True
     LeenoSheetUtils.adattaAltezzaRiga(oCdP)

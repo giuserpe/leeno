@@ -4173,6 +4173,24 @@ def _copia_blocco_template_cdp(oDoc, oCdP, base_start_row):
         oTemplate.close(True)
 
 
+def _congela_formule_cdp(oDoc, oCdP, riga_da, riga_a, col_a):
+    '''
+    Sostituisce con i loro valori le formule del blocco CdP (righe riga_da..riga_a, colonne 0..col_a):
+    un CdP emesso e' un atto, non deve cambiare se cambiano S2 o le altre voci.
+    '''
+    oDoc.calculateAll()
+    area = oCdP.getCellRangeByPosition(0, riga_da, col_a, riga_a)
+    for ind in area.queryContentCells(16).getRangeAddresses():  # CellFlags.FORMULA
+        sub = oCdP.getCellRangeByPosition(ind.StartColumn, ind.StartRow, ind.EndColumn, ind.EndRow)
+        sub.setDataArray(sub.getDataArray())
+    # le formule in errore restano formule dopo setDataArray: si tiene il testo dell'errore
+    for ind in area.queryFormulaCells(4).getRangeAddresses():  # FormulaResult.ERROR
+        for y in range(ind.StartRow, ind.EndRow + 1):
+            for x in range(ind.StartColumn, ind.EndColumn + 1):
+                cella = oCdP.getCellByPosition(x, y)
+                cella.String = cella.String
+
+
 def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
     """
     CERTIFICATO DI PAGAMENTO - Popola il foglio CdP per il SAL corrente.
@@ -4671,6 +4689,9 @@ def GeneraCdP(oDoc, dati=None, nSal=None, silent=False):
     addr = oCdP.getCellRangeByPosition(0, start_row_named, val_col, end_row_named).getRangeAddress()
     oCdP.setPrintAreas((addr,))
     oCdP.setPrintTitleRows(False)
+
+    # I dati del CdP emesso sono valori, non formule
+    _congela_formule_cdp(oDoc, oCdP, base_start_row, end_row_named, val_col)
 
     oCdP.getCellRangeByPosition(0, start_row_named, val_col, end_row_named).Rows.OptimalHeight = True
     LeenoSheetUtils.adattaAltezzaRiga(oCdP)

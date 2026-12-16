@@ -75,6 +75,7 @@ class TestGeneraCdPComportamento(unittest.TestCase):
         mod = ast.Module(body=[
             _estrai_funzione("_cerca_riga_S2"),
             _estrai_funzione("_copia_blocco_template_cdp"),
+            _estrai_funzione("_congela_formule_cdp"),
             _estrai_funzione("setup_foglio_CdP"),
             _estrai_funzione("GeneraCdP")
         ], type_ignores=[])

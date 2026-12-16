@@ -373,7 +373,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
                       vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
                       analisi=False, riempiLarghezza=False, adattaAltezze=True, senzaRigheRipetute=False,
-                      copertina=None):
+                      copertina=None, scalaAMargine=None):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -389,6 +389,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     riempiLarghezza: nella copia allarga la colonna della descrizione fino a riempire la larghezza della pagina.
     adattaAltezze: sulla copia adatta l'altezza delle righe al contenuto (adattaAltezzaRiga); non per gli atti
         contabili, le cui altezze, righe di riempimento e salti pagina sono fissati all'emissione.
+    scalaAMargine: margine (1/100 di mm) per cui la copia scala la stampa fino a riempire l'area utile (CdP).
     senzaRigheRipetute: nella copia non ripete in ogni pagina le righe da ripetere del foglio (CdP).
     copertina: chiave dell'elaborato in LeenoCopertine.FOGLI_COPERTINA (None: nessuna copertina).
     Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale).
@@ -435,6 +436,8 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
             nSheet.setPrintTitleRows(False)
         if riempiLarghezza:
             LeenoPagina.riempi_larghezza(nSheet, oStile)
+        if scalaAMargine:
+            LeenoPagina.scala_a_margini(nSheet, pageStyles.getByName(nSheet.PageStyle), scalaAMargine)
         if vistaManodopera:
             LeenoSheetUtils.vista_manodopera(nSheet, SheetUtils.getLastUsedRow(nSheet))
         if adattaAltezze:
@@ -542,9 +545,12 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True, con
     area = oDoc.NamedRanges.getByName(nomeArea).ReferredCells.RangeAddress
     area.EndColumn = colFine
     nomeFile, chiave = _DOCUMENTI_SAL[tipo]
+    if tipo == 'CdP':
+        LeenoSettings.assegna_stile_cdp(oDoc)
     _esportaPdfFoglio(destFolder, nTavola, nomeFoglio,
                       f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco,
                       adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'),
+                      scalaAMargine=LeenoSettings.MARGINE_CDP if tipo == 'CdP' else None,
                       copertina=chiave if conCopertina and tipo != 'CdP' else None)
     return True
 

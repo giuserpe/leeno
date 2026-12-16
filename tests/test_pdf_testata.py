@@ -45,6 +45,8 @@ def _impostazioni(ps):
          "SheetUtils": SimpleNamespace(leggi_dato_etichettato=lettore["leggi_dato_etichettato"]),
          "loadJobSettings": lambda _doc: {}})
     ns["loadPrintSettings"] = lambda _doc: dict(ps)
+    ns["assegna_stile_cdp"] = MagicMock()
+    ns["MARGINE_CDP"] = 1500
     return SimpleNamespace(**{k: v for k, v in ns.items() if not k.startswith("__")})
 
 

@@ -233,3 +233,31 @@ def riempi_larghezza(oSheet, oStile, colonna=_COLONNA_DESCRIZIONE):
     oColonna = colonne.getByIndex(colonna)
     oColonna.Width = oColonna.Width + extra
     return extra
+
+
+def scala_a_margini(oSheet, oStile, margine):
+    '''
+    Imposta sullo stile la scala percentuale che porta l'area di stampa del foglio a riempire la
+    pagina meno il margine su ogni lato (1/100 di mm): ingrandisce o riduce, scegliendo il lato che
+    limita (larghezza o altezza). Sostituisce la scala "adatta alla larghezza", che non ingrandisce.
+    Si applica dopo i margini e dopo l'altezza righe. Ritorna la scala (%), o None senza area.
+    '''
+    aree = oSheet.getPrintAreas()
+    if not aree:
+        return None
+    a = aree[0]
+    colonne = oSheet.getColumns()
+    righe = oSheet.getRows()
+    larghezza = sum(colonne.getByIndex(i).Width for i in range(a.StartColumn, a.EndColumn + 1)
+                    if colonne.getByIndex(i).IsVisible)
+    altezza = sum(righe.getByIndex(i).Height for i in range(a.StartRow, a.EndRow + 1)
+                  if righe.getByIndex(i).IsVisible)
+    if larghezza <= 0 or altezza <= 0:
+        return None
+    utile_l = oStile.Width - 2 * margine - _TOLLERANZA_LARGHEZZA
+    utile_a = oStile.Height - 2 * margine
+    scala = max(10, min(400, int(min(utile_l / larghezza, utile_a / altezza) * 100)))
+    oStile.ScaleToPagesX = 0
+    oStile.ScaleToPagesY = 0
+    oStile.PageScale = scala
+    return scala

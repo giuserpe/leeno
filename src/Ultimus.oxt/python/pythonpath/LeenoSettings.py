@@ -959,6 +959,22 @@ def _crea_stile_pagina_cdp(oDoc):
     oStile.FooterIsOn = False
 
 
+def assegna_stile_cdp(oDoc):
+    '''
+    Assegna al foglio CdP il suo stile di pagina (A4, senza intestazione e piè di pagina,
+    margini propri), creandolo se manca. I documenti che non hanno eseguito setPageStyle
+    lasciano il CdP sullo stile Default, condiviso con altri fogli e con il piè di pagina.
+    '''
+    _crea_stile_pagina_cdp(oDoc)
+    if not oDoc.getSheets().hasByName('CdP'):
+        return
+    oStile = oDoc.StyleFamilies.getByName('PageStyles').getByName(STILE_PAGINA_CDP)
+    set_page_margins(oStile)
+    oStile.HeaderIsOn = False
+    oStile.FooterIsOn = False
+    oDoc.getSheets().getByName('CdP').PageStyle = STILE_PAGINA_CDP
+
+
 def setPageStyle(silent = False):
     '''
     Attribuisce ad ogni foglio il suo specifico stile di pagina.
@@ -1019,6 +1035,15 @@ _PAGINA_MARGINI = {
     'FooterBodyDistance': 0,
 }
 
+# Margine del CdP su ogni lato (1/100 di mm): la stampa e' scalata per riempire l'area utile.
+MARGINE_CDP = 1500
+
+# Margini diversi dal comune, per nome dello stile di pagina (1/100 di mm).
+_MARGINI_PER_STILE = {
+    STILE_PAGINA_CDP: {'TopMargin': MARGINE_CDP, 'BottomMargin': MARGINE_CDP,
+                       'LeftMargin': MARGINE_CDP, 'RightMargin': MARGINE_CDP},
+}
+
 # PageScale = 0 e ScaleToPagesX = 1: scala automatica, adatta alla larghezza
 # di una pagina, altezza non specificata.
 _PAGINA_SCALA = {
@@ -1047,10 +1072,12 @@ def _imposta_proprieta(oAktPage, valori):
 
 def set_page_margins(oAktPage):
     """
-    Imposta margini, distanze di intestazione e piè di pagina, scala di pagina
-    e centratura orizzontale per lo stile di pagina oAktPage.
+    Imposta margini (15 mm per il CdP, 10 mm per gli altri), distanze di intestazione e
+    piè di pagina, scala di pagina e centratura orizzontale per lo stile di pagina oAktPage.
     """
-    _imposta_proprieta(oAktPage, {**_PAGINA_MARGINI, **_PAGINA_SCALA})
+    margini = {**_PAGINA_MARGINI,
+               **_MARGINI_PER_STILE.get(getattr(oAktPage, 'DisplayName', None), {})}
+    _imposta_proprieta(oAktPage, {**margini, **_PAGINA_SCALA})
 
 
 def set_page_scale(oAktPage):

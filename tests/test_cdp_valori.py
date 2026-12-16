@@ -45,6 +45,47 @@ class TestEtichettaTotaleGenerale(unittest.TestCase):
         self.assertGreaterEqual(CONTAB.read_text(encoding="utf-8").count("R('T O T A L E   G E N E R A L E')"), 2)
 
 
+class TestTutteVociRegistrate(unittest.TestCase):
+    """Il menu propone lo Stato Finale anche se lo stile della riga di chiusura non e' quello atteso."""
+
+    def _ns(self, stile, intervalli, fine_ultima_voce):
+        from unittest.mock import MagicMock
+        tree = ast.parse(CONTAB.read_text(encoding="utf-8"))
+        nodi = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+                and n.name in ("tutte_voci_registrate", "_ultima_voce_in_sal_registrato")]
+        sheet_utils = MagicMock()
+        sheet_utils.uFindStringCol.side_effect = lambda testo, col, foglio, equal=0: (
+            50 if testo == "T O T A L E" else 40)
+        comp = MagicMock()
+        comp.circoscriveVoceComputo.return_value.RangeAddress.EndRow = fine_ultima_voce
+        ns = {
+            "SheetUtils": sheet_utils, "LeenoComputo": comp, "LeenoUtils": MagicMock(),
+            "LeenoSheetUtils": MagicMock(cercaUltimaVoce=lambda f: 45),
+            "intervalli_registrati": lambda foglio, tutti=False: intervalli,
+        }
+        exec(compile(ast.Module(body=nodi, type_ignores=[]), "LeenoContab.py", "exec"), ns)
+        foglio = MagicMock()
+        foglio.getCellByPosition.return_value.CellStyle = stile
+        foglio.getCellByPosition.return_value.String = "263"
+        return ns["tutte_voci_registrate"], foglio
+
+    def test_stile_di_chiusura(self):
+        f, foglio = self._ns("Ultimus_centro_bordi_lati", [], 0)
+        self.assertTrue(f(foglio))
+
+    def test_ultima_voce_dentro_ultimo_sal(self):
+        f, foglio = self._ns("Ultimus_", [(5, 10, 44)], 44)
+        self.assertTrue(f(foglio))
+
+    def test_voci_oltre_l_ultimo_sal(self):
+        f, foglio = self._ns("Ultimus_", [(5, 10, 44)], 48)
+        self.assertFalse(f(foglio))
+
+    def test_nessun_sal_registrato(self):
+        f, foglio = self._ns("Ultimus_", [], 44)
+        self.assertFalse(f(foglio))
+
+
 class TestTestiCdp(unittest.TestCase):
     def _testi(self, importo, articolo="", n_cert="5"):
         tree = ast.parse(CONTAB.read_text(encoding="utf-8"))

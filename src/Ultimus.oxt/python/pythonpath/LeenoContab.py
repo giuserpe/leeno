@@ -3191,15 +3191,45 @@ def GeneraStatoFinale(oDoc, oSalSheet, start_row, nSal, insRowRiepilogo, nSal_an
     return start_row + total_rows - 1
 
 
+def _ultima_voce_in_sal_registrato(oSheet):
+    '''
+    True se l'ultima voce di CONTABILITA cade dentro un SAL registrato (aree _Lib_n):
+    il criterio non dipende dallo stile delle righe di chiusura.
+    '''
+    try:
+        intervalli = intervalli_registrati(oSheet, tutti=True)
+        if not intervalli:
+            return False
+        aVoce = 0
+        for el in reversed(range(3, LeenoSheetUtils.cercaUltimaVoce(oSheet) + 1)):
+            s_val = oSheet.getCellByPosition(0, el).String.strip()
+            if s_val.isdigit():
+                aVoce = int(s_val)
+                break
+        if not aVoce:
+            return False
+        riga = SheetUtils.uFindStringCol(str(aVoce), 0, oSheet, equal=1)
+        if riga is None:
+            return False
+        fine = LeenoComputo.circoscriveVoceComputo(oSheet, int(riga)).RangeAddress.EndRow
+        return fine <= max(i[2] for i in intervalli)
+    except Exception as _exc:
+        LeenoUtils.log_errore('_ultima_voce_in_sal_registrato', _exc)
+        return False
+
+
 def tutte_voci_registrate(oSheet):
     '''
     True se in CONTABILITA non resta nulla da registrare: la riga sopra
-    "T O T A L E" e' una riga di chiusura atti (stile Ultimus_centro_bordi_lati).
+    "T O T A L E" e' una riga di chiusura atti (stile Ultimus_centro_bordi_lati),
+    oppure l'ultima voce del libretto appartiene a un SAL registrato (aree _Lib_n).
     '''
     riga = SheetUtils.uFindStringCol('T O T A L E', 2, oSheet)
     if riga is None:
         return False
-    return oSheet.getCellByPosition(0, int(riga) - 1).CellStyle == 'Ultimus_centro_bordi_lati'
+    if oSheet.getCellByPosition(0, int(riga) - 1).CellStyle == 'Ultimus_centro_bordi_lati':
+        return True
+    return _ultima_voce_in_sal_registrato(oSheet)
 
 
 def sal_finale_emesso(oDoc):

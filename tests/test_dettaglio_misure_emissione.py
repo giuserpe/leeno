@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Scelta sul dettaglio delle misure all'emissione dei SAL: primo SAL con alert, successivi ereditano."""
+"""Scelta sul dettaglio delle misure all'emissione dei SAL: primo SAL con alert, successivi ereditano
+(la scelta restituita va poi applicata alle sole misure coinvolte, vedi test reale)."""
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,31 +37,31 @@ class TestDettaglioEmissione(unittest.TestCase):
         pl = SimpleNamespace(cfg=_Cfg(cfg), dettaglio_misure=applicato.append)
         ns = {"DocUtils": docutils, "Dialogs": dialoghi, "PL": pl, "LeenoUtils": MagicMock()}
         carica(PYTHONPATH_DIR / "LeenoContab.py",
-               ("_dettaglio_scelto_sal", "_dettaglio_misure_emissione"), ("_ATTR_DETTAGLIO_SAL",), ns)
+               ("_dettaglio_scelto_sal", "_dettaglio_scelta_emissione"), ("_ATTR_DETTAGLIO_SAL",), ns)
         ns["intervalli_registrati"] = lambda *a, **k: deduzione or []
         return ns, attrs, applicato, pl, dialoghi
 
-    def test_primo_sal_si_salva_e_applica(self):
+    def test_primo_sal_si_salva_e_scrive_cfg(self):
         ns, attrs, ap, pl, dlg = self._ambiente("0", risposta=1)
-        self.assertTrue(ns["_dettaglio_misure_emissione"](MagicMock(), 1))
-        self.assertEqual((attrs["Dettaglio_Misure_SAL"], pl.cfg.v, ap), ("1", "1", [1]))
+        self.assertEqual(ns["_dettaglio_scelta_emissione"](MagicMock(), 1), "1")
+        self.assertEqual((attrs["Dettaglio_Misure_SAL"], pl.cfg.v, ap), ("1", "1", []))
         self.assertEqual(dlg.YesNoCancelDialog.call_args.kwargs["Default"], "no")
 
     def test_primo_sal_predefinito_segue_cfg(self):
         ns, _a, _ap, _pl, dlg = self._ambiente("1", risposta=0)
-        ns["_dettaglio_misure_emissione"](MagicMock(), 1)
+        ns["_dettaglio_scelta_emissione"](MagicMock(), 1)
         self.assertEqual(dlg.YesNoCancelDialog.call_args.kwargs["Default"], "yes")
 
-    def test_annulla_interrompe_senza_toccare_nulla(self):
+    def test_annulla_restituisce_none_senza_toccare_nulla(self):
         ns, attrs, ap, pl, _d = self._ambiente("1", risposta=2)
-        self.assertFalse(ns["_dettaglio_misure_emissione"](MagicMock(), 1))
+        self.assertIsNone(ns["_dettaglio_scelta_emissione"](MagicMock(), 1))
         self.assertEqual((attrs, pl.cfg.v, ap), ({}, "1", []))
 
-    def test_sal_successivo_eredita_anche_se_cfg_cambiato(self):
+    def test_sal_successivo_eredita_senza_toccare_cfg(self):
         ns, attrs, ap, pl, dlg = self._ambiente("1", attr="0")
-        self.assertTrue(ns["_dettaglio_misure_emissione"](MagicMock(), 2))
+        self.assertEqual(ns["_dettaglio_scelta_emissione"](MagicMock(), 2), "0")
         dlg.YesNoCancelDialog.assert_not_called()
-        self.assertEqual((pl.cfg.v, ap), ("0", [0]))
+        self.assertEqual(pl.cfg.v, "1")  # le altre misure seguono il proprio cfg
 
     def test_documento_senza_scelta_dedotta_dai_separatori(self):
         ns = self._ambiente("0")[0]

@@ -2,7 +2,7 @@
 """
 dettaglio_misure in CONTABILITA con SAL registrati, su documento reale (opzionale, LEENO_TEST_UNO=1).
 
-Regola: il dettaglio delle misure (' ►...' nella descrizione) si inserisce e si cancella solo nelle
+Regola: il dettaglio delle misure (" ►..." nella descrizione) si inserisce e si cancella solo nelle
 righe fuori dalle aree _Lib_n; le voci di un SAL registrato restano come emesse.
 
     LEENO_TEST_UNO=1 python3 -m unittest tests.test_dettaglio_misure_sal_reale -v
@@ -84,39 +84,33 @@ class TestDettaglioMisureSalReale(unittest.TestCase):
     def _in(aree, r):
         return any(da <= r <= a for da, a in aree.values())
 
-    def test_baseline_senza_vincolo_il_dettaglio_modifica_le_righe_registrate(self):
-        """Riproduce il difetto: senza il vincolo le righe dei SAL registrati verrebbero modificate."""
+    def _modificate(self, prima, dopo):
+        return [r for r in range(min(len(prima), len(dopo))) if prima[r] != dopo[r]]
+
+    def test_baseline_senza_vincolo_le_righe_registrate_verrebbero_modificate(self):
+        """Riproduce il difetto: senza il vincolo la cancellazione toccherebbe i SAL registrati."""
         doc = self._doc()
         sh = doc.Sheets.getByName("CONTABILITA")
         aree = self._aree(doc)
         prima = _descrizioni(sh)
-        self._carica(doc, con_registrazione=False)(1)
-        dopo = _descrizioni(sh)
-        modificate = [r for r in range(len(prima)) if prima[r] != dopo[r]]
-        self.assertTrue(any(self._in(aree, r) for r in modificate),
-                        "il documento di prova non ha misure a formula nei SAL registrati")
+        self._carica(doc, con_registrazione=False)(0)
+        mod = self._modificate(prima, _descrizioni(sh))
+        self.assertTrue(any(self._in(aree, r) for r in mod),
+                        "il documento di prova non ha dettagli nei SAL registrati")
 
-    def test_con_tutti_i_sal_registrati_nulla_cambia(self):
+    def test_le_righe_registrate_restano_intatte(self):
         doc = self._doc()
         sh = doc.Sheets.getByName("CONTABILITA")
-        prima = _descrizioni(sh)
+        aree = self._aree(doc)
         fn = self._carica(doc)
-        fn(1)
-        self.assertEqual(prima, _descrizioni(sh))
+        prima = _descrizioni(sh)
         fn(0)
-        self.assertEqual(prima, _descrizioni(sh))
-
-    def test_cancellazione_non_tocca_i_dettagli_dei_sal_registrati(self):
-        doc = self._doc()
-        sh = doc.Sheets.getByName("CONTABILITA")
-        aree = self._aree(doc)
-        riga = next(r for r, t in enumerate(_descrizioni(sh))
-                    if "comp 1-a" in sh.getCellByPosition(2, r).CellStyle and self._in(aree, r)
-                    and "*** VOCE AZZERATA ***" not in t)
-        cella = sh.getCellByPosition(2, riga)
-        cella.String = cella.String + SEP + "(1+1)*2"
-        self._carica(doc)(0)
-        self.assertIn(SEP, sh.getCellByPosition(2, riga).String)
+        fn(1)
+        dopo = _descrizioni(sh)
+        mod = self._modificate(prima, dopo)
+        self.assertFalse([r for r in mod if self._in(aree, r)], "modificate righe di SAL registrati")
+        self.assertTrue(any(SEP in dopo[r] for r in range(len(dopo)) if not self._in(aree, r)),
+                        "nessun dettaglio inserito nelle misure non registrate")
 
     def test_dopo_annullo_ultimo_sal_agisce_solo_sulle_sue_misure(self):
         doc = self._doc()
@@ -126,14 +120,27 @@ class TestDettaglioMisureSalReale(unittest.TestCase):
         da, a = aree[ultimo]
         doc.NamedRanges.removeByName("_Lib_%d" % ultimo)  # le misure del SAL non risultano piu' registrate
         prima = _descrizioni(sh)
-        self._carica(doc)(1)
-        dopo = _descrizioni(sh)
-        modificate = [r for r in range(len(prima)) if prima[r] != dopo[r]]
-        self.assertTrue(modificate, "nessun dettaglio inserito nelle misure non registrate")
-        self.assertTrue(all(da <= r <= a for r in modificate),
-                        "modificate righe fuori dall'area del SAL annullato: %s" % modificate[:10])
         self._carica(doc)(0)
-        self.assertEqual(prima, _descrizioni(sh))
+        mod = self._modificate(prima, _descrizioni(sh))
+        self.assertTrue([r for r in mod if da <= r <= a], "dettagli del SAL annullato non cancellati")
+        self.assertFalse([r for r in mod if self._in({k: v for k, v in aree.items() if k != ultimo}, r)],
+                         "modificate righe dei SAL ancora registrati")
+
+    def test_intervallo_limita_l_azione_alle_misure_coinvolte(self):
+        """Con riga_da/riga_a le altre misure non registrate restano intatte."""
+        doc = self._doc()
+        sh = doc.Sheets.getByName("CONTABILITA")
+        aree = self._aree(doc)
+        ultimo = max(aree)
+        da, a = aree[ultimo]
+        doc.NamedRanges.removeByName("_Lib_%d" % ultimo)
+        meta = da + (a - da) // 2
+        prima = _descrizioni(sh)
+        self._carica(doc)(0, da, meta)
+        mod = self._modificate(prima, _descrizioni(sh))
+        self.assertTrue(mod, "nessun dettaglio cancellato nelle misure coinvolte")
+        self.assertTrue(all(da <= r <= meta for r in mod),
+                        "modificate righe fuori dall'intervallo: %s" % mod[:10])
 
 
 if __name__ == "__main__":

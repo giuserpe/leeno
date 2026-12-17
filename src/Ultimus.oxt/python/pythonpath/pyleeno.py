@@ -5798,13 +5798,14 @@ def dettaglio_misura_rigo():
 ########################################################################
 
 @LeenoUtils.no_refresh
-def dettaglio_misure(bit):
+def dettaglio_misure(bit, riga_da=None, riga_a=None):
     '''
     Indica il dettaglio delle misure nel rigo di descrizione.
     bit 1: inserisce i dettagli (es. ►(2+2)*5)
     bit 0: cancella i dettagli
     In CONTABILITA agisce solo sulle misure fuori dalle aree _Lib_n: le voci di un
     SAL registrato restano come emesse (anche con SAL sbloccati per correzione).
+    riga_da / riga_a (opzionali, indici di riga) limitano l'azione alle sole righe comprese.
     '''
     oDoc = LeenoUtils.getDocument()
     try:
@@ -5816,6 +5817,10 @@ def dettaglio_misure(bit):
     registrate = LeenoContab.intervalli_registrati(oSheet, oDoc, tutti=True)
 
     def _registrata(r):
+        if riga_da is not None and r < riga_da:
+            return True
+        if riga_a is not None and r > riga_a:
+            return True
         return any(da <= r <= a for _n, da, a in registrate)
 
     # Usiamo l'area usata per limitare il ciclo

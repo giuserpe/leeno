@@ -1881,13 +1881,12 @@ def _dettaglio_scelto_sal(oDoc):
         return None
 
 
-def _dettaglio_misure_emissione(oDoc, nSal):
+def _dettaglio_scelta_emissione(oDoc, nSal):
     '''
-    Dettaglio delle misure all'emissione di un SAL, prima di registrare area e impronta.
-    Al SAL n.1 chiede (Si / No / Annulla, predefinito il valore corrente di cfg dettaglio)
-    e salva la scelta nel documento; ai SAL successivi la eredita (e aggiorna cfg).
-    Poi la applica alle sole misure non registrate (dettaglio_misure salta le aree _Lib_n).
-    Restituisce False se l'utente annulla l'emissione.
+    Scelta sul dettaglio delle misure per l'emissione di un SAL: '1', '0' oppure None se
+    l'utente annulla. Al SAL n.1 chiede (Si / No / Annulla, predefinito il valore corrente
+    di cfg dettaglio), la salva nel documento e la scrive in cfg; ai SAL successivi la
+    eredita, senza toccare cfg. Va applicata alle sole misure coinvolte nel SAL.
     '''
     if nSal == 1:
         res = Dialogs.YesNoCancelDialog(
@@ -1896,21 +1895,19 @@ def _dettaglio_misure_emissione(oDoc, nSal):
             Text=("Emissione del primo SAL.\n\n"
                   "Vuoi mostrare il dettaglio delle misure nelle descrizioni delle voci "
                   "(es. \u25ba(2+2)*5)?\n\n"
-                  "La scelta vale anche per i SAL successivi. Le voci di un SAL registrato "
-                  "non vengono piu' modificate."),
+                  "La scelta vale per le misure di ogni SAL emesso, anche successivo. "
+                  "Le voci di un SAL registrato non vengono piu' modificate."),
             Default='yes' if PL.cfg.read('Generale', 'dettaglio') == '1' else 'no')
         if res == 2:
-            return False
+            return None
         scelta = '1' if res == 1 else '0'
-        DocUtils.setDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL, scelta)
+        PL.cfg.write('Generale', 'dettaglio', scelta)
     else:
         scelta = _dettaglio_scelto_sal(oDoc)
         if scelta is None:
             scelta = PL.cfg.read('Generale', 'dettaglio')
-        DocUtils.setDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL, scelta)
-    PL.cfg.write('Generale', 'dettaglio', scelta)
-    PL.dettaglio_misure(1 if scelta == '1' else 0)
-    return True
+    DocUtils.setDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL, scelta)
+    return scelta
 
 
 def GeneraLibretto(oDoc):
@@ -1933,7 +1930,8 @@ def GeneraLibretto(oDoc):
             nSal = i + 1
             break
 
-    if not _dettaglio_misure_emissione(oDoc, nSal):
+    scelta_dettaglio = _dettaglio_scelta_emissione(oDoc, nSal)
+    if scelta_dettaglio is None:
         return
 
     # --- DETERMINAZIONE PAGINA DI PARTENZA ---
@@ -1986,6 +1984,8 @@ def GeneraLibretto(oDoc):
     except: return
     ultimariga = LeenoComputo.circoscriveVoceComputo(oSheet, lrow_end).RangeAddress.EndRow
 
+    # Dettaglio delle misure solo per le voci coinvolte, prima di registrare area e impronta
+    PL.dettaglio_misure(1 if scelta_dettaglio == '1' else 0, primariga, ultimariga)
 
     # --- RACCOLTA DATI CUMULATIVA PER IL SAL ---
     # Cerchiamo la riga della prima voce assoluta (1)

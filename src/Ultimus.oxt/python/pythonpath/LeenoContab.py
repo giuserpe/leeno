@@ -1857,12 +1857,36 @@ def _aggrega_dati_sal(SAL, SAL_VDS):
     return datiSAL, datiSAL_VDS, tot_sic, tot_mdo
 
 
+_ATTR_DETTAGLIO_SAL = 'Dettaglio_Misure_SAL'
+
+
+def _dettaglio_scelto_sal(oDoc):
+    '''
+    Scelta sul dettaglio delle misure fatta al SAL n.1: '1', '0' o None se non salvata.
+    Nei documenti con SAL e senza scelta salvata la deduce dalla presenza del
+    separatore (\u25ba) nelle descrizioni delle voci registrate.
+    '''
+    scelta = DocUtils.getDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL)
+    if scelta in ('0', '1'):
+        return scelta
+    try:
+        oSheet = oDoc.Sheets.getByName('CONTABILITA')
+        for _n, da, a in intervalli_registrati(oSheet, oDoc, tutti=True):
+            testi = oSheet.getCellRangeByPosition(2, da, 2, a).getDataArray()
+            if any(' \u25ba' in str(r[0]) for r in testi):
+                return '1'
+        return '0' if intervalli_registrati(oSheet, oDoc, tutti=True) else None
+    except Exception as _exc:
+        LeenoUtils.log_errore('_dettaglio_scelto_sal', _exc)
+        return None
+
+
 def _dettaglio_misure_emissione(oDoc, nSal):
     '''
     Dettaglio delle misure all'emissione di un SAL, prima di registrare area e impronta.
     Al SAL n.1 chiede (Si / No / Annulla, predefinito il valore corrente di cfg dettaglio)
-    se mostrare il dettaglio e scrive la scelta in cfg; ai successivi usa il cfg corrente.
-    Poi lo applica alle sole misure non registrate (dettaglio_misure salta le aree _Lib_n).
+    e salva la scelta nel documento; ai SAL successivi la eredita (e aggiorna cfg).
+    Poi la applica alle sole misure non registrate (dettaglio_misure salta le aree _Lib_n).
     Restituisce False se l'utente annulla l'emissione.
     '''
     if nSal == 1:
@@ -1872,13 +1896,20 @@ def _dettaglio_misure_emissione(oDoc, nSal):
             Text=("Emissione del primo SAL.\n\n"
                   "Vuoi mostrare il dettaglio delle misure nelle descrizioni delle voci "
                   "(es. \u25ba(2+2)*5)?\n\n"
-                  "Le voci di un SAL registrato non vengono piu' modificate: "
-                  "il dettaglio si applica solo alle misure non ancora registrate."),
+                  "La scelta vale anche per i SAL successivi. Le voci di un SAL registrato "
+                  "non vengono piu' modificate."),
             Default='yes' if PL.cfg.read('Generale', 'dettaglio') == '1' else 'no')
         if res == 2:
             return False
-        PL.cfg.write('Generale', 'dettaglio', '1' if res == 1 else '0')
-    PL.dettaglio_misure(1 if PL.cfg.read('Generale', 'dettaglio') == '1' else 0)
+        scelta = '1' if res == 1 else '0'
+        DocUtils.setDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL, scelta)
+    else:
+        scelta = _dettaglio_scelto_sal(oDoc)
+        if scelta is None:
+            scelta = PL.cfg.read('Generale', 'dettaglio')
+        DocUtils.setDocUserDefinedAttribute(oDoc, _ATTR_DETTAGLIO_SAL, scelta)
+    PL.cfg.write('Generale', 'dettaglio', scelta)
+    PL.dettaglio_misure(1 if scelta == '1' else 0)
     return True
 
 

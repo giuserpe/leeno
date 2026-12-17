@@ -45,11 +45,12 @@
   <dlg:text dlg:style-id="0" dlg:id="lblNotaFinale" dlg:tab-index="31" dlg:left="200" dlg:top="120" dlg:width="162" dlg:height="22" dlg:value="Con lo Stato Finale è disponibile solo lo Stato di Avanzamento Lavori." dlg:multiline="true"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbCopertine" dlg:tab-index="32" dlg:left="200" dlg:top="160" dlg:width="162" dlg:height="13" dlg:help-text="Prima pagina di ogni elaborato con i dati del lavoro; il CdP non ha copertina" dlg:value="Stampa le ~copertine" dlg:checked="false"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbFondoBianco" dlg:tab-index="33" dlg:left="200" dlg:top="174" dlg:width="162" dlg:height="13" dlg:help-text="Sfondo bianco delle celle nel PDF; il documento di lavoro non viene modificato" dlg:value="Fondo bianco delle celle" dlg:checked="true"/>
-  <dlg:text dlg:style-id="0" dlg:id="lblCartella" dlg:tab-index="34" dlg:left="8" dlg:top="201" dlg:width="38" dlg:height="10" dlg:value="~Cartella:"/>
-  <dlg:textfield dlg:style-id="0" dlg:id="pathEdit" dlg:tab-index="35" dlg:left="48" dlg:top="198" dlg:width="284" dlg:height="13" dlg:readonly="true"/>
-  <dlg:button dlg:style-id="0" dlg:id="btnCartella" dlg:tab-index="36" dlg:left="336" dlg:top="198" dlg:width="32" dlg:height="13" dlg:help-text="Seleziona la cartella di destinazione" dlg:value="S~foglia..."/>
-  <dlg:text dlg:style-id="0" dlg:id="lblConteggio" dlg:tab-index="37" dlg:left="8" dlg:top="222" dlg:width="230" dlg:height="10" dlg:value="Nessun elaborato selezionato"/>
-  <dlg:button dlg:style-id="0" dlg:id="btnOk" dlg:tab-index="38" dlg:left="248" dlg:top="217" dlg:width="58" dlg:height="16" dlg:default="true" dlg:value="~Esporta PDF" dlg:button-type="ok"/>
-  <dlg:button dlg:style-id="0" dlg:id="btnAnnulla" dlg:tab-index="39" dlg:left="310" dlg:top="217" dlg:width="58" dlg:height="16" dlg:value="~Annulla" dlg:button-type="cancel"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnImpostazioniStampa" dlg:tab-index="34" dlg:left="8" dlg:top="217" dlg:width="96" dlg:height="16" dlg:help-text="Apre Impostazioni stampa / PDF: intestazioni, piè di pagina e copertine" dlg:value="~Impostazioni stampa..."/>
+  <dlg:text dlg:style-id="0" dlg:id="lblCartella" dlg:tab-index="35" dlg:left="8" dlg:top="201" dlg:width="38" dlg:height="10" dlg:value="~Cartella:"/>
+  <dlg:textfield dlg:style-id="0" dlg:id="pathEdit" dlg:tab-index="36" dlg:left="48" dlg:top="198" dlg:width="284" dlg:height="13" dlg:readonly="true"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnCartella" dlg:tab-index="37" dlg:left="336" dlg:top="198" dlg:width="32" dlg:height="13" dlg:help-text="Seleziona la cartella di destinazione" dlg:value="S~foglia..."/>
+  <dlg:text dlg:style-id="0" dlg:id="lblConteggio" dlg:tab-index="38" dlg:left="110" dlg:top="222" dlg:width="132" dlg:height="10" dlg:value="Nessun elaborato selezionato"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnOk" dlg:tab-index="39" dlg:left="248" dlg:top="217" dlg:width="58" dlg:height="16" dlg:default="true" dlg:value="~Esporta PDF" dlg:button-type="ok"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnAnnulla" dlg:tab-index="40" dlg:left="310" dlg:top="217" dlg:width="58" dlg:height="16" dlg:value="~Annulla" dlg:button-type="cancel"/>
  </dlg:bulletinboard>
 </dlg:window>

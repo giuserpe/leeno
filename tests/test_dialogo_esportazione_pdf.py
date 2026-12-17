@@ -125,6 +125,17 @@ class TestDialogoEsportazione(unittest.TestCase):
         for i in ("btnElaboratiTutti", "btnElaboratiNessuno", "lblConteggio", "btnCartella", "listSal", "pathEdit"):
             self.assertIn(i, self.c)
 
+    def test_pulsante_impostazioni_stampa_sulla_riga_dei_pulsanti(self):
+        self.assertIn("btnImpostazioniStampa", self.c)
+        b, ok = self.c["btnImpostazioniStampa"], _geom(self.c["btnOk"])
+        g = _geom(b)
+        self.assertEqual(g["top"], ok["top"])
+        # non e' un pulsante di chiusura: il dialogo di esportazione resta aperto
+        self.assertIsNone(b.get(DLG + "button-type"))
+        c = _geom(self.c["lblConteggio"])
+        self.assertLessEqual(g["left"] + g["width"], c["left"])
+        self.assertLessEqual(c["left"] + c["width"], ok["left"])
+
     def test_numeri_di_tavola_fissi_a_due_cifre_in_ordine(self):
         previsti = {k: "%02d" % (i + 1) for i, k in enumerate(self.ORDINE)}
         self.assertEqual(self.pdf["_NUMERI_TAVOLA"], previsti)
@@ -180,7 +191,7 @@ class TestAzioniDialogo(unittest.TestCase):
         base = type("Base", (), {})
         ns = {"unohelper": SimpleNamespace(Base=base), "XActionListener": type("XA", (), {}),
               "XItemListener": type("XI", (), {}), "os": __import__("os"), "Dialogs": MagicMock(),
-              "LeenoUtils": MagicMock()}
+              "LeenoUtils": MagicMock(), "LeenoSettings": MagicMock()}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", (),
                ("_ELABORATI", "_ATTI_SENZA_FINALE", "_DOCUMENTI_SAL", "_SAL_FINALE"), ns,
                classi=("_AzioniDialogo",))
@@ -283,6 +294,17 @@ class TestAzioniDialogo(unittest.TestCase):
         self._azione("cartella")  # annullata: il percorso non cambia
         self.assertEqual(self.model.c["pathEdit"].Text, os.path.join("C:/pdf", ""))
 
+    def test_impostazioni_stampa_apre_il_dialogo_delle_impostazioni(self):
+        self._azioni()
+        self._azione("impostazioni")
+        self.ns["LeenoSettings"].MENU_PrintSettings.assert_called_once_with()
+
+    def test_errore_nelle_impostazioni_stampa_non_blocca_il_dialogo(self):
+        self._azioni()
+        self.ns["LeenoSettings"].MENU_PrintSettings.side_effect = RuntimeError("x")
+        self._azione("impostazioni")  # non solleva
+        self.ns["LeenoUtils"].log_errore.assert_called_once()
+
     def test_un_errore_nel_listener_non_blocca_il_dialogo(self):
         az = self._azioni()
         self.model.getByName = MagicMock(side_effect=RuntimeError("x"))
@@ -340,7 +362,7 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
         oDlg, oModel = self._dialogo()
         self.ns["PdfDialog"]({}, ("1",))
         comandi = [c.args[0] for c in oDlg.getControl.return_value.setActionCommand.call_args_list]
-        self.assertEqual(comandi, ["cartella", "tutti", "nessuno"])
+        self.assertEqual(comandi, ["cartella", "tutti", "nessuno", "impostazioni"])
 
     def test_lettura_senza_la_casella_usa_il_predefinito(self):
         oDlg, oModel = self._dialogo()

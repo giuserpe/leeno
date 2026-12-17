@@ -113,7 +113,8 @@ _ATTI_SENZA_FINALE = ('Libretto', 'Registro', 'CdP')
 
 class _AzioniDialogo(unohelper.Base, XActionListener, XItemListener):
     """
-    Comportamento del dialogo di esportazione: pulsanti Tutti/Nessuno e Sfoglia, numero di tavola
+    Comportamento del dialogo di esportazione: pulsanti Tutti/Nessuno, Sfoglia e Impostazioni stampa
+    (apre DlgImpostazioniStampa tramite LeenoSettings.MENU_PrintSettings), numero di tavola
     attivo solo per gli elaborati spuntati, righe disattivate se manca il foglio o con lo Stato
     Finale, conteggio degli elaborati selezionati.
     """
@@ -187,6 +188,9 @@ class _AzioniDialogo(unohelper.Base, XActionListener, XItemListener):
                     oEdit = self._model.getByName('pathEdit')
                     oEdit.Text = os.path.join(folder, '')
                     oEdit.HelpText = oEdit.Text
+            elif comando == 'impostazioni':
+                # dialogo modale sopra questo: salva nel documento al proprio OK, poi si torna qui
+                LeenoSettings.MENU_PrintSettings()
         except Exception as _exc:
             LeenoUtils.log_errore('PdfDialog: azione ' + str(ev.ActionCommand), _exc)
 
@@ -245,7 +249,8 @@ def PdfDialog(es, listaSal=(), salFinale=False):
 
     azioni = _AzioniDialogo(oDlg, assenti, len(listaSal) > 0)
     for nome, comando in (('btnCartella', 'cartella'), ('btnElaboratiTutti', 'tutti'),
-                          ('btnElaboratiNessuno', 'nessuno')):
+                          ('btnElaboratiNessuno', 'nessuno'),
+                          ('btnImpostazioniStampa', 'impostazioni')):
         if oModel.hasByName(nome):
             oBtn = oDlg.getControl(nome)
             oBtn.setActionCommand(comando)

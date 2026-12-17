@@ -5803,12 +5803,20 @@ def dettaglio_misure(bit):
     Indica il dettaglio delle misure nel rigo di descrizione.
     bit 1: inserisce i dettagli (es. ►(2+2)*5)
     bit 0: cancella i dettagli
+    In CONTABILITA agisce solo sulle misure fuori dalle aree _Lib_n: le voci di un
+    SAL registrato restano come emesse (anche con SAL sbloccati per correzione).
     '''
     oDoc = LeenoUtils.getDocument()
     try:
         oSheet = oDoc.CurrentController.ActiveSheet
     except Exception:
         return
+
+    # Intervalli di righe dei SAL registrati (vuoto fuori da CONTABILITA)
+    registrate = LeenoContab.intervalli_registrati(oSheet, oDoc, tutti=True)
+
+    def _registrata(r):
+        return any(da <= r <= a for _n, da, a in registrate)
 
     # Usiamo l'area usata per limitare il ciclo
     used_area = SheetUtils.getUsedArea(oSheet)
@@ -5826,6 +5834,9 @@ def dettaglio_misure(bit):
         for row in range(0, ER + 1):
             if row % 10 == 0: # Aggiorna l'indicatore ogni 10 righe per non rallentare
                 indicator.setValue(row)
+
+            if _registrata(row):
+                continue
 
             # Accesso alla cella descrizione (Colonna 2)
             cell_desc = oSheet.getCellByPosition(2, row)
@@ -5871,6 +5882,8 @@ def dettaglio_misure(bit):
     else:
         # Modalità CANCELLAZIONE: molto più rapida
         for row in range(0, ER + 1):
+            if _registrata(row):
+                continue
             cell_desc = oSheet.getCellByPosition(2, row)
             txt = cell_desc.String
             if SEP in txt:

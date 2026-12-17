@@ -41,6 +41,7 @@ from com.sun.star.awt.MessageBoxButtons import (
     BUTTONS_YES_NO,
     BUTTONS_YES_NO_CANCEL,
     DEFAULT_BUTTON_NO,
+    DEFAULT_BUTTON_YES,
 )
 # pyrefly: ignore [missing-import]
 from com.sun.star.awt.MessageBoxType import (
@@ -2819,17 +2820,19 @@ def YesNoDialog(IconType="question", Title=None, Text=None, FontName=None):
     return 1 if dlg.run() == 1 else 0
 
 
-def YesNoCancelDialog(IconType="question", Image=None, Title=None, Text=None):
+def YesNoCancelDialog(IconType="question", Image=None, Title=None, Text=None, Default="no"):
     """
     Dialogo Sì / No / Annulla nativo LibreOffice.
     Restituisce 1 -> Sì, 0 -> No, 2 -> Annulla.
     Image: ignorato (compatibilità legacy).
+    Default: "no" (predefinito) o "yes", pulsante preselezionato.
     """
+    default = DEFAULT_BUTTON_YES if str(Default).lower() == "yes" else DEFAULT_BUTTON_NO
     result = messageBox(
         text=LeenoUtils.wrap_text(Text, width=50) or "Procedere?",
         title=Title or (IconType or 'question').capitalize(),
         msg_type=QUERYBOX,
-        buttons=BUTTONS_YES_NO_CANCEL + DEFAULT_BUTTON_NO,
+        buttons=BUTTONS_YES_NO_CANCEL + default,
     )
     return _mapBasicYesNoCancel(result)
 

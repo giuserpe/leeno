@@ -1857,6 +1857,31 @@ def _aggrega_dati_sal(SAL, SAL_VDS):
     return datiSAL, datiSAL_VDS, tot_sic, tot_mdo
 
 
+def _dettaglio_misure_emissione(oDoc, nSal):
+    '''
+    Dettaglio delle misure all'emissione di un SAL, prima di registrare area e impronta.
+    Al SAL n.1 chiede (Si / No / Annulla, predefinito il valore corrente di cfg dettaglio)
+    se mostrare il dettaglio e scrive la scelta in cfg; ai successivi usa il cfg corrente.
+    Poi lo applica alle sole misure non registrate (dettaglio_misure salta le aree _Lib_n).
+    Restituisce False se l'utente annulla l'emissione.
+    '''
+    if nSal == 1:
+        res = Dialogs.YesNoCancelDialog(
+            IconType='question',
+            Title='Dettaglio delle misure',
+            Text=("Emissione del primo SAL.\n\n"
+                  "Vuoi mostrare il dettaglio delle misure nelle descrizioni delle voci "
+                  "(es. \u25ba(2+2)*5)?\n\n"
+                  "Le voci di un SAL registrato non vengono piu' modificate: "
+                  "il dettaglio si applica solo alle misure non ancora registrate."),
+            Default='yes' if PL.cfg.read('Generale', 'dettaglio') == '1' else 'no')
+        if res == 2:
+            return False
+        PL.cfg.write('Generale', 'dettaglio', '1' if res == 1 else '0')
+    PL.dettaglio_misure(1 if PL.cfg.read('Generale', 'dettaglio') == '1' else 0)
+    return True
+
+
 def GeneraLibretto(oDoc):
     '''
     CONTABILITA' - Genera il Libretto delle Misure.
@@ -1876,6 +1901,9 @@ def GeneraLibretto(oDoc):
         if oRanges.hasByName("_Lib_" + str(i)):
             nSal = i + 1
             break
+
+    if not _dettaglio_misure_emissione(oDoc, nSal):
+        return
 
     # --- DETERMINAZIONE PAGINA DI PARTENZA ---
     oS2 = oDoc.getSheets().getByName('S2')

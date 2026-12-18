@@ -9,6 +9,7 @@ Test del dialogo Impostazioni stampa / PDF con un set di stringhe per documento.
   (casella), non un testo del piè di pagina.
 """
 import json
+import os
 import re
 import unittest
 from pathlib import Path
@@ -23,18 +24,19 @@ except ImportError:  # esecuzione con la cartella tests nel percorso di ricerca
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoSettings.py"
+TIMBRO = ROOT / "src/Ultimus.oxt/python/pythonpath/LeenoTimbro.py"
 XDL = ROOT / "src/Ultimus.oxt/UltimusFree2/DlgImpostazioniStampa.xdl"
 ESEMPIO = ROOT / "tests/data/LeenO_Esempio.ods"
 
 TESTI = ("intSx", "intCenter", "intDx", "ppSx", "ppCenter", "ppDx")
 FUNZIONI = ("testi_predefiniti", "_migra_segnaposti", "_personalizzazioni", "impostazioni_documento", "senza_firme", "ha_firme",
-            "aggiorna_impostazioni_documenti", "documento_stampa_iniziale", "PrintSettingsDialog",
+            "aggiorna_impostazioni_documenti", "documento_stampa_iniziale", "PrintSettingsDialog", "timbro_da_impostazioni",
             "_leggiImpostazioniStampa", "inserisci_segnaposto")
 CLASSI = ("_ControlloImpostazioniStampa", "_AscoltatoreImpostazioniStampa")
 COSTANTI = ("_DOCUMENTI_STAMPA", "_DOCUMENTI_SENZA_TESTATA", "_DOCUMENTI_CON_FIRME", "_TESTI_STAMPA",
             "_TESTI_PRECEDENTI", "_DOCSTRINGS", "_LEGENDA_SEGNAPOSTI", "_NOTA_SENZA_TESTATA",
             "_DOCUMENTO_DEL_FOGLIO", "_DLG_IMPOSTAZIONI_STAMPA", "_SEGNAPOSTO_FIRME", "_PARTI_PIEDE",
-            "_SEGNAPOSTI_CHIP")
+            "_SEGNAPOSTI_CHIP", "_TIMBRO_IMMAGINE", "_TIMBRO_TESTI")
 
 
 def _ids_xdl():
@@ -57,7 +59,10 @@ def _carica(**extra):
     class _XFocus:
         pass
 
-    ns = {"json": json, "unohelper": SimpleNamespace(Base=_Base),
+    ns = {"json": json, "os": os,
+          "LeenoTimbro": SimpleNamespace(**{k: v for k, v in carica(TIMBRO, (), ("TESTI_PREDEFINITI",)).items()
+                                            if k == "TESTI_PREDEFINITI"}),
+          "unohelper": SimpleNamespace(Base=_Base),
           "XActionListener": _XAction, "XItemListener": _XItem, "XTextListener": _XText,
           "XFocusListener": _XFocus, "Selection": lambda a, b: SimpleNamespace(Min=a, Max=b),
           "LeenoUtils": SimpleNamespace(log_errore=lambda *a: None)}
@@ -379,6 +384,62 @@ class TestDocumentoIniziale(unittest.TestCase):
         self.assertEqual(self.iniziale(SimpleNamespace()), "COMPUTO")
 
 
+class TestTimbroImpostazioni(unittest.TestCase):
+    """Timbro sulle firme: impostazioni salvate e controlli del dialogo (senza UNO)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ns = _carica()
+        cls.f = staticmethod(cls.ns["timbro_da_impostazioni"])
+
+    def test_testi_predefiniti_se_mai_impostati_e_percorso_vuoto(self):
+        percorso, testi = self.f({})
+        self.assertEqual(percorso, "")
+        self.assertEqual(testi, ["Il Direttore", "Il Responsabile", "Il Progettista"])
+
+    def test_testi_vuoti_ignorati_e_spazi_tolti(self):
+        percorso, testi = self.f({"timbroImmagine": "  C:\\timbri\\ufficio.png ", "timbroTesto1": " Il RUP ",
+                                  "timbroTesto2": "", "timbroTesto3": "  "})
+        self.assertEqual(percorso, "C:\\timbri\\ufficio.png")
+        self.assertEqual(testi, ["Il RUP"])
+
+    def test_i_controlli_esistono_nell_xdl(self):
+        ids = _ids_xdl()
+        for nome in (self.ns["_TIMBRO_IMMAGINE"], "btnTimbroImmagine") + tuple(self.ns["_TIMBRO_TESTI"]):
+            self.assertIn(nome, ids)
+
+    def test_sfoglia_e_percorso_sulla_riga_di_applica_e_annulla_dentro_la_finestra(self):
+        import xml.etree.ElementTree as ET
+        dlg = "{http://openoffice.org/2000/dialog}"
+        radice = ET.parse(XDL).getroot()
+        el = {e.get(dlg + "id"): e for e in radice.iter() if e.get(dlg + "id")}
+
+        def g(nome):
+            return {k: int(el[nome].get(dlg + k)) for k in ("left", "top", "width", "height")}
+
+        ok, annulla = g("btnOk"), g("btnAnnulla")
+        for nome in ("timbroImmagine", "btnTimbroImmagine"):
+            c = g(nome)
+            self.assertLessEqual(ok["top"] - 2, c["top"], nome)
+            self.assertGreaterEqual(ok["top"] + ok["height"] + 2, c["top"] + c["height"], nome)
+            self.assertLessEqual(c["left"] + c["width"], ok["left"], nome)
+        self.assertEqual(ok["top"], annulla["top"])
+        larghezza, altezza = int(radice.get(dlg + "width")), int(radice.get(dlg + "height"))
+        for nome, e in el.items():
+            if e.get(dlg + "top") is None or e is radice:
+                continue
+            c = g(nome)
+            self.assertLessEqual(c["top"] + c["height"], altezza, nome)
+            self.assertLessEqual(c["left"] + c["width"], larghezza, nome)
+
+    def test_ordine_di_tabulazione_senza_duplicati(self):
+        import xml.etree.ElementTree as ET
+        dlg = "{http://openoffice.org/2000/dialog}"
+        tab = [int(e.get(dlg + "tab-index")) for e in ET.parse(XDL).getroot().iter()
+               if e.get(dlg + "tab-index") is not None]
+        self.assertEqual(len(tab), len(set(tab)))
+
+
 @unittest.skipUnless(uno_harness.uno_disponibile(ESEMPIO),
                      "richiede LEENO_TEST_UNO=1, uno, soffice e LeenO_Esempio.ods")
 class TestDialogoReale(unittest.TestCase):
@@ -390,6 +451,7 @@ class TestDialogoReale(unittest.TestCase):
         XActionListener = uno.getClass("com.sun.star.awt.XActionListener")
         XItemListener = uno.getClass("com.sun.star.awt.XItemListener")
         XTextListener = uno.getClass("com.sun.star.awt.XTextListener")
+        XFocusListener = uno.getClass("com.sun.star.awt.XFocusListener")
         cls.sessione = uno_harness.SessioneUno()
         cls.addClassCleanup(cls.sessione.chiudi)
         cls.sessione.avvia()
@@ -401,7 +463,7 @@ class TestDialogoReale(unittest.TestCase):
             log_errore=lambda contesto, exc=None, percorso=None: cls.errori.append((contesto, exc)))
         cls.ns = _carica(uno=uno, unohelper=unohelper, XActionListener=XActionListener,
                          XItemListener=XItemListener,
-                         XTextListener=XTextListener, LeenoUtils=leeno_utils, Dialogs=SimpleNamespace(FileSelect=lambda **kw: None))
+                         XTextListener=XTextListener, XFocusListener=XFocusListener, LeenoUtils=leeno_utils, Dialogs=SimpleNamespace(FileSelect=lambda **kw: None))
         cls.url = uno.systemPathToFileUrl(str(XDL))
 
     def setUp(self):
@@ -428,6 +490,41 @@ class TestDialogoReale(unittest.TestCase):
         self.assertIn("[FIRME]", m.getByName("lblSegnaposto").Label)
         self.assertIn("[FIRME]", tuple(m.getByName("ppSx").StringItemList))
         self.assertIn("[SAL]", tuple(m.getByName("ppSx").StringItemList))
+
+    def test_timbro_mostrato_e_salvato(self):
+        oDlg, _, controllo = self._dialogo({"timbroImmagine": "/dati/timbro.png", "timbroTesto2": ""})
+        m = oDlg.getModel()
+        self.assertEqual(m.getByName("timbroImmagine").Text, "/dati/timbro.png")
+        self.assertEqual(m.getByName("timbroTesto1").Text, "Il Direttore")  # mai impostato: predefinito
+        self.assertEqual(m.getByName("timbroTesto2").Text, "")  # svuotato dall'utente: resta vuoto
+        m.getByName("timbroTesto3").Text = " Il RUP "
+        m.getByName("timbroImmagine").Text = " /altro/timbro.png "
+        salvate = self.ns["_leggiImpostazioniStampa"](oDlg, {}, controllo)
+        self.assertEqual(salvate["timbroImmagine"], "/altro/timbro.png")
+        self.assertEqual((salvate["timbroTesto1"], salvate["timbroTesto2"], salvate["timbroTesto3"]),
+                         ("Il Direttore", "", "Il RUP"))
+        self.assertEqual(self.errori, [])
+
+    def test_pulsante_timbro_scrive_il_percorso_scelto(self):
+        oDlg, ascolt, _ = self._dialogo({"timbroImmagine": "/dati/vecchio.png"})
+        dialogs = self.ns["Dialogs"]
+        richieste = []
+
+        def scegli(*args, **kw):
+            richieste.append((args, kw))
+            return "/dati/nuovo.png"
+
+        originale = dialogs.FileSelect
+        dialogs.FileSelect = scegli
+        self.addCleanup(setattr, dialogs, "FileSelect", originale)
+        ascolt.actionPerformed(self._evento(oDlg, "btnTimbroImmagine"))
+        self.assertEqual(oDlg.getModel().getByName("timbroImmagine").Text, "/dati/nuovo.png")
+        self.assertEqual(richieste[0][0][1], "*.png")
+        # scelta annullata: il percorso resta
+        dialogs.FileSelect = lambda *a, **kw: None
+        ascolt.actionPerformed(self._evento(oDlg, "btnTimbroImmagine"))
+        self.assertEqual(oDlg.getModel().getByName("timbroImmagine").Text, "/dati/nuovo.png")
+        self.assertEqual(self.errori, [])
 
     def test_cambio_documento_dal_selettore(self):
         oDlg, ascolt, _ = self._dialogo()

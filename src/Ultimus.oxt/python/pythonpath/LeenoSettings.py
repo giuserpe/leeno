@@ -20,6 +20,7 @@ import LeenoConfig
 import LeenoUtils
 import DocUtils
 import LeenoSheetUtils
+import LeenoTimbro
 import SheetUtils
 import LeenoDialogs as DLG
 import pyleeno as PL
@@ -47,7 +48,16 @@ _PRINTSETTINGSITEMS = (
     'ppCenter',
     'ppDx',
     'documenti',
+    'timbroImmagine',
+    'timbroTesto1',
+    'timbroTesto2',
+    'timbroTesto3',
 )
+
+# Timbro sulle firme dell'esportazione PDF (LeenoTimbro): percorso dell'immagine e testi da cercare nelle
+# celle, salvati con le impostazioni di stampa e nei controlli omonimi del dialogo.
+_TIMBRO_IMMAGINE = 'timbroImmagine'
+_TIMBRO_TESTI = ('timbroTesto1', 'timbroTesto2', 'timbroTesto3')
 
 _DOCSTRINGS = (
     '[COMMITTENTE]',
@@ -645,6 +655,16 @@ def loadPrintSettings(oDoc):
         data = cfg.readBlock('ImpostazioniStampa', True)
     return data
 
+def timbro_da_impostazioni(ps):
+    """
+    Timbro delle impostazioni di stampa ps: (percorso dell'immagine, testi da cercare nelle celle).
+    I testi vuoti sono ignorati; un testo mai impostato vale quello predefinito di LeenoTimbro.
+    """
+    percorso = str(ps.get(_TIMBRO_IMMAGINE) or '').strip()
+    testi = [str(ps.get(k, d) or '').strip() for k, d in zip(_TIMBRO_TESTI, LeenoTimbro.TESTI_PREDEFINITI)]
+    return percorso, [t for t in testi if t]
+
+
 def storePrintSettings(oDoc, js):
     """
     Salva le impostazioni di stampa nel documento e nella configurazione predefinita.
@@ -835,6 +855,15 @@ class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XFocusList
     def _nome(ev):
         return ev.Source.getModel().Name
 
+    def _scegli_immagine_timbro(self):
+        """Pulsante Sfoglia: sceglie il PNG del timbro e lo scrive nel campo del percorso."""
+        campo = self._oDlg.getModel().getByName(_TIMBRO_IMMAGINE)
+        cartella = os.path.dirname(campo.Text.strip())
+        percorso = Dialogs.FileSelect("Scegli l'immagine del timbro", '*.png', 0,
+                                      startPath=cartella if os.path.isdir(cartella) else None)
+        if percorso:
+            campo.Text = percorso
+
     def actionPerformed(self, ev):
         try:
             nome = self._nome(ev)
@@ -842,6 +871,8 @@ class _AscoltatoreImpostazioniStampa(unohelper.Base, XActionListener, XFocusList
                 self._inserisci_chip(nome[len('chip_'):])
             elif nome == 'btnPredefiniti':
                 self._controllo.ripristina()
+            elif nome == 'btnTimbroImmagine':
+                self._scegli_immagine_timbro()
         except Exception as _exc:
             LeenoUtils.log_errore('PrintSettingsDialog: azione', _exc)
 
@@ -892,10 +923,19 @@ def PrintSettingsDialog(ps, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAMPA, imma
 
     oModel.getByName('studioTecnico').Text = ps.get('studioTecnico', '') or ''
 
+    # timbro sulle firme: il dialogo installato puo' essere piu' vecchio del codice
+    if oModel.hasByName(_TIMBRO_IMMAGINE):
+        oModel.getByName(_TIMBRO_IMMAGINE).Text = ps.get(_TIMBRO_IMMAGINE, '') or ''
+    for nome, predefinito in zip(_TIMBRO_TESTI, LeenoTimbro.TESTI_PREDEFINITI):
+        if oModel.hasByName(nome):
+            oModel.getByName(nome).Text = ps.get(nome, predefinito) or ''
+
     controllo = _ControlloImpostazioniStampa(oModel, ps, chiave)
     ascoltatore = _AscoltatoreImpostazioniStampa(oDlg, controllo)
     for nome in ('btnPredefiniti',) + tuple('chip_' + c for c in _SEGNAPOSTI_CHIP):
         oDlg.getControl(nome).addActionListener(ascoltatore)
+    if oModel.hasByName('btnTimbroImmagine'):
+        oDlg.getControl('btnTimbroImmagine').addActionListener(ascoltatore)
     for nome in _TESTI_STAMPA:
         oDlg.getControl(nome).addFocusListener(ascoltatore)
     oDlg.getControl('docSel').addItemListener(ascoltatore)
@@ -908,7 +948,11 @@ def PrintSettingsDialog(ps, chiave='COMPUTO', url=_DLG_IMPOSTAZIONI_STAMPA, imma
 def _leggiImpostazioniStampa(oDlg, ps, controllo):
     '''Impostazioni da salvare: testo delle copertine del dialogo, stringhe di tutti i documenti.'''
     res = dict(ps)
-    res['studioTecnico'] = oDlg.getModel().getByName('studioTecnico').Text
+    oModel = oDlg.getModel()
+    res['studioTecnico'] = oModel.getByName('studioTecnico').Text
+    for nome in (_TIMBRO_IMMAGINE,) + _TIMBRO_TESTI:
+        if oModel.hasByName(nome):
+            res[nome] = oModel.getByName(nome).Text.strip()
     return aggiorna_impostazioni_documenti(res, controllo.risultato())
 
 

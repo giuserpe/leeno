@@ -93,7 +93,7 @@ class TestDialogoEsportazione(unittest.TestCase):
                     self.assertGreaterEqual(g["top"], b["top"])
                     self.assertLessEqual(g["top"] + g["height"], b["top"] + b["height"])
                 tops.append(_geom(self.c["cb" + k])["top"])
-            self.assertTrue(all(b2 - a2 >= 15 for a2, b2 in zip(tops, tops[1:])))
+            self.assertTrue(all(b2 - a2 >= 14 for a2, b2 in zip(tops, tops[1:])))
 
     def test_la_nota_dello_stato_finale_sta_nel_riquadro_degli_atti(self):
         b, n = _geom(self.c["boxAtti"]), _geom(self.c["lblNotaFinale"])
@@ -104,9 +104,17 @@ class TestDialogoEsportazione(unittest.TestCase):
     def test_opzioni_sotto_gli_atti_e_dentro_la_finestra(self):
         atti, opz = _geom(self.c["boxAtti"]), _geom(self.c["boxOpzioni"])
         self.assertGreaterEqual(opz["top"], atti["top"] + atti["height"])
-        cb = _geom(self.c["cbFondoBianco"])
-        self.assertLessEqual(cb["top"] + cb["height"], opz["top"] + opz["height"])
+        for nome in ("cbTimbro", "cbCopertine", "cbFondoBianco"):
+            cb = _geom(self.c[nome])
+            self.assertGreaterEqual(cb["top"], opz["top"], nome)
+            self.assertLessEqual(cb["top"] + cb["height"], opz["top"] + opz["height"], nome)
+            self.assertLessEqual(cb["left"] + cb["width"], opz["left"] + opz["width"], nome)
         self.assertEqual(opz["left"], atti["left"])
+
+    def test_nessuna_riga_di_intestazione_n_tavola(self):
+        self.assertFalse([i for i in self.c if i.startswith("lblNTavola")])
+        for k in self.ORDINE:
+            self.assertTrue(self.c["np" + k].get(DLG + "help-text"), k)
 
     def test_tutto_dentro_la_finestra_e_pulsanti_in_basso(self):
         finestra = ET.parse(XDL).getroot()

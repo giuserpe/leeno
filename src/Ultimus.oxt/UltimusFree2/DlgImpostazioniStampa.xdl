@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE dlg:window PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "dialog.dtd">
-<dlg:window xmlns:dlg="http://openoffice.org/2000/dialog" xmlns:script="http://openoffice.org/2000/script" dlg:id="DlgImpostazioniStampa" dlg:left="100" dlg:top="60" dlg:width="420" dlg:height="240" dlg:closeable="true" dlg:moveable="true" dlg:title="Impostazioni stampa / PDF">
+<dlg:window xmlns:dlg="http://openoffice.org/2000/dialog" xmlns:script="http://openoffice.org/2000/script" dlg:id="DlgImpostazioniStampa" dlg:left="100" dlg:top="60" dlg:width="420" dlg:height="274" dlg:closeable="true" dlg:moveable="true" dlg:title="Impostazioni stampa / PDF">
  <dlg:styles>
   <dlg:style dlg:style-id="0" dlg:font-name="Segoe UI" dlg:font-height="9" dlg:font-stylename="Regular" dlg:font-family="swiss"/>
  </dlg:styles>
@@ -37,7 +37,14 @@
   <dlg:fixedline dlg:style-id="0" dlg:id="linea" dlg:tab-index="29" dlg:left="8" dlg:top="184" dlg:width="404" dlg:height="4"/>
   <dlg:text dlg:style-id="0" dlg:id="lblStudio" dlg:tab-index="30" dlg:left="8" dlg:top="196" dlg:width="90" dlg:height="10" dlg:value="Piè di pagina ~copertine:"/>
   <dlg:textfield dlg:style-id="0" dlg:id="studioTecnico" dlg:tab-index="31" dlg:left="100" dlg:top="194" dlg:width="312" dlg:height="13" dlg:help-text="Testo a destra nel piè di pagina delle copertine, ad esempio i recapiti dello studio tecnico. A sinistra c&apos;è sempre la dicitura di LeenO."/>
-  <dlg:button dlg:style-id="0" dlg:id="btnOk" dlg:tab-index="32" dlg:left="276" dlg:top="216" dlg:width="64" dlg:height="16" dlg:default="true" dlg:value="~Applica" dlg:button-type="ok"/>
-  <dlg:button dlg:style-id="0" dlg:id="btnAnnulla" dlg:tab-index="33" dlg:left="348" dlg:top="216" dlg:width="64" dlg:height="16" dlg:value="Ann~ulla" dlg:button-type="cancel"/>
+  <dlg:fixedline dlg:style-id="0" dlg:id="lineaTimbro" dlg:tab-index="32" dlg:left="8" dlg:top="212" dlg:width="404" dlg:height="4"/>
+  <dlg:text dlg:style-id="0" dlg:id="lblTimbro" dlg:tab-index="33" dlg:left="8" dlg:top="218" dlg:width="404" dlg:height="10" dlg:value="Timbro sulle firme nel PDF: testi con cui inizia la riga della firma (vuoto = ignora):"/>
+  <dlg:textfield dlg:style-id="0" dlg:id="timbroTesto1" dlg:tab-index="34" dlg:left="8" dlg:top="230" dlg:width="98" dlg:height="13" dlg:help-text="Il timbro va sulle righe del PDF che iniziano con questo testo (maiuscole e minuscole indifferenti): celle, piè di pagina e copertine."/>
+  <dlg:textfield dlg:style-id="0" dlg:id="timbroTesto2" dlg:tab-index="35" dlg:left="116" dlg:top="230" dlg:width="98" dlg:height="13"/>
+  <dlg:textfield dlg:style-id="0" dlg:id="timbroTesto3" dlg:tab-index="36" dlg:left="224" dlg:top="230" dlg:width="98" dlg:height="13"/>
+  <dlg:textfield dlg:style-id="0" dlg:id="timbroImmagine" dlg:tab-index="37" dlg:left="8" dlg:top="252" dlg:width="212" dlg:height="13" dlg:help-text="Immagine PNG del timbro, usata se nell&apos;esportazione PDF è attiva la casella del timbro"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnTimbroImmagine" dlg:tab-index="38" dlg:left="222" dlg:top="251" dlg:width="46" dlg:height="15" dlg:help-text="Sceglie l&apos;immagine PNG del timbro" dlg:value="Timbro~..."/>
+  <dlg:button dlg:style-id="0" dlg:id="btnOk" dlg:tab-index="39" dlg:left="276" dlg:top="250" dlg:width="64" dlg:height="16" dlg:default="true" dlg:value="~Applica" dlg:button-type="ok"/>
+  <dlg:button dlg:style-id="0" dlg:id="btnAnnulla" dlg:tab-index="40" dlg:left="348" dlg:top="250" dlg:width="64" dlg:height="16" dlg:value="Ann~ulla" dlg:button-type="cancel"/>
  </dlg:bulletinboard>
 </dlg:window>

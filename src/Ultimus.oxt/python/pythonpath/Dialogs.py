@@ -2581,6 +2581,7 @@ def FileSelect(titolo='Scegli il file...', est='*.*', mode=0, startPath=None, de
                   '*.xml': 'XML(*.xml)',
                   '*.zip': 'ZIP(*.zip)',
                   '*.svg': 'SVG(*.svg)',
+                  '*.png': 'PNG(*.png)',
                   '*.dcf': 'DCF(*.dcf)',
                   '*.dat': 'dat(*.dat)',
                   '*.md': 'Markdown(*.md)',

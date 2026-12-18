@@ -15,6 +15,7 @@ import SheetUtils
 import Dialogs
 import LeenoSettings
 import LeenoCopertine
+import LeenoTimbro
 import LeenoPagina
 import LeenoSheetUtils
 import LeenoConfig
@@ -34,6 +35,7 @@ _EXPORTSETTINGSITEMS = (
     'cbCdP',
     'cbCopertine',
     'cbFondoBianco',
+    'cbTimbro',
 )
 
 # caselle attive se il valore manca (documenti o config precedenti)
@@ -374,11 +376,25 @@ def _ultimaRigaStampata(ultimaOccupata, ultimaArea, interruzioni):
     return ultimaArea
 
 
+def _timbraPdf(destPath, nomeFile, timbro):
+    """
+    Timbro sulle diciture del PDF gia' esportato (LeenoTimbro.timbra_pdf lo aggiorna in modo incrementale:
+    il file originale non viene alterato, PDF/A compreso). Chi non riesce ad applicarlo non ferma
+    l'esportazione: il PDF resta senza timbro e l'avviso arriva a fine lavoro.
+    """
+    try:
+        if not LeenoTimbro.timbra_pdf(LeenoUtils.getComponentContext(), destPath, timbro['grafica'], timbro['testi']):
+            LeenoTimbro.avvisa('%s: nessuna dicitura trovata, timbro non applicato.' % nomeFile)
+    except Exception as _exc:
+        LeenoUtils.log_errore('LeenoPdf: timbro su ' + nomeFile, _exc)
+        LeenoTimbro.avvisa('%s: timbro non applicato per un errore (vedi leeno_errori.log).' % nomeFile)
+
+
 def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=None, oDoc=None, nSal=None,
                       fondoBianco=True, titolo=None, areaDa=None, stileOrizzontale=None,
                       vistaManodopera=False, tagliaPaginaVuota=False, impagina=False, raffronto=None,
                       analisi=False, riempiLarghezza=False, adattaAltezze=True, senzaRigheRipetute=False,
-                      copertina=None, scalaAMargine=None):
+                      copertina=None, scalaAMargine=None, timbro=None):
     """
     Esporta in formato PDF il foglio nomeFoglio nella cartella destFolder.
     chiave: documento (intestazione e piè di pagina da LeenoSettings); nSal: numero del SAL
@@ -397,6 +413,7 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     scalaAMargine: margine (1/100 di mm) per cui la copia scala la stampa fino a riempire l'area utile (CdP).
     senzaRigheRipetute: nella copia non ripete in ogni pagina le righe da ripetere del foglio (CdP).
     copertina: chiave dell'elaborato in LeenoCopertine.FOGLI_COPERTINA (None: nessuna copertina).
+    timbro: {'grafica', 'testi'} preparato da _preparaTimbro (None: nessun timbro), applicato al PDF finito.
     Tutti gli elaborati sono A4 verticale, tranne il Quadro di Raffronto (stileOrizzontale).
     I salti pagina, e il numero di pagine [PAGINE] della copertina, si leggono dalla copia dopo l'altezza righe.
     """
@@ -469,61 +486,63 @@ def _esportaPdfFoglio(destFolder, nTavola, nomeFoglio, nomeFile, chiave, area=No
     if copertina:
         coverBuilder = lambda oDoc, nDoc: prepareCover(oDoc, nDoc, docSubst, copertina, nSal)
     SheetUtils.pdfExport(oDoc, selection, destPath, preparaCopia, coverBuilder, printAreas)
+    if timbro:
+        _timbraPdf(destPath, nomeFile, timbro)
 
 
-def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfElencoPrezzi(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF il foglio Elenco Prezzi nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'ElencoPrezzi.pdf', 'ELENCO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('ELENCO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, False), impagina=True, raffronto=False,
-                      riempiLarghezza=True, copertina='ELENCO' if conCopertina else None)
+                      riempiLarghezza=True, copertina='ELENCO' if conCopertina else None, timbro=timbro)
 
 
-def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfQuadroRaffronto(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF, A4 orizzontale, il Quadro di Raffronto: il foglio Elenco Prezzi fino alla colonna Z."""
     _esportaPdfFoglio(destFolder, nTavola, 'Elenco Prezzi', 'QuadroRaffronto.pdf', 'RAFFRONTO',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RAFFRONTO'),
                       areaDa=lambda oSheet: _areaElenco(oSheet, True),
                       stileOrizzontale=LeenoSettings.STILE_PAGINA_RAFFRONTO, impagina=True, raffronto=True,
-                      copertina='RAFFRONTO' if conCopertina else None)
+                      copertina='RAFFRONTO' if conCopertina else None, timbro=timbro)
 
 
-def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfAnalisiPrezzo(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF il foglio Analisi di Prezzo nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'Analisi di Prezzo', 'AnalisiPrezzo.pdf', 'ANALISI',
                       fondoBianco=fondoBianco, areaDa=_areaAnalisi,
-                      impagina=True, analisi=True, copertina='ANALISI' if conCopertina else None)
+                      impagina=True, analisi=True, copertina='ANALISI' if conCopertina else None, timbro=timbro)
 
 
-def PdfVariante(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfVariante(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF il foglio VARIANTE nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'VARIANTE', 'Variante.pdf', 'VARIANTE', fondoBianco=fondoBianco,
-                      impagina=True, copertina='VARIANTE' if conCopertina else None)
+                      impagina=True, copertina='VARIANTE' if conCopertina else None, timbro=timbro)
 
 
-def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO', conCopertina=True):
+def PdfCostiManodopera(destFolder, nTavola, fondoBianco=True, foglio='COMPUTO', conCopertina=True, timbro=None):
     """Esporta in formato PDF COMPUTO (o VARIANTE) nella vista Incidenza Manodopera, applicata alla sola copia."""
     variante = foglio == 'VARIANTE'
     _esportaPdfFoglio(destFolder, nTavola, foglio, 'CostiManodopera_Variante.pdf' if variante else 'CostiManodopera.pdf',
                       foglio, fondoBianco=fondoBianco,
                       titolo='Incidenza MdO (Variante)' if variante else 'Incidenza MdO',  # come titolo_a_schermo
-                      vistaManodopera=True, impagina=True, copertina='MDO' if conCopertina else None)
+                      vistaManodopera=True, impagina=True, copertina='MDO' if conCopertina else None, timbro=timbro)
 
 
-def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfRichiestaOfferta(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF la Lista delle Lavorazioni e Forniture (foglio Richiesta offerta, colonne A:H)."""
     _esportaPdfFoglio(destFolder, nTavola, 'Richiesta offerta', 'RichiestaOfferta.pdf', 'RICHIESTA',
                       fondoBianco=fondoBianco, titolo=LeenoSettings.titolo_documento('RICHIESTA'),
-                      areaDa=_areaRichiesta, tagliaPaginaVuota=True, copertina='RICHIESTA' if conCopertina else None)
+                      areaDa=_areaRichiesta, tagliaPaginaVuota=True, copertina='RICHIESTA' if conCopertina else None, timbro=timbro)
 
 
-def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True, conCopertina=True):
+def PdfComputoMetrico(destFolder, nTavola, fondoBianco=True, conCopertina=True, timbro=None):
     """Esporta in formato PDF il foglio COMPUTO nella cartella specificata."""
     _esportaPdfFoglio(destFolder, nTavola, 'COMPUTO', 'ComputoMetrico.pdf', 'COMPUTO', fondoBianco=fondoBianco,
-                      impagina=True, copertina='COMPUTO' if conCopertina else None)
+                      impagina=True, copertina='COMPUTO' if conCopertina else None, timbro=timbro)
 
 
-def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True, conCopertina=True):
+def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True, conCopertina=True, timbro=None):
     """
     Esporta in formato PDF un atto contabile (tipo: Libretto, Registro, SAL, CdP)
     del SAL nSal. Ritorna False se l'area del SAL non esiste.
@@ -556,11 +575,45 @@ def PdfAttoSal(destFolder, nTavola, tipo, nSal, oDoc=None, fondoBianco=True, con
                       f'{nomeFile}_{suffisso}.pdf', chiave, area, oDoc, numeroInTesta, fondoBianco,
                       adattaAltezze=False, senzaRigheRipetute=(tipo == 'CdP'),
                       scalaAMargine=LeenoSettings.MARGINE_CDP if tipo == 'CdP' else None,
-                      copertina=chiave if conCopertina and tipo != 'CdP' else None)
+                      copertina=chiave if conCopertina and tipo != 'CdP' else None, timbro=timbro)
     return True
 
 
 _MESSAGGIO_ATTESA = "L'operazione potrebbe richiedere qualche minuto. Elaborati in fase di generazione..."
+
+
+def _preparaTimbro(oDoc):
+    """
+    Timbro da applicare agli elaborati: {'grafica', 'testi'} dalle impostazioni di stampa, oppure None
+    (con l'avviso a fine lavoro) se manca l'immagine o non ci sono testi da cercare. L'immagine e' quella
+    del documento; se su questo PC non esiste, quella della configurazione dell'utente.
+    """
+    ps = LeenoSettings.loadPrintSettings(oDoc)
+    percorso, testi = LeenoSettings.timbro_da_impostazioni(ps)
+    if not testi:
+        LeenoTimbro.avvisa('Nessun testo da cercare impostato: timbro non applicato.')
+        return None
+    candidati = [percorso]
+    try:
+        candidati.append(LeenoSettings.timbro_da_impostazioni(LeenoConfig.Config().readBlock('ImpostazioniStampa', True))[0])
+    except Exception as _exc:
+        LeenoUtils.log_errore('LeenoPdf: percorso del timbro dalla configurazione', _exc)
+    grafica = None
+    for candidato in candidati:
+        if not candidato or not os.path.isfile(candidato):
+            continue
+        try:
+            grafica = LeenoTimbro.carica_grafica(LeenoUtils.getComponentContext(), candidato)
+        except Exception as _exc:
+            LeenoUtils.log_errore('LeenoPdf: immagine del timbro ' + candidato, _exc)
+        if grafica is not None:
+            break
+        LeenoTimbro.avvisa("L'immagine del timbro non è valida: " + candidato)
+    if grafica is None:
+        if not any(c and os.path.isfile(c) for c in candidati):
+            LeenoTimbro.avvisa("Immagine del timbro non trovata: " + (percorso or '(percorso non impostato)'))
+        return None
+    return {'grafica': grafica, 'testi': testi}
 
 
 def _eseguiConAttesa(lavori):
@@ -594,6 +647,21 @@ def _eseguiConAttesa(lavori):
     return fallite
 
 
+def _apriCartella(cartella):
+    """Apre la cartella di destinazione nel file manager del sistema."""
+    import sys
+    import subprocess
+    try:
+        if sys.platform.startswith('win'):
+            subprocess.Popen(['explorer.exe', cartella])
+        elif sys.platform == 'darwin':
+            subprocess.Popen(['open', cartella])
+        else:
+            subprocess.Popen(['xdg-open', cartella])
+    except Exception as _exc:
+        LeenoUtils.log_errore('LeenoPdf: apertura cartella', _exc)
+
+
 def MENU_Pdf():
     """Mostra la finestra di dialogo ed esegue l'esportazione PDF dei documenti selezionati."""
 
@@ -622,36 +690,38 @@ def MENU_Pdf():
 
     fb = es['cbFondoBianco']
     cop = es['cbCopertine']
+    LeenoTimbro.preleva_avvisi()
+    tim = _preparaTimbro(oDoc) if es.get('cbTimbro') else None
     ha = oDoc.Sheets.hasByName
 
     # elaborati, nell'ordine del dialogo; i fogli facoltativi mancanti vengono segnalati a fine lavoro
     lavori = []
     assenti = []
     if es['cbAnalisi']:
-        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, _NUMERI_TAVOLA['Analisi'], fb, conCopertina=cop)))
+        lavori.append(('Analisi di Prezzo', lambda: PdfAnalisiPrezzo(destFolder, _NUMERI_TAVOLA['Analisi'], fb, conCopertina=cop, timbro=tim)))
     if es['cbElencoPrezzi']:
-        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, _NUMERI_TAVOLA['ElencoPrezzi'], fb, conCopertina=cop)))
+        lavori.append(('Elenco Prezzi', lambda: PdfElencoPrezzi(destFolder, _NUMERI_TAVOLA['ElencoPrezzi'], fb, conCopertina=cop, timbro=tim)))
     if es['cbComputoMetrico']:
-        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, _NUMERI_TAVOLA['ComputoMetrico'], fb, conCopertina=cop)))
+        lavori.append(('Computo Metrico', lambda: PdfComputoMetrico(destFolder, _NUMERI_TAVOLA['ComputoMetrico'], fb, conCopertina=cop, timbro=tim)))
     if es['cbRichiesta']:
         if ha('Richiesta offerta'):
             lavori.append(('Lista delle Lavorazioni e Forniture',
-                           lambda: PdfRichiestaOfferta(destFolder, _NUMERI_TAVOLA['Richiesta'], fb, conCopertina=cop)))
+                           lambda: PdfRichiestaOfferta(destFolder, _NUMERI_TAVOLA['Richiesta'], fb, conCopertina=cop, timbro=tim)))
         else:
             assenti.append('Lista delle Lavorazioni e Forniture (foglio assente)')
     if es['cbVariante']:
         if ha('VARIANTE'):
-            lavori.append(('Variante', lambda: PdfVariante(destFolder, _NUMERI_TAVOLA['Variante'], fb, conCopertina=cop)))
+            lavori.append(('Variante', lambda: PdfVariante(destFolder, _NUMERI_TAVOLA['Variante'], fb, conCopertina=cop, timbro=tim)))
         else:
             assenti.append('Variante (foglio assente)')
     if es['cbCostiManodopera']:
-        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, conCopertina=cop)))
+        lavori.append(('Costi Manodopera', lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, conCopertina=cop, timbro=tim)))
         # con la Variante selezionata anche i suoi costi di manodopera, con la stessa tavola
         if es['cbVariante'] and ha('VARIANTE'):
             lavori.append(('Costi Manodopera (Variante)',
-                           lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, 'VARIANTE', conCopertina=cop)))
+                           lambda: PdfCostiManodopera(destFolder, _NUMERI_TAVOLA['CostiManodopera'], fb, 'VARIANTE', conCopertina=cop, timbro=tim)))
     if es['cbQuadroRaffronto']:
-        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, _NUMERI_TAVOLA['QuadroRaffronto'], fb, conCopertina=cop)))
+        lavori.append(('Quadro di Raffronto', lambda: PdfQuadroRaffronto(destFolder, _NUMERI_TAVOLA['QuadroRaffronto'], fb, conCopertina=cop, timbro=tim)))
     # atti contabili del SAL scelto (o dello Stato Finale: esiste solo lo Stato di Avanzamento Lavori)
     if nSal:
         for tipo in _DOCUMENTI_SAL:
@@ -664,7 +734,7 @@ def MENU_Pdf():
                 nome += ' (SAL finale)'
             else:
                 nome += ' (SAL ' + str(nSal) + ')'
-            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, _NUMERI_TAVOLA[tipo], tipo, nSal, oDoc, fb, conCopertina=cop)))
+            lavori.append((nome, lambda tipo=tipo: PdfAttoSal(destFolder, _NUMERI_TAVOLA[tipo], tipo, nSal, oDoc, fb, conCopertina=cop, timbro=tim)))
 
     if not lavori and not assenti:
         return
@@ -676,23 +746,17 @@ def MENU_Pdf():
     # avvisi delle copertine (mancanti, segnaposto non risolti): un solo messaggio a fine lavoro
     avvisi = LeenoCopertine.preleva_avvisi()
     testoAvvisi = ('\n\nCopertine:\n' + '\n'.join(avvisi)) if avvisi else ''
+    avvisiTimbro = LeenoTimbro.preleva_avvisi()
+    if avvisiTimbro:
+        testoAvvisi += '\n\nTimbro:\n' + '\n'.join(avvisiTimbro)
     if fallite:
         Dialogs.Exclamation(Title='Esportazione PDF',
                             Text='Non sono stati esportati: ' + ', '.join(fallite) + '.' + testoAvvisi)
-    elif avvisi:
+    elif avvisi or avvisiTimbro:
         Dialogs.Exclamation(Title='Esportazione PDF',
                             Text='Esportazione completata: %d elaborati salvati in\n%s%s' % (len(lavori), destFolder, testoAvvisi))
     else:
         Dialogs.Info(Title='Esportazione PDF',
                      Text='Esportazione completata: %d elaborati salvati in\n%s' % (len(lavori), destFolder))
-        import sys
-        import subprocess
-        try:
-            if sys.platform.startswith('win'):
-                subprocess.Popen(['explorer.exe', destFolder])
-            elif sys.platform == 'darwin':
-                subprocess.Popen(['open', destFolder])
-            else:
-                subprocess.Popen(['xdg-open', destFolder])
-        except Exception as _exc:
-            LeenoUtils.log_errore('LeenoPdf: apertura cartella', _exc)
+    if not fallite:
+        _apriCartella(destFolder)

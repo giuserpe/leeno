@@ -45,7 +45,7 @@
   <dlg:checkbox dlg:style-id="0" dlg:id="cbCopertine" dlg:tab-index="31" dlg:left="160" dlg:top="143" dlg:width="100" dlg:height="12" dlg:help-text="Prima pagina di ogni elaborato con i dati del lavoro; il CdP non ha copertina" dlg:value="Stampa le ~copertine" dlg:checked="false"/>
   <dlg:checkbox dlg:style-id="0" dlg:id="cbFondoBianco" dlg:tab-index="32" dlg:left="160" dlg:top="157" dlg:width="100" dlg:height="12" dlg:help-text="Sfondo bianco delle celle nel PDF; il documento di lavoro non viene modificato" dlg:value="Fondo bianco delle celle" dlg:checked="true"/>
   <dlg:button dlg:style-id="0" dlg:id="btnImpostazioniStampa" dlg:tab-index="33" dlg:left="8" dlg:top="198" dlg:width="74" dlg:height="16" dlg:help-text="Apre Impostazioni stampa / PDF: intestazioni, piè di pagina e copertine" dlg:value="~Impostazioni stampa..."/>
-  <dlg:text dlg:style-id="0" dlg:id="lblCartella" dlg:tab-index="34" dlg:left="8" dlg:top="182" dlg:width="38" dlg:height="10" dlg:value="~Cartella:"/>
+  <dlg:text dlg:style-id="0" dlg:id="lblCartella" dlg:tab-index="34" dlg:left="8" dlg:top="182" dlg:width="25" dlg:height="10" dlg:value="~Cartella:"/>
   <dlg:textfield dlg:style-id="0" dlg:id="pathEdit" dlg:tab-index="35" dlg:left="35" dlg:top="179" dlg:width="185" dlg:height="13" dlg:readonly="true"/>
   <dlg:button dlg:style-id="0" dlg:id="btnCartella" dlg:tab-index="36" dlg:left="235" dlg:top="179" dlg:width="40" dlg:height="13" dlg:help-text="Seleziona la cartella di destinazione" dlg:value="S~foglia..."/>
   <dlg:text dlg:style-id="0" dlg:id="lblConteggio" dlg:tab-index="37" dlg:left="90" dlg:top="203" dlg:width="82" dlg:height="10" dlg:value="Nessun elaborato selezionato"/>

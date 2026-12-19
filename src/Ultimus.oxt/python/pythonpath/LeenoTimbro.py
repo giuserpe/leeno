@@ -35,7 +35,7 @@ import uno
 # dicitura, in 1/100 di mm: 5 pt a destra come nello script timbra_pdf.py da cui deriva la funzione,
 # meno 10 mm verso sinistra.
 DIMENSIONE_TIMBRO = 2822
-SPOSTAMENTO_X = 176 - 1000
+SPOSTAMENTO_X = 176 - 800
 
 # Testi cercati se l'utente non ne ha impostati altri (ricerca senza distinzione tra maiuscole e minuscole).
 TESTI_PREDEFINITI = ('Il Direttore', 'Il Responsabile', 'Il Progettista')

@@ -193,6 +193,11 @@ class _AzioniDialogo(unohelper.Base, XActionListener, XItemListener):
             elif comando == 'impostazioni':
                 # dialogo modale sopra questo: salva nel documento al proprio OK, poi si torna qui
                 LeenoSettings.MENU_PrintSettings()
+                if self._model.hasByName('cbTimbro'):
+                    percorso, _ = LeenoSettings.timbro_da_impostazioni(
+                        LeenoSettings.loadPrintSettings(LeenoUtils.getDocument()))
+                    if percorso:
+                        self._model.getByName('cbTimbro').State = 1
         except Exception as _exc:
             LeenoUtils.log_errore('PdfDialog: azione ' + str(ev.ActionCommand), _exc)
 
@@ -224,11 +229,22 @@ def PdfDialog(es, listaSal=(), salFinale=False):
     if oModel.hasByName('imgPdf'):
         oModel.getByName('imgPdf').ImageURL = base + 'Icons-Big/pdf.png'
 
+    oDoc = LeenoUtils.getDocument()
+    conTimbro = False
+    try:
+        percorso, _ = LeenoSettings.timbro_da_impostazioni(LeenoSettings.loadPrintSettings(oDoc))
+        conTimbro = bool(percorso)
+    except Exception as _exc:
+        LeenoUtils.log_errore('PdfDialog: lettura impostazioni timbro', _exc)
+
     for key in _EXPORTSETTINGSITEMS:
         # il dialogo installato puo' essere piu' vecchio del codice: un controllo assente non blocca
         if not oModel.hasByName(key):
             continue
-        oModel.getByName(key).State = 1 if es.get(key, _EXPORTCBDEFAULT.get(key, False)) else 0
+        attivo = es.get(key, _EXPORTCBDEFAULT.get(key, False))
+        if key == 'cbTimbro' and conTimbro:
+            attivo = True
+        oModel.getByName(key).State = 1 if attivo else 0
     # numero di tavola: testo fisso di ogni elaborato
     for chiave, numero in _NUMERI_TAVOLA.items():
         if oModel.hasByName('np' + chiave):
@@ -242,7 +258,6 @@ def PdfDialog(es, listaSal=(), salFinale=False):
         oList.selectItem(listaSal[-1], True)  # propone l'ultimo SAL numerato
 
     # elaborati il cui foglio manca nel documento
-    oDoc = LeenoUtils.getDocument()
     assenti = [k for k, foglio in _ELABORATI if not oDoc.Sheets.hasByName(foglio)]
 
     percorso = Dialogs.getDefaultPath()

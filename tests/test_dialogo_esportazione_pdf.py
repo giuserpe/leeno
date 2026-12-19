@@ -307,6 +307,14 @@ class TestAzioniDialogo(unittest.TestCase):
         self._azione("impostazioni")
         self.ns["LeenoSettings"].MENU_PrintSettings.assert_called_once_with()
 
+    def test_impostazioni_stampa_spunta_cbTimbro_se_percorso_impostato(self):
+        self._azioni()
+        self.model.c["cbTimbro"] = _Ctl(State=0)
+        self.ns["LeenoSettings"].loadPrintSettings.return_value = {"timbroImmagine": "/dati/timbro.png"}
+        self.ns["LeenoSettings"].timbro_da_impostazioni.return_value = ("/dati/timbro.png", ["Il Direttore"])
+        self._azione("impostazioni")
+        self.assertEqual(self.model.c["cbTimbro"].State, 1)
+
     def test_errore_nelle_impostazioni_stampa_non_blocca_il_dialogo(self):
         self._azioni()
         self.ns["LeenoSettings"].MENU_PrintSettings.side_effect = RuntimeError("x")
@@ -326,6 +334,9 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
     def setUp(self):
         base = type("Base", (), {})
         self.ns = {"LeenoUtils": MagicMock(), "Dialogs": MagicMock(), "os": __import__("os"),
+                   "LeenoSettings": SimpleNamespace(
+                       loadPrintSettings=lambda doc: {},
+                       timbro_da_impostazioni=lambda ps: ("", [])),
                    "unohelper": SimpleNamespace(Base=base), "XActionListener": type("XA", (), {}),
                    "XItemListener": type("XI", (), {})}
         carica(PYTHONPATH_DIR / "LeenoPdf.py", ("PdfDialog", "_leggiImpostazioniExport"),
@@ -346,6 +357,33 @@ class TestDialogoPiuVecchioDelCodice(unittest.TestCase):
         self.ns["PdfDialog"]({}, ())
         richiesti = [c.args[0] for c in oModel.getByName.call_args_list]
         self.assertNotIn("cbFondoBianco", richiesti)
+
+    def test_cbTimbro_spuntato_quando_percorso_e_valorizzato(self):
+        self.ns["LeenoSettings"] = SimpleNamespace(
+            loadPrintSettings=lambda doc: {"timbroImmagine": "/dati/timbro.png"},
+            timbro_da_impostazioni=lambda ps: (ps.get("timbroImmagine", ""), ["Il Direttore"]),
+        )
+        for es in ({}, {"cbTimbro": False}):
+            oDlg = MagicMock()
+            controlli = {}
+            oModel = oDlg.getModel.return_value
+            oModel.hasByName.return_value = True
+            oModel.getByName.side_effect = lambda nome, c=controlli: c.setdefault(nome, _Ctl())
+            self.ns["LeenoUtils"].getComponentContext.return_value.ServiceManager.createInstance \
+                .return_value.createDialog.return_value = oDlg
+            self.ns["PdfDialog"](es, ())
+            self.assertEqual(controlli["cbTimbro"].State, 1)
+
+    def test_cbTimbro_non_spuntato_quando_percorso_e_vuoto(self):
+        oDlg = MagicMock()
+        controlli = {}
+        oModel = oDlg.getModel.return_value
+        oModel.hasByName.return_value = True
+        oModel.getByName.side_effect = lambda nome, c=controlli: c.setdefault(nome, _Ctl())
+        self.ns["LeenoUtils"].getComponentContext.return_value.ServiceManager.createInstance \
+            .return_value.createDialog.return_value = oDlg
+        self.ns["PdfDialog"]({}, ())
+        self.assertEqual(controlli["cbTimbro"].State, 0)
 
     def test_apertura_restituisce_il_dialogo_e_le_azioni(self):
         oDlg, oModel = self._dialogo()

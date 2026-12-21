@@ -539,6 +539,84 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.assertEqual(globali["sblocca_computo"], 0)
         goto.assert_not_called()
 
+    def _pesca_da_elenco(self, esistente, risposta=1, foglio="COMPUTO", conferma=True, codice="NUOVO.01"):
+        """Esegue pesca_cod partendo da Elenco Prezzi; ritorna (dialogo, celle del foglio di destinazione, goto)."""
+        class Cella:
+            def __init__(self, testo="", stile="x"):
+                self.String, self.CellStyle = testo, stile
+
+        col = 0 if foglio == "Analisi di Prezzo" else 1
+        dest = {(col, 12): Cella(esistente)}
+        elenco = {(0, 7): Cella(codice, "EP-aS")}
+        sh_dest = SimpleNamespace(Name=foglio, isProtected=lambda: False,
+                                  getCellByPosition=lambda c, r: dest.setdefault((c, r), Cella()))
+        sh_elenco = SimpleNamespace(Name="Elenco Prezzi", isProtected=lambda: False,
+                                    getCellByPosition=lambda c, r: elenco.setdefault((c, r), Cella("", "EP-aS")))
+        fogli = {foglio: sh_dest, "Elenco Prezzi": sh_elenco}
+        doc = SimpleNamespace(CurrentController=SimpleNamespace(ActiveSheet=sh_elenco),
+                              getSheets=lambda: SimpleNamespace(getByName=fogli.__getitem__))
+
+        def goto(nome):
+            doc.CurrentController.ActiveSheet = fogli[nome]
+
+        goto = MagicMock(side_effect=goto)
+        globali = {"partenza": (foglio, 12, ""), "sblocca_computo": 0, "stili_computo": [],
+                   "stili_contab": [], "stili_analisi": [], "stili_elenco": ["EP-aS"]}
+        dlg = MagicMock()
+        dlg.DLG_ask.return_value = risposta
+        ns = {
+            "Dialogs": dlg,
+            "LeenoGlobals": SimpleNamespace(getGlobalVar=globali.get, setGlobalVar=globali.__setitem__),
+            "LeenoUtils": SimpleNamespace(getDocument=lambda: doc),
+            "LeenoContab": MagicMock(),
+            "cerca_partenza": lambda: globali["partenza"],
+            "cerca_in_elenco": MagicMock(),
+            "LeggiPosizioneCorrente": lambda: (0, 7),
+            "GotoSheet": goto,
+            "_gotoCella": MagicMock(),
+        }
+        exec(_estrai_funzione(SRC_PYLEENO, "pesca_cod"), ns)
+        if conferma:
+            ns["pesca_cod"](conferma_sovrascrittura=True)
+        else:
+            ns["pesca_cod"]()
+        return dlg, dest[(col, 12)], goto
+
+    def test_pesca_cod_da_elenco_chiede_conferma_se_codice_gia_presente(self):
+        for foglio in ("COMPUTO", "VARIANTE", "CONTABILITA", "Analisi di Prezzo"):
+            with self.subTest(foglio=foglio):
+                dlg, cella, _ = self._pesca_da_elenco("VECCHIO.99", foglio=foglio)
+                dlg.DLG_ask.assert_called_once()
+                testo = dlg.DLG_ask.call_args[1]["Text"]
+                self.assertIn("VECCHIO.99", testo)
+                self.assertIn("NUOVO.01", testo)
+                self.assertEqual(cella.String, "NUOVO.01")
+
+    def test_pesca_cod_da_elenco_risposta_no_non_sovrascrive_ne_naviga(self):
+        dlg, cella, goto = self._pesca_da_elenco("VECCHIO.99", risposta=0)
+        dlg.DLG_ask.assert_called_once()
+        self.assertEqual(cella.String, "VECCHIO.99")
+        self.assertNotIn("COMPUTO", [c[0][0] for c in goto.call_args_list])
+
+    def test_pesca_cod_da_elenco_senza_avviso_se_destinazione_vuota_o_segnaposto_o_uguale(self):
+        for esistente in ("", "Cod. Art.?", "NUOVO.01"):
+            with self.subTest(esistente=esistente):
+                dlg, cella, _ = self._pesca_da_elenco(esistente)
+                dlg.DLG_ask.assert_not_called()
+                self.assertEqual(cella.String, "NUOVO.01")
+
+    def test_pesca_cod_chiamata_programmatica_non_chiede_conferma(self):
+        """MENU_prefisso_VDS_ e l'inserimento automatico sostituiscono il codice di proposito."""
+        dlg, cella, _ = self._pesca_da_elenco("VECCHIO.99", conferma=False)
+        dlg.DLG_ask.assert_not_called()
+        self.assertEqual(cella.String, "NUOVO.01")
+
+    def test_menu_pesca_cod_abilita_la_conferma(self):
+        ns = {"pesca_cod": MagicMock(), "no_undo": lambda f: f}
+        exec(_estrai_funzione(SRC_PYLEENO, "MENU_pesca_cod"), ns)
+        ns["MENU_pesca_cod"]()
+        ns["pesca_cod"].assert_called_once_with(conferma_sovrascrittura=True)
+
     def test_sblocca_cont_non_esiste_piu(self):
         """sblocca_cont e' stata eliminata: il suo compito e' di LeenoContab.sbloccaContabilita."""
         self.assertNotIn("def sblocca_cont(", SRC_PYLEENO.read_text(encoding="utf-8"))

@@ -5440,13 +5440,16 @@ def cerca_in_elenco():
 @no_undo
 def MENU_pesca_cod():
 
-    pesca_cod()
+    pesca_cod(conferma_sovrascrittura=True)
 
 
-def pesca_cod():
+def pesca_cod(conferma_sovrascrittura=False):
     '''
     Permette di scegliere il codice per la voce di COMPUTO o VARIANTE o CONTABILITA dall'Elenco Prezzi.
     Capisce quando la voce nel libretto delle misure è già registrata o nel documento ci sono già atti contabili emessi.
+    Con conferma_sovrascrittura=True (comando dell'utente), partendo da Elenco Prezzi chiede conferma
+    se la voce di destinazione ha già un codice diverso da quello scelto. I chiamanti che sostituiscono
+    il codice di proposito (MENU_prefisso_VDS_, inserimento automatico) non passano il parametro.
     '''
     partenza = LeenoGlobals.getGlobalVar('partenza')
     oDoc = LeenoUtils.getDocument()
@@ -5517,6 +5520,14 @@ def pesca_cod():
         try:
             row = LeggiPosizioneCorrente()[1]
             codice = oSheet.getCellByPosition(0, row).String
+            if conferma_sovrascrittura:
+                col_cod = 0 if partenza[0] == 'Analisi di Prezzo' else 1
+                esistente = oDoc.getSheets().getByName(partenza[0]).getCellByPosition(col_cod, partenza[1]).String
+                if esistente not in ('', 'Cod. Art.?') and esistente != codice:
+                    if Dialogs.DLG_ask(IconType="question", Title='ATTENZIONE!',
+                                       Text=f"La voce di destinazione ha già il codice {esistente}.\n\n"
+                                            f"Vuoi sostituirlo con {codice}?") == 0:
+                        return
             GotoSheet(partenza[0])
             oSheet = oDoc.CurrentController.ActiveSheet
             if partenza[0] == 'Analisi di Prezzo':

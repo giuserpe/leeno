@@ -1142,9 +1142,7 @@
     var el = document.getElementById(id);   // file-galleria manca se index.html in cache e' della versione precedente
     if (!el) return;
     el.addEventListener('change', function (ev) {
-      var tutti = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
-      var file = tutti.filter(function (f) { return /^image\//.test(f.type); });
-      if (file.length < tutti.length) avviso('Ignorati ' + (tutti.length - file.length) + ' file che non sono immagini.');
+      var file = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
       salvaFoto(file);
     });
   });

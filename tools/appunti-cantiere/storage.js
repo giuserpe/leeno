@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var DB_NOME = 'brogliaccio-foto', DB_VERSIONE = 1, STORE = 'foto';
-  var LATO_MASSIMO = 1600, QUALITA_JPEG = 0.82;
+  var LATO_MASSIMO = 2560, QUALITA_JPEG = 0.82;
   var dbPromise = null;
 
   function apriDb() {

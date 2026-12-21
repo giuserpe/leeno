@@ -360,7 +360,8 @@
     app.appendChild(h('div', { 'class': 'campo' }, [
       h('label', { text: 'Foto:' }),
       h('div', { id: 'foto-lista', 'class': 'foto-lista' }),
-      h('div', { 'class': 'azioni-destra' }, [btn('Aggiungi foto', apriFotocamera)])
+      h('div', { 'class': 'fonte-foto' }, [h('span', { 'class': 'etichetta', text: 'Fonte:' }), bottoneFonte('fotocamera', 'Fotocamera'), bottoneFonte('galleria', 'Galleria')]),
+      h('div', { 'class': 'azioni-destra' }, [btn('Aggiungi foto', aggiungiFoto)])
     ]));
     aggiornaFotoLista();
     app.appendChild(btn('Indietro', principale, 'cta-grande')); // in fondo alla scheda, lontano da Elimina
@@ -931,6 +932,28 @@
   // Fotocamera integrata: su Android il selettore di sistema chiede "Foto o File" e ignora capture.
   // Con getUserMedia si apre direttamente l'anteprima; il selettore resta solo come ripiego.
   var streamCamera = null, zoomHw = null, zoomVal = 1;
+  // Fonte delle foto (fotocamera integrata o galleria): si sceglie una volta e vale per tutta la sessione d'uso,
+  // cosi' "Aggiungi foto" non chiede ogni volta tra Foto e File. sessionStorage: si azzera alla chiusura dell'app.
+  var FONTE_KEY = 'appunti-cantiere-fonte-foto';
+  var fonteFoto = 'fotocamera';
+  try { if (sessionStorage.getItem(FONTE_KEY) === 'galleria') fonteFoto = 'galleria'; } catch (e) { /* senza memoria di sessione resta la fotocamera */ }
+  function bottoneFonte(valore, testo) {
+    var b = btn(testo, function () {
+      fonteFoto = valore;
+      try { sessionStorage.setItem(FONTE_KEY, valore); } catch (e) { /* scelta valida solo finche' la scheda resta aperta */ }
+      Array.prototype.forEach.call(document.querySelectorAll('.fonte-foto button'), function (x) {
+        var on = x.getAttribute('data-fonte') === valore;
+        x.classList.toggle('attivo', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }, valore === fonteFoto ? 'attivo' : '');
+    b.setAttribute('data-fonte', valore); b.setAttribute('aria-pressed', valore === fonteFoto ? 'true' : 'false');
+    return b;
+  }
+  function aggiungiFoto() {
+    var galleria = document.getElementById('file-galleria');
+    if (fonteFoto === 'galleria') { (galleria || document.getElementById('file-foto')).click(); return; }
+    apriFotocamera();
+  }
   function limita(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
   // Zoom: ottico/di sensore se il browser lo espone sulla traccia video, altrimenti digitale (ingrandimento e ritaglio centrale).
   function impostaZoom(z) {
@@ -974,6 +997,13 @@
       var z = parseFloat(b.getAttribute('data-z'));
       b.disabled = z < minZ - 0.001 || z > maxZ + 0.001;
     });
+    // Esposizione, messa a fuoco e bilanciamento del bianco in automatico continuo, dove la fotocamera li espone.
+    // Ogni vincolo e' a parte: uno non supportato non deve far cadere gli altri.
+    var auto = [];
+    ['exposureMode', 'focusMode', 'whiteBalanceMode'].forEach(function (k) {
+      if (cap[k] && cap[k].indexOf('continuous') >= 0) { var o = {}; o[k] = 'continuous'; auto.push(o); }
+    });
+    if (auto.length) { s.getVideoTracks()[0].applyConstraints({ advanced: auto }).catch(function () { /* resta la modalita' predefinita */ }); }
     v.srcObject = s;
     document.getElementById('camera').hidden = false;
     impostaZoom(1);
@@ -1061,18 +1091,35 @@
       function fine(ev) { delete punti[ev.pointerId]; d0 = 0; }
       vista.addEventListener('pointerup', fine); vista.addEventListener('pointercancel', fine);
     })();
-    document.getElementById('cam-scatta').addEventListener('click', function () {
-      var v = document.getElementById('cam-video');
-      if (!v.videoWidth) return;
-      var c = document.createElement('canvas'), vw = v.videoWidth, vh = v.videoHeight;
-      var z = zoomHw ? 1 : zoomVal;   // con zoom di sensore il fotogramma e' gia' ingrandito
-      var sw = vw / z, sh = vh / z;
+    // Ritaglio centrale per lo zoom digitale (con zoom di sensore il fotogramma e' gia' ingrandito).
+    function ritagliaCentro(src, w, h, z) {
+      var c = document.createElement('canvas'), sw = w / z, sh = h / z;
       c.width = Math.round(sw); c.height = Math.round(sh);
-      c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
-      c.toBlob(function (b) {
+      c.getContext('2d').drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.92); });
+    }
+    // Scatto a piena risoluzione con ImageCapture.takePhoto(): usa la catena di acquisizione delle foto del telefono
+    // (esposizione e messa a fuoco automatiche) invece di copiare un fotogramma dell'anteprima.
+    function acquisisciScatto(v) {
+      var traccia = streamCamera && streamCamera.getVideoTracks()[0];
+      var dalFotogramma = function () { return ritagliaCentro(v, v.videoWidth, v.videoHeight, zoomHw ? 1 : zoomVal); };
+      if (!traccia || typeof ImageCapture === 'undefined') return dalFotogramma();
+      return new ImageCapture(traccia).takePhoto().then(function (b) {
+        if (zoomHw || zoomVal < 1.001) return b;
+        return createImageBitmap(b, { imageOrientation: 'from-image' }).then(function (bm) {
+          return ritagliaCentro(bm, bm.width, bm.height, zoomVal).then(function (r) { if (bm.close) bm.close(); return r; });
+        });
+      }).catch(function () { return dalFotogramma(); });
+    }
+    document.getElementById('cam-scatta').addEventListener('click', function () {
+      var v = document.getElementById('cam-video'), bs = document.getElementById('cam-scatta');
+      if (!v.videoWidth || bs.disabled) return;
+      bs.disabled = true;
+      acquisisciScatto(v).then(function (b) {
         chiudiFotocamera();
         if (b) salvaFoto([b]); else avviso('Scatto non riuscito.');
-      }, 'image/jpeg', 0.92);
+      }).catch(function () { chiudiFotocamera(); avviso('Scatto non riuscito.'); })
+        .then(function () { bs.disabled = false; });
     });
   }
 
@@ -1091,9 +1138,13 @@
     }).catch(function (e) { avviso('Foto non salvata: ' + e.message); });
   }
 
-  document.getElementById('file-foto').addEventListener('change', function (ev) {
-    var file = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
-    salvaFoto(file);
+  ['file-foto', 'file-galleria'].forEach(function (id) {
+    var el = document.getElementById(id);   // file-galleria manca se index.html in cache e' della versione precedente
+    if (!el) return;
+    el.addEventListener('change', function (ev) {
+      var file = Array.prototype.slice.call(ev.target.files); ev.target.value = '';
+      salvaFoto(file);
+    });
   });
 
   var lista = document.getElementById('meteo');

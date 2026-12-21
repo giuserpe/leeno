@@ -214,6 +214,32 @@ def is_voce_registrata(oSheet, lrow, oDoc=None, intervalli=None):
     return sal_della_riga(oSheet, lrow, oDoc, intervalli) > 0
 
 
+def riga_dopo_area_registrata(oSheet, lrow, oDoc=None):
+    '''
+    Se lrow cade dentro un'area '_Lib_n' di CONTABILITA (ultima riga compresa, cioe'
+    firme e filler del libretto) ritorna la riga successiva alla fine dell'area, altrimenti lrow.
+    Inserire righe dentro l'area la allarga e le nuove voci risulterebbero registrate.
+    Vale anche per i SAL sbloccati per correzione: l'area resta comunque quella del libretto.
+    '''
+    if oSheet.Name != 'CONTABILITA':
+        return lrow
+    if oDoc is None:
+        oDoc = LeenoUtils.getDocument()
+    oRanges = oDoc.NamedRanges
+    nFoglio = oSheet.RangeAddress.Sheet
+    for nome in oRanges.getElementNames():
+        if not _RE_NOME_LIB.fullmatch(nome):
+            continue
+        try:
+            area = oRanges.getByName(nome).ReferredCells.RangeAddress
+        except Exception as _exc:
+            LeenoUtils.log_errore('riga_dopo_area_registrata: ' + nome, _exc)
+            continue
+        if area.Sheet == nFoglio and area.StartRow < lrow <= area.EndRow:
+            return area.EndRow + 1
+    return lrow
+
+
 def proteggi_misure_sal(oSheet, oDoc=None, nSal=None):
     '''
     Protegge le celle di input delle misure (colonne C:I: descrizione, P.U./Coeff.,
@@ -639,6 +665,8 @@ def insertVoceContabilita(lrow=0, arg=1, cod=None):
             lrow += 1
         if oSheet.getCellByPosition(0, lrow).CellStyle == 'uuuuu':
             lrow += 1
+        # il filler di chiusura puo' chiamarsi 'Ultimus_': l'inserimento non deve cadere nell'area _Lib_n
+        lrow = riga_dopo_area_registrata(oSheet, lrow, oDoc)
 
     elif stile == 'Comp TOTALI':
         pass

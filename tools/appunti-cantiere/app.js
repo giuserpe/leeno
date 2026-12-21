@@ -156,10 +156,27 @@
     return 'Memoria del browser: protezione non verificabile. Esporta spesso.' + avvio;
   }
   function aggiornaStatoMemoria() {
+    aggiornaPromemoriaExport();
     var el = document.getElementById('stato-memoria');
     if (!el) return;
     el.textContent = testoMemoria();
     el.className = memoriaProtetta === false || memoriaProtetta === null ? 'nota alert' : 'nota';
+  }
+  // Promemoria in evidenza sopra "Esporta per LeenO": solo con memoria non protetta (o non verificabile)
+  // e giornate non ancora esportate. Vuoto negli altri casi (il CSS lo nasconde).
+  function testoPromemoriaExport(c) {
+    var n = c ? giornateDaEsportare(c) : 0;
+    if ((memoriaProtetta !== false && memoriaProtetta !== null) || !n) return '';
+    return 'Memoria non protetta: ' + giornate(n) + (n === 1 ? ' non esportata' : ' non esportate') +
+      '. Il browser può cancellarle senza avviso. Esporta ora.';
+  }
+  function aggiornaPromemoriaExport() {
+    var el = document.getElementById('promemoria-export');
+    if (!el) return;
+    var t = testoPromemoriaExport(cantiereCorrente());
+    el.textContent = t;
+    var b = document.getElementById('btn-esporta');
+    if (b) b.className = t ? 'cta cta-grande' : 'cta';
   }
   function statoMemoria() { return h('p', { id: 'stato-memoria', 'class': memoriaProtetta === false || memoriaProtetta === null ? 'nota alert' : 'nota', text: testoMemoria() }); }
   // Giornate mai esportate o modificate (testo o foto) dopo l'ultimo export del cantiere.
@@ -304,7 +321,8 @@
     app.appendChild(h('section', {}, [
       h('p', { 'class': modificate ? 'nota alert' : 'nota', text: !date.length ? '' :
         (giornate(modificate) + (modificate === 1 ? ' non ancora esportata' : ' non ancora esportate') + '. ' + ultimoExportTesto(c) + ' I dati esistono solo su questo dispositivo.') }),
-      btn('Esporta per LeenO', esporta, 'cta'),
+      h('p', { id: 'promemoria-export', 'class': 'promemoria', role: 'alert', text: testoPromemoriaExport(c) }),
+      (function () { var b = btn('Esporta per LeenO', esporta, testoPromemoriaExport(c) ? 'cta cta-grande' : 'cta'); b.id = 'btn-esporta'; return b; })(),
       btn('Stampa o PDF', stampaPDF),
       btn('Ripristina da file', function () { document.getElementById('file').click(); }),
       statoMemoria()

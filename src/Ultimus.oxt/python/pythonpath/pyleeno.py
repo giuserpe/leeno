@@ -5242,24 +5242,6 @@ def cerca_partenza():
     return partenza
 
 
-def sblocca_cont():
-    '''
-    Controlla se la voce in CONTABILITA appartiene a un SAL registrato.
-    Se è registrata, non è modificabile ed espone un alert bloccante.
-    '''
-    oDoc = LeenoUtils.getDocument()
-    oSheet = oDoc.CurrentController.ActiveSheet
-    if oSheet.Name in ('CONTABILITA'):
-        cerca_partenza()
-        if LeenoContab.is_voce_registrata(oSheet, LeggiPosizioneCorrente()[1], oDoc=oDoc):
-            Dialogs.Exclamation(
-                Title="ATTENZIONE! Voce registrata",
-                Text="Questa voce risulta già registrata negli atti contabili (#reg).\n\n"
-                     "Non è modificabile."
-            )
-            LeenoGlobals.setGlobalVar('sblocca_computo', 0)
-
-
 ########################################################################
 
 
@@ -5504,12 +5486,9 @@ def pesca_cod():
         # controllo che non ci siano atti registrati
         partenza = cerca_partenza()
         if LeenoContab.is_voce_registrata(oSheet, row, oDoc=oDoc):
-            sblocca_cont()
-            if LeenoGlobals.getGlobalVar('sblocca_computo') == 0:
-                return
-            pass
-        else:
-            pass
+            LeenoContab.sbloccaContabilita(oSheet, row, oDoc=oDoc)
+            LeenoGlobals.setGlobalVar('sblocca_computo', 0)
+            return
         ###
 ###
     if oSheet.Name in ('COMPUTO', 'VARIANTE') or 'LISTA' in oSheet.Name.upper():
@@ -5593,13 +5572,11 @@ def MENU_ricicla_misure():
         try:
             # controllo che non ci siano atti registrati
             partenza = cerca_partenza()
-            if LeenoContab.is_voce_registrata(oSheet, LeggiPosizioneCorrente()[1], oDoc=oDoc):
-                sblocca_cont()
-                if LeenoGlobals.getGlobalVar('sblocca_computo') == 0:
-                    return
-                pass
-            else:
-                pass
+            riga_reg = LeggiPosizioneCorrente()[1]
+            if LeenoContab.is_voce_registrata(oSheet, riga_reg, oDoc=oDoc):
+                LeenoContab.sbloccaContabilita(oSheet, riga_reg, oDoc=oDoc)
+                LeenoGlobals.setGlobalVar('sblocca_computo', 0)
+                return
             ###
         except Exception:
             pass

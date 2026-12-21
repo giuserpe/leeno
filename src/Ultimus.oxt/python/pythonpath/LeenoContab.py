@@ -576,7 +576,7 @@ def MENU_SbloccaSAL():
         sblocca_sal(oSheet, oDoc, nSal)
 
 
-def sbloccaContabilita(oSheet, lrow):
+def sbloccaContabilita(oSheet, lrow, oDoc=None):
     '''
     Controlla se la riga appartiene a un SAL registrato (vedi intervalli_registrati).
     Se è registrata, non è modificabile: espone un alert e ritorna False.
@@ -584,7 +584,7 @@ def sbloccaContabilita(oSheet, lrow):
     if oSheet.Name != 'CONTABILITA':
         return True
 
-    if is_voce_registrata(oSheet, lrow):
+    if is_voce_registrata(oSheet, lrow, oDoc=oDoc):
         Dialogs.Exclamation(
             Title="ATTENZIONE! Voce registrata",
             Text="Questa voce risulta già registrata negli atti contabili (#reg).\n\n"

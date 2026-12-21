@@ -504,30 +504,44 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.mock_dialogs.Exclamation.assert_called_once()
         self.mock_pl.Copia_riga_Ent.assert_not_called()
 
-    def test_sblocca_cont_pyleeno_blocca_con_alert(self):
-        contab = MagicMock()
-        contab.is_voce_registrata.return_value = True
+    def test_sblocca_contabilita_usa_il_documento_passato(self):
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        self.mock_utils.getDocument.return_value = None  # come subito dopo un dialogo modale
+
+        res = self.sbloccaContabilita(oSheet, 10, oDoc=doc)
+        self.assertFalse(res)
+        self.mock_dialogs.Exclamation.assert_called_once()
+
+    def test_pesca_cod_blocca_voce_registrata_e_azzera_sblocca_computo(self):
+        """pesca_cod in CONTABILITA su voce registrata: alert, 'sblocca_computo' a 0, nessuna navigazione."""
+        oSheet, doc = _scenario({"_Lib_1": (FOGLIO_CONTAB, 4, 30)}, {20})
+        oSheet.isProtected = lambda: False
+        doc.CurrentController = SimpleNamespace(ActiveSheet=oSheet)
+        globali = {"sblocca_computo": 1, "stili_computo": [], "stili_analisi": [], "stili_elenco": [],
+                   "stili_contab": ["comp 10 s_R"]}
+        contab = SimpleNamespace(is_voce_registrata=self.is_voce_registrata,
+                                 sbloccaContabilita=self.sbloccaContabilita)
+        goto = MagicMock()
         ns_pyleeno = {
             "Dialogs": self.mock_dialogs,
-            "LeenoGlobals": self.mock_globals,
+            "LeenoGlobals": SimpleNamespace(getGlobalVar=globali.get, setGlobalVar=globali.__setitem__),
             "LeenoUtils": self.mock_utils,
             "LeenoContab": contab,
             "cerca_partenza": lambda: ("CONTABILITA", 10, ""),
             "LeggiPosizioneCorrente": lambda: (0, 10),
+            "GotoSheet": goto,
         }
-        code_sblocca_cont = _estrai_funzione(SRC_PYLEENO, "sblocca_cont")
-        exec(code_sblocca_cont, ns_pyleeno)
-        sblocca_cont = ns_pyleeno["sblocca_cont"]
+        exec(_estrai_funzione(SRC_PYLEENO, "pesca_cod"), ns_pyleeno)
+        self.mock_utils.getDocument.return_value = doc
 
-        oSheet = MagicMock()
-        oSheet.Name = "CONTABILITA"
-        self.mock_utils.getDocument.return_value.CurrentController.ActiveSheet = oSheet
-
-        sblocca_cont()
-        contab.is_voce_registrata.assert_called_once()
-        self.assertEqual(contab.is_voce_registrata.call_args[0][1], 10)
+        ns_pyleeno["pesca_cod"]()
         self.mock_dialogs.Exclamation.assert_called_once()
-        self.mock_globals.setGlobalVar.assert_called_with("sblocca_computo", 0)
+        self.assertEqual(globali["sblocca_computo"], 0)
+        goto.assert_not_called()
+
+    def test_sblocca_cont_non_esiste_piu(self):
+        """sblocca_cont e' stata eliminata: il suo compito e' di LeenoContab.sbloccaContabilita."""
+        self.assertNotIn("def sblocca_cont(", SRC_PYLEENO.read_text(encoding="utf-8"))
 
     def test_seleziona_voce_non_bloccata_da_voce_registrata(self):
         """Verifica che seleziona_voce() restituisca inizio/fine voce anche se registrata (#reg) senza bloccare."""

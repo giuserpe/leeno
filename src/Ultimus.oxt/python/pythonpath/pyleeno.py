@@ -12157,6 +12157,8 @@ def cancella_annotazioni_categorie_voci(oSheet=None):
 
 @LeenoUtils.release_ram
 def MENU_debug():
+    sistema_cose()
+    return
     LeenoUtils.DocumentRefresh(True)
     return
     oDoc = LeenoUtils.getDocument()

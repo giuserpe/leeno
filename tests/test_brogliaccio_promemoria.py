@@ -55,9 +55,9 @@ def test_memoria_non_protetta_con_giornate_da_esportare_mostra_il_promemoria(ser
     with sync_playwright() as p:
         browser, page = _apri(server_app, _stato(None), False, False, p)
         page.wait_for_function("document.getElementById('stato-memoria').textContent.includes('non protetta')")
-        testo = page.text_content('#promemoria-export')
-        assert 'Memoria non protetta' in testo and '1 giornata non esportata' in testo and 'Esporta ora' in testo
-        assert page.is_visible('#promemoria-export')
+        testo = page.text_content('#avviso-export')
+        assert 'Memoria non protetta' in testo and '1 giornata non ancora esportata' in testo and 'Esporta ora' in testo
+        assert page.is_visible('#avviso-export')
         assert 'cta-grande' in page.get_attribute('#btn-esporta', 'class')
         browser.close()
 
@@ -66,8 +66,8 @@ def test_memoria_protetta_non_mostra_il_promemoria(server_app):
     with sync_playwright() as p:
         browser, page = _apri(server_app, _stato(None), True, True, p)
         page.wait_for_function("document.getElementById('stato-memoria').textContent.includes('protetta.')")
-        assert page.text_content('#promemoria-export') == ''
-        assert not page.is_visible('#promemoria-export')
+        assert 'Memoria non protetta' not in page.text_content('#avviso-export')
+        assert 'promemoria' not in page.get_attribute('#avviso-export', 'class')
         assert 'cta-grande' not in page.get_attribute('#btn-esporta', 'class')
         browser.close()
 
@@ -76,8 +76,8 @@ def test_memoria_non_protetta_ma_tutto_esportato_non_mostra_il_promemoria(server
     with sync_playwright() as p:
         browser, page = _apri(server_app, _stato('2026-10-11T09:00:00Z'), False, False, p)
         page.wait_for_function("document.getElementById('stato-memoria').textContent.includes('non protetta')")
-        assert page.text_content('#promemoria-export') == ''
-        assert not page.is_visible('#promemoria-export')
+        assert 'Memoria non protetta' not in page.text_content('#avviso-export')
+        assert 'promemoria' not in page.get_attribute('#avviso-export', 'class')
         browser.close()
 
 
@@ -91,5 +91,5 @@ def test_memoria_non_verificabile_mostra_il_promemoria(server_app):
         page.evaluate('([k,v])=>localStorage.setItem(k,v)', [CHIAVE, json.dumps(_stato(None))])
         page.reload()
         page.wait_for_function("document.getElementById('stato-memoria') && document.getElementById('stato-memoria').textContent.includes('non verificabile')")
-        assert 'Memoria non protetta' in page.text_content('#promemoria-export')
+        assert 'Memoria non protetta' in page.text_content('#avviso-export')
         browser.close()

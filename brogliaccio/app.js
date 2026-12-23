@@ -156,27 +156,33 @@
     return 'Memoria del browser: protezione non verificabile. Esporta spesso.' + avvio;
   }
   function aggiornaStatoMemoria() {
-    aggiornaPromemoriaExport();
+    aggiornaAvvisoExport();
     var el = document.getElementById('stato-memoria');
     if (!el) return;
     el.textContent = testoMemoria();
     el.className = memoriaProtetta === false || memoriaProtetta === null ? 'nota alert' : 'nota';
   }
-  // Promemoria in evidenza sopra "Esporta per LeenO": solo con memoria non protetta (o non verificabile)
-  // e giornate non ancora esportate. Vuoto negli altri casi (il CSS lo nasconde).
-  function testoPromemoriaExport(c) {
-    var n = c ? giornateDaEsportare(c) : 0;
-    if ((memoriaProtetta !== false && memoriaProtetta !== null) || !n) return '';
-    return 'Memoria non protetta: ' + giornate(n) + (n === 1 ? ' non esportata' : ' non esportate') +
-      '. Il browser può cancellarle senza avviso. Esporta ora.';
+  // Avviso unico sopra "Esporta per LeenO": con memoria non protetta (o non verificabile) e giornate
+  // non ancora esportate diventa un promemoria in evidenza.
+  function esportUrgente(c) {
+    return (memoriaProtetta === false || memoriaProtetta === null) && giornateDaEsportare(c) > 0;
   }
-  function aggiornaPromemoriaExport() {
-    var el = document.getElementById('promemoria-export');
-    if (!el) return;
-    var t = testoPromemoriaExport(cantiereCorrente());
-    el.textContent = t;
+  function testoAvvisoExport(c) {
+    var n = giornateDaEsportare(c);
+    return giornate(n) + (n === 1 ? ' non ancora esportata' : ' non ancora esportate') + '. ' + ultimoExportTesto(c) +
+      (esportUrgente(c) ? ' Memoria non protetta: il browser può cancellare i dati senza avviso. Esporta ora.'
+        : ' I dati esistono solo su questo dispositivo.');
+  }
+  function classeAvvisoExport(c) {
+    return esportUrgente(c) ? 'promemoria' : giornateDaEsportare(c) ? 'nota alert' : 'nota';
+  }
+  function aggiornaAvvisoExport() {
+    var el = document.getElementById('avviso-export'), c = cantiereCorrente();
+    if (!el || !c) return;
+    el.textContent = testoAvvisoExport(c);
+    el.className = classeAvvisoExport(c);
     var b = document.getElementById('btn-esporta');
-    if (b) b.className = t ? 'cta cta-grande' : 'cta';
+    if (b) b.className = esportUrgente(c) ? 'cta cta-grande' : 'cta';
   }
   function statoMemoria() { return h('p', { id: 'stato-memoria', 'class': memoriaProtetta === false || memoriaProtetta === null ? 'nota alert' : 'nota', text: testoMemoria() }); }
   // Giornate mai esportate o modificate (testo o foto) dopo l'ultimo export del cantiere.
@@ -256,7 +262,17 @@
     if (stato.attivo && !stato.cantieri[stato.attivo]) stato.attivo = null;
     if (!stato.attivo && ids.length) stato.attivo = ids[0];
 
-    var campi = [];
+    // Esportazione in cima alla schermata: si raggiunge senza scorrere l'elenco delle giornate.
+    var attivo = cantiereCorrente();
+    if (attivo && Object.keys(attivo.giornate).length) {
+      var btnEsporta = btn('Esporta per LeenO', esporta, esportUrgente(attivo) ? 'cta cta-grande' : 'cta');
+      btnEsporta.id = 'btn-esporta';
+      app.appendChild(h('section', {}, [
+        h('p', { id: 'avviso-export', 'class': classeAvvisoExport(attivo), role: 'status', text: testoAvvisoExport(attivo) }),
+        btnEsporta
+      ]));
+    }
+
     if (ids.length) {
       var selettore = h('select', { id: 'sel-cantiere' });
       ids.forEach(function (id) {
@@ -265,34 +281,27 @@
         selettore.appendChild(opz);
       });
       selettore.addEventListener('change', function () { stato.attivo = selettore.value; salva(); principale(); });
-      campi.push(h('div', { 'class': 'campo' }, [h('label', { 'for': 'sel-cantiere', text: 'Cantiere:' }), selettore]));
+      app.appendChild(h('div', { 'class': 'campo' }, [h('label', { 'for': 'sel-cantiere', text: 'Cantiere:' }), selettore]));
     }
-
-    var nuovoNome = h('input', { type: 'text', id: 'nuovo-cantiere', placeholder: 'Scrivi il nome del nuovo cantiere', autocomplete: 'off' });
-    function creaDaCampo() {
-      var nome = nuovoNome.value.trim();
-      if (!nome) return;
-      var id = nuovoId();
-      stato.cantieri[id] = { nome: nome, giornate: {}, ultimo_export: null };
-      stato.attivo = id; salva(); principale();
-    }
-    nuovoNome.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') creaDaCampo(); });
-    campi.push(h('div', { 'class': 'campo' }, [
-      h('label', { 'for': 'nuovo-cantiere', text: ids.length ? 'Aggiungi nuovo cantiere:' : 'Nome del cantiere:' }), nuovoNome
-    ]));
-    campi.push(btn('Crea cantiere', creaDaCampo, ids.length ? '' : 'primary'));
-    app.appendChild(h('section', {}, campi));
 
     var c = cantiereCorrente();
     if (!c) {
+      var nuovoNome = h('input', { type: 'text', id: 'nuovo-cantiere', placeholder: 'Scrivi il nome del nuovo cantiere', autocomplete: 'off' });
+      var creaDaCampo = function () { creaCantiere(nuovoNome.value); };
+      nuovoNome.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') creaDaCampo(); });
+      app.appendChild(h('section', {}, [h('div', { 'class': 'campo' }, [
+        h('label', { 'for': 'nuovo-cantiere', text: 'Nome del cantiere:' }), nuovoNome
+      ]), btn('Crea cantiere', creaDaCampo, 'primary')]));
       app.appendChild(h('p', { 'class': 'nota', text: 'Scrivi un nome e crea il primo cantiere per iniziare, oppure ripristina un file esportato in precedenza.' }));
       app.appendChild(btn('Ripristina da file', function () { document.getElementById('file').click(); }));
       app.appendChild(statoMemoria());
       return;
     }
 
-    app.appendChild(h('div', { 'class': 'barra' }, [
-      btn('Rinomina', rinominaCantiere), btn('Elimina cantiere', eliminaCantiere, 'danger')
+    app.appendChild(h('div', { 'class': 'riga-cantiere' }, [
+      btn('Aggiungi nuovo cantiere', function () { creaCantiere(prompt('Nome del nuovo cantiere:', '')); }),
+      btn('Rinomina', rinominaCantiere),
+      btn('Elimina cantiere', eliminaCantiere, 'danger')
     ]));
     app.appendChild(btn('+ Giornata di oggi', function () { modifica(C.oggiISO()); }, 'primary cta-grande'));
     var dataAltra = h('input', { type: 'date', id: 'altra-data', value: C.oggiISO(), 'aria-label': 'Un\'altra data' });
@@ -302,8 +311,6 @@
     ]));
 
     var date = Object.keys(c.giornate).sort().reverse();
-    var modificate = giornateDaEsportare(c);
-
     app.appendChild(h('div', { 'class': 'barra' }, [h('h2', { text: 'Giornate:' })]));
     app.appendChild(h('ul', { 'class': 'lista' }, date.map(function (d) {
       var dt = new Date(d + 'T12:00:00');
@@ -319,14 +326,18 @@
     })));
     if (!date.length) app.appendChild(h('p', { 'class': 'nota', text: 'Nessuna giornata salvata per questo cantiere.' }));
     app.appendChild(h('section', {}, [
-      h('p', { 'class': modificate ? 'nota alert' : 'nota', text: !date.length ? '' :
-        (giornate(modificate) + (modificate === 1 ? ' non ancora esportata' : ' non ancora esportate') + '. ' + ultimoExportTesto(c) + ' I dati esistono solo su questo dispositivo.') }),
-      h('p', { id: 'promemoria-export', 'class': 'promemoria', role: 'alert', text: testoPromemoriaExport(c) }),
-      (function () { var b = btn('Esporta per LeenO', esporta, testoPromemoriaExport(c) ? 'cta cta-grande' : 'cta'); b.id = 'btn-esporta'; return b; })(),
       btn('Stampa o PDF', stampaPDF),
       btn('Ripristina da file', function () { document.getElementById('file').click(); }),
       statoMemoria()
     ]));
+  }
+
+  function creaCantiere(nome) {
+    nome = (nome || '').trim();
+    if (!nome) return;
+    var id = nuovoId();
+    stato.cantieri[id] = { nome: nome, giornate: {}, ultimo_export: null };
+    stato.attivo = id; salva(); principale();
   }
 
   function rinominaCantiere() {

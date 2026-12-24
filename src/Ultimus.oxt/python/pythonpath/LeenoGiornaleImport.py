@@ -213,22 +213,11 @@ def _righe_giorni(oSheet):
     '''
     import SheetUtils
     ultima = SheetUtils.getLastUsedRow(oSheet)
-    colonna = [str(r[0]) for r in oSheet.getCellRangeByPosition(0, 0, 0, ultima).getDataArray()]
+    dati = oSheet.getCellRangeByPosition(0, 0, 0, ultima).getDataArray()
+    # le date sono celle numeriche formattate: se ne legge il testo visualizzato
+    colonna = [v if isinstance(v, str) else oSheet.getCellByPosition(0, i).String
+               for i, (v,) in enumerate(dati)]
     return colonna, [i for i, s in enumerate(colonna) if s.startswith('Data:')]
-
-
-def _stringa_data(oSheet, data, riga_scratch):
-    '''
-    Formatta la data come fa nuovo_giorno(): usa il formato della cella in
-    colonna B di una riga 'Data:' esistente, che viene poi riportata vuota.
-    '''
-    oCella = oSheet.getCellByPosition(1, riga_scratch)
-    oCella.Value = (data - datetime.date(1899, 12, 30)).days
-    testo = oCella.String
-    oCella.String = ''
-    if not testo or testo.strip().isdigit():
-        raise ValueError('Formato data non disponibile nel foglio GIORNALE.')
-    return testo
 
 
 def _confini_blocco(colonna, righe_data, riga_data):
@@ -306,54 +295,40 @@ def importa_giornate(oDoc, giornate, conferma, foto_per_giorno=None):
     '''
     foto_per_giorno = foto_per_giorno or {}
     esito = {'annullato': False, 'importate': 0, 'sovrascritte': 0,
-             'saltate': 0, 'mancanti': set()}
+             'saltate': 0, 'retrodatate': 0, 'mancanti': set()}
     if not giornate:
         return esito
     oSheet = oDoc.getSheets().getByName('GIORNALE')
-    colonna, righe_data = _righe_giorni(oSheet)
-    riutilizza = None
-    if righe_data:
-        esistenti = {colonna[i]: i for i in righe_data}
-    else:
-        # giornale nuovo: si crea il primo blocco, che serve anche da cella di
-        # formato per le date e viene riusato per la prima giornata importata
-        LeenoGiornale.nuovo_giorno()
-        colonna, righe_data = _righe_giorni(oSheet)
-        riutilizza = righe_data[-1]
-        esistenti = {}
+
+    def date_presenti():
+        colonna, righe = _righe_giorni(oSheet)
+        return {LeenoGiornale.data_da_etichetta(colonna[i]): i for i in righe}
+
+    esistenti = date_presenti()
+    ultima_registrata = max((d for d in esistenti if d), default=None)
 
     piano = []
     for data, campi in giornate:
-        stringa = _stringa_data(oSheet, data, righe_data[-1])
-        etichetta = 'Data: ' + stringa
-        if etichetta in esistenti:
-            risposta = conferma(stringa)
+        if data in esistenti:
+            risposta = conferma(data.strftime('%d/%m/%Y'))
             if risposta == 'annulla':
                 esito['annullato'] = True
                 return esito
-            if risposta != 'si':
-                piano.append(('salta', data, etichetta, campi))
-                continue
-            piano.append(('sovrascrivi', data, etichetta, campi))
+            piano.append(('sovrascrivi' if risposta == 'si' else 'salta', data, campi))
         else:
-            piano.append(('nuova', data, etichetta, campi))
+            piano.append(('nuova', data, campi))
 
-    for azione, data, etichetta, campi in piano:
+    for azione, data, campi in piano:
         if azione == 'salta':
             esito['saltate'] += 1
             continue
         if azione == 'nuova':
-            if riutilizza is None:
-                LeenoGiornale.nuovo_giorno()
-            _, righe_data = _righe_giorni(oSheet)
-            riga = righe_data[-1]
-            riutilizza = None
-            oSheet.getCellByPosition(0, riga).String = etichetta
+            riga = LeenoGiornale.nuovo_giorno(data, oDoc)
             esito['importate'] += 1
+            if ultima_registrata and data < ultima_registrata:
+                esito['retrodatate'] += 1
         else:
-            _, righe_data = _righe_giorni(oSheet)
-            riga = next(i for i in righe_data
-                        if str(oSheet.getCellByPosition(0, i).String) == etichetta)
+            riga = date_presenti()[data]
             esito['sovrascritte'] += 1
         _scrivi_campi(oSheet, riga, campi, esito['mancanti'])
         cartella = foto_per_giorno.get(data)
@@ -413,6 +388,9 @@ def MENU_importa_appunti():
     testo = (f"Giornate aggiunte: {esito['importate']}\n"
              f"Giornate sovrascritte: {esito['sovrascritte']}\n"
              f"Giornate saltate: {esito['saltate']}")
+    if esito['retrodatate']:
+        testo += (f"\n\nAttenzione: {esito['retrodatate']} giornate inserite prima di "
+                  "giornate già registrate. Verificare le firme già apposte.")
     if cartelle:
         testo += f"\n\nFoto estratte in: FOTO/ (accanto al documento)"
     if esito['mancanti']:

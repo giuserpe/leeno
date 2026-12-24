@@ -2052,11 +2052,11 @@ def loVersion():
 
 ########################################################################
 
+@LeenoUtils.preserva_posizione(step=0)
 def Menu_adattaAltezzaRiga():
     LeenoSheetUtils.adattaAltezzaRiga()
 
 ########################################################################
-LeenoUtils.preserva_posizione(step=0)
 def MENU_voce_breve():
     oDoc = LeenoUtils.getDocument()
     if not oDoc:

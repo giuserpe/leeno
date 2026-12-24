@@ -1072,6 +1072,10 @@ def preserva_posizione(step=0):
             active_sheet = controller.getActiveSheet()
 
             # Memorizza
+            # memorizza_posizione() non salva selezioni multiple o di oggetti:
+            # si azzera prima, per non ripristinare una posizione vecchia
+            precedente = LeenoGlobals.getGlobalVar('ultima_posizione')
+            LeenoGlobals.setGlobalVar('ultima_posizione', None)
             memorizza_posizione(step=0) # Salviamo la posizione iniziale "vera"
             
             # Salviamo una copia locale della posizione iniziale per non essere 
@@ -1079,6 +1083,8 @@ def preserva_posizione(step=0):
             initial_pos = LeenoGlobals.getGlobalVar('ultima_posizione')
             if initial_pos:
                 initial_pos = dict(initial_pos)
+            else:
+                LeenoGlobals.setGlobalVar('ultima_posizione', precedente)
 
             try:
                 result = func(*args, **kwargs)
@@ -1101,12 +1107,6 @@ def preserva_posizione(step=0):
                                 initial_pos['col'], initial_pos['row'],
                                 initial_pos['end_col'], initial_pos['end_row'])
                             controller.select(cell_range)
-                    except Exception:
-                        pass
-                else:
-                    try:
-                        cell = active_sheet.getCellByPosition(0, 0)
-                        controller.select(cell)
                     except Exception:
                         pass
         return wrapper

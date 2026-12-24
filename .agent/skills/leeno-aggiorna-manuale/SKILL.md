@@ -47,9 +47,10 @@ Leggi `documentazione/TRACKING_MANUALE.md` e individua l'ultimo hash o la versio
 
 ### Fase 2: Novità da documentare
 1. Elenca le modifiche successive all'ultima voce di tracking: `git log --format='%h %ad %s' --date=short <hash>..HEAD -- <percorsi sorgente>` e, per la PWA, `git diff <hash> HEAD -- tools/appunti-cantiere`.
-2. Escludi ciò che è già nel tracking e ciò che non cambia il comportamento visibile all'utente (refactoring, licenze, formattazione).
-3. Per ogni novità verifica menù, scorciatoie ed etichette nelle sorgenti della tabella.
-4. Se non è chiaro su quale commit o funzione lavorare, chiedi all'utente.
+2. L'ultima voce di tracking non garantisce che il resto sia documentato: scorri anche i commit `feat` e `fix` delle due settimane precedenti e cercane hash ed effetto nel tracking e nel manuale.
+3. Escludi ciò che è già nel tracking e ciò che non cambia il comportamento visibile all'utente (refactoring, licenze, formattazione).
+4. Per ogni novità verifica menù, scorciatoie ed etichette nelle sorgenti della tabella.
+5. Se non è chiaro su quale commit o funzione lavorare, chiedi all'utente.
 
 ### Fase 3: Modifica del Manuale (FODT)
 1. **Niente editor massivi né script complessi.** Usa la mappa per trovare il punto e ispeziona il contesto XML.
@@ -72,9 +73,9 @@ Leggi `documentazione/TRACKING_MANUALE.md` e individua l'ultimo hash o la versio
 ### Fase 4: Immagini e screenshot (all'occorrenza)
 Un'immagine si inserisce quando il testo da solo non basta: dialogo nuovo o modificato, schermata o barra degli strumenti nuova, area del foglio con un aspetto da riconoscere a colpo d'occhio, procedura in più passaggi su finestre diverse. Non serve per comandi semplici, scorciatoie e voci di menù (bastano percorso e tasti). Nessuna icona accanto ai nomi dei comandi.
 
-1. **Decidi per ogni novità** se serve un'immagine. Se la novità cambia un dialogo o una schermata già illustrati, l'immagine esistente va **sostituita**: cerca nel FODT il titolo o il rimando `(Figura N)` della sezione, altrimenti il manuale mostra una finestra che non esiste più.
+1. **Decidi per ogni novità** se serve un'immagine. Prima di chiederne una, guarda nel PDF la figura esistente: può essere già aggiornata. Se la novità cambia un dialogo o una schermata già illustrati, l'immagine esistente va **sostituita**: cerca nel FODT il titolo o il rimando `(Figura N)` della sezione, altrimenti il manuale mostra una finestra che non esiste più.
 2. **Origine dell'immagine**:
-   - *Brogliaccio*: rigenera con `python3 scripts/genera_screenshot_brogliaccio.py <cartella>` (richiede Playwright, Pillow, `pdftoppm`) e sostituisci i tre PNG del capitolo (frame `BrogliaccioPrincipale`, `BrogliaccioGiornata`, `BrogliaccioStampa`). Schermate da telefono larghe 5 cm, stampa 12 cm, didascalie con stile `PBrogCap`.
+   - *Brogliaccio*: rigenera con `python3 scripts/genera_screenshot_brogliaccio.py <cartella>` (richiede Playwright, Pillow, `pdftoppm`) e sostituisci i tre PNG del capitolo (frame `BrogliaccioPrincipale`, `BrogliaccioGiornata`, `BrogliaccioStampa`; il base64 è su più righe, quindi serve `re.S`, e `svg:height` va ricalcolata). Schermate da telefono larghe 5 cm, stampa 12 cm, didascalie con stile `PBrogCap`.
    - *Dialoghi, menù e fogli di LeenO*: non si generano in modo affidabile in headless. Usa gli screenshot forniti dall'utente (allegati in chat o in una cartella indicata). Se servono e mancano, elenca all'utente quali (dialogo o foglio, stato, dati fittizi da usare) e attendi: niente segnaposto nel FODT, niente immagini ricostruite a mano, e l'aggiornamento non si dichiara concluso finché le immagini richieste non sono inserite o l'utente non rinuncia.
 3. **Screenshot ricevuti dall'utente come input**: aprili con `view` e confronta etichette, titoli e campi con `.xdl`, `.properties` e `Addons.xcu`. Il testo del manuale segue le sorgenti; se lo screenshot differisce, segnalalo (immagine obsoleta o sorgente non ancora distribuita) prima di inserirlo.
 4. **Requisiti dell'immagine**: PNG, dati fittizi, nessun dato personale o reale (nomi, committenti, cantieri, importi), ritaglio sull'area utile, tema chiaro. Larghezza coerente con le figure vicine, al massimo 16,8 cm (pagina intera); altezza proporzionale all'originale.
@@ -95,7 +96,7 @@ Ad **ogni** aggiornamento aggiorna la tabella "Stato di revisione" all'inizio de
 Rigenera sempre: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/genera_mappa.py`.
 
 ### Fase 7bis: Indice generale
-Dopo ogni modifica al manuale rigenera sempre i numeri di pagina dell'indice, **prima** del PDF: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/aggiorna_indice.py`. Lo script fa aggiornare l'indice a LibreOffice su una copia temporanea e riporta nel FODT originale solo i numeri di pagina, voce per voce, senza riscrivere il resto del file. Se sono stati aggiunti o rinominati titoli si ferma e chiede di aggiornare l'indice da LibreOffice (Strumenti > Aggiorna > Tutti gli indici).
+Dopo ogni modifica al manuale rigenera sempre i numeri di pagina dell'indice, **prima** del PDF: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/aggiorna_indice.py`. Lo script fa aggiornare l'indice a LibreOffice su una copia temporanea e riporta nel FODT originale solo i numeri di pagina, voce per voce, senza riscrivere il resto del file. Per un titolo nuovo, prima copia nel FODT la voce d'indice adiacente cambiando bookmark e testo, poi esegui lo script: se si ferma, aggiorna gli indici da LibreOffice (Strumenti > Aggiorna > Tutti gli indici) e riporta a mano le voci nuove.
 
 ### Fase 8: PDF
 Genera sempre il PDF: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/genera_pdf.py` (LibreOffice headless, da `documentazione/MANUALE_LeenO.fodt` a `src/Ultimus.oxt/MANUALE_LeenO.pdf`).
@@ -104,9 +105,9 @@ Genera sempre il PDF: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/gene
 - La dimensione dipende dalla versione di LibreOffice (osservato 2,0 MB contro 1,8 MB): segnalala all'utente se cambia sensibilmente.
 
 ### Fase 9: Consegna
-1. **Commit** su `dev`: tipo `docs`, scope `docs`, solo intestazione (max 72 caratteri, italiano, imperativo, senza punto finale); corpo solo se indispensabile e di una riga. Aggiungi le righe di attribuzione richieste dall'ambiente.
-2. **Push**: un solo tentativo. Un errore 403 indica permessi mancanti (app GitHub non installata o non collegata): non ripeterlo, riporta la causa.
+1. **Allinea**: `git fetch origin dev`. Se ci sono nuovi commit, aggiorna il branch, documenta ciò che cambia per l'utente e rigenera indice e PDF.
+2. **Commit e push solo se richiesti** (vedi `AGENTS.md`); altrimenti proponi il messaggio. Tipo e scope `docs`, solo intestazione (max 72 caratteri, italiano, imperativo, senza punto finale). Un solo tentativo di push: un errore 403 indica permessi mancanti.
 3. **Zip, sempre**, anche se il push riesce: tutti i file toccati con le cartelle del repository (`documentazione/MANUALE_LeenO.fodt`, `documentazione/TRACKING_MANUALE.md`, `src/Ultimus.oxt/MANUALE_LeenO.pdf`, `.agent/skills/leeno-aggiorna-manuale/MAPPA_SEZIONI.md`, più gli script nuovi o modificati). Verifica il contenuto con `unzip -l`.
 
 ### Fase 10: Conclusione
-Comunica l'esito mostrando il testo inserito e conferma: tracking, stato di revisione, mappa, immagini inserite o sostituite (e quelle ancora richieste all'utente), PDF (con eventuali anomalie di dimensione), esito del push e zip consegnato.
+Comunica l'esito mostrando il testo inserito e conferma: tracking, stato di revisione, mappa, immagini inserite o sostituite (e quelle ancora richieste all'utente), PDF (con eventuali anomalie di dimensione), eventuale push e zip consegnato.

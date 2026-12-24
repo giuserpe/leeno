@@ -2,7 +2,7 @@
 /* Brogliaccio per LeenO: logica pura (schema JSON v1), senza DOM. */
 (function (root) {
   'use strict';
-  var VERSIONE = '0.8.5';
+  var VERSIONE = '0.8.6';
   var AVVISO = 'Brogliaccio da consolidare in LeenO. Non costituisce registro ufficiale.';
   // chiave JSON, etichetta a video: stesso ordine del foglio GIORNALE
   var CAMPI = [
@@ -74,7 +74,23 @@
     return res;
   }
 
+  // Inclinazione del telefono dall'accelerometro (devicemotion), con la convenzione di screen.orientation.angle:
+  // 0 verticale, 90 ruotato in senso antiorario, 180 capovolto, 270 ruotato in senso orario. null se il telefono e' quasi in piano.
+  function angoloDispositivo(x, y) {
+    if (typeof x !== 'number' || typeof y !== 'number' || Math.max(Math.abs(x), Math.abs(y)) < 5) return null;
+    if (Math.abs(x) > Math.abs(y)) return x > 0 ? 90 : 270;
+    return y > 0 ? 0 : 180;
+  }
+  // Gradi (in senso orario) da applicare allo scatto: prima si allinea la foto all'anteprima, se il browser l'ha restituita
+  // coricata; poi si compensa la differenza tra lo schermo (bloccato o no) e l'inclinazione reale del telefono.
+  function rotazioneScatto(foto, anteprima, angoloSchermo, angoloReale) {
+    var coricata = (foto.w > foto.h) !== (anteprima.w > anteprima.h);
+    var inclinazione = angoloReale === null ? 0 : angoloSchermo - angoloReale;
+    return ((coricata ? 90 : 0) + inclinazione + 360) % 360;
+  }
+
   root.Core = { VERSIONE: VERSIONE, AVVISO: AVVISO, CAMPI: CAMPI, METEO: METEO,
-    oggiISO: oggiISO, dataValida: dataValida, buildExport: buildExport, parseImport: parseImport };
+    oggiISO: oggiISO, dataValida: dataValida, buildExport: buildExport, parseImport: parseImport,
+    angoloDispositivo: angoloDispositivo, rotazioneScatto: rotazioneScatto };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

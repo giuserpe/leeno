@@ -961,6 +961,13 @@
   // Fotocamera integrata: su Android il selettore di sistema chiede "Foto o File" e ignora capture.
   // Con getUserMedia si apre direttamente l'anteprima; il selettore resta solo come ripiego.
   var streamCamera = null, zoomHw = null, zoomVal = 1;
+  // Inclinazione reale del telefono mentre la fotocamera e' aperta: con la rotazione automatica bloccata lo schermo non la segnala.
+  var angoloReale = null;
+  function leggiInclinazione(ev) {
+    var g = ev.accelerationIncludingGravity;
+    var a = g ? C.angoloDispositivo(g.x, g.y) : null;
+    if (a !== null) angoloReale = a;   // in piano resta l'ultima posizione leggibile
+  }
   // Fonte delle foto (fotocamera integrata o galleria): si sceglie una volta e vale per tutta la sessione d'uso,
   // cosi' "Aggiungi foto" non chiede ogni volta tra Foto e File. sessionStorage: si azzera alla chiusura dell'app.
   var FONTE_KEY = 'appunti-cantiere-fonte-foto';
@@ -1003,6 +1010,7 @@
     v.srcObject = null; v.style.transform = '';
     zoomHw = null; zoomVal = 1;
     document.getElementById('camera').hidden = true;
+    window.removeEventListener('devicemotion', leggiInclinazione);
   }
   // Obiettivi: il browser espone lo zoom ottico solo dell'obiettivo principale (da 1x). Gli altri obiettivi posteriori (per esempio
   // l'ultragrandangolo 0,6x) compaiono, se il sistema li rende visibili alle app, come fotocamere separate: il pulsante Obiettivo le alterna
@@ -1067,6 +1075,8 @@
   function apriFotocamera() {
     var selettore = document.getElementById('file-foto');
     if (!cameraOk || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { selettore.click(); return; }
+    angoloReale = null;
+    window.addEventListener('devicemotion', leggiInclinazione);
     var salvata = null;
     try { salvata = localStorage.getItem(LENTE_KEY); } catch (e) { /* senza memoria locale si usa l'obiettivo predefinito */ }
     apriLente(null)
@@ -1120,23 +1130,33 @@
       function fine(ev) { delete punti[ev.pointerId]; d0 = 0; }
       vista.addEventListener('pointerup', fine); vista.addEventListener('pointercancel', fine);
     })();
-    // Ritaglio centrale per lo zoom digitale (con zoom di sensore il fotogramma e' gia' ingrandito).
-    function ritagliaCentro(src, w, h, z) {
+    // Ritaglio centrale per lo zoom digitale (con zoom di sensore il fotogramma e' gia' ingrandito) e rotazione in senso orario.
+    function ritagliaRuota(src, w, h, z, gradi) {
       var c = document.createElement('canvas'), sw = w / z, sh = h / z;
-      c.width = Math.round(sw); c.height = Math.round(sh);
-      c.getContext('2d').drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      var cw = Math.round(sw), ch = Math.round(sh), scambia = gradi === 90 || gradi === 270;
+      c.width = scambia ? ch : cw; c.height = scambia ? cw : ch;
+      var ctx = c.getContext('2d');
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate(gradi * Math.PI / 180);
+      ctx.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, -cw / 2, -ch / 2, cw, ch);
       return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.92); });
     }
     // Scatto a piena risoluzione con ImageCapture.takePhoto(): usa la catena di acquisizione delle foto del telefono
     // (esposizione e messa a fuoco automatiche) invece di copiare un fotogramma dell'anteprima.
     function acquisisciScatto(v) {
       var traccia = streamCamera && streamCamera.getVideoTracks()[0];
-      var dalFotogramma = function () { return ritagliaCentro(v, v.videoWidth, v.videoHeight, zoomHw ? 1 : zoomVal); };
+      var anteprima = { w: v.videoWidth, h: v.videoHeight };
+      var schermo = (screen.orientation && screen.orientation.angle) || 0, reale = angoloReale;
+      var zoomDigitale = zoomHw || zoomVal < 1.001 ? 1 : zoomVal;
+      var dalFotogramma = function () {
+        return ritagliaRuota(v, anteprima.w, anteprima.h, zoomDigitale, C.rotazioneScatto(anteprima, anteprima, schermo, reale));
+      };
       if (!traccia || typeof ImageCapture === 'undefined') return dalFotogramma();
       return new ImageCapture(traccia).takePhoto().then(function (b) {
-        if (zoomHw || zoomVal < 1.001) return b;
         return createImageBitmap(b, { imageOrientation: 'from-image' }).then(function (bm) {
-          return ritagliaCentro(bm, bm.width, bm.height, zoomVal).then(function (r) { if (bm.close) bm.close(); return r; });
+          var gradi = C.rotazioneScatto({ w: bm.width, h: bm.height }, anteprima, schermo, reale);
+          var fine = gradi === 0 && zoomDigitale === 1 ? Promise.resolve(b) : ritagliaRuota(bm, bm.width, bm.height, zoomDigitale, gradi);
+          return fine.then(function (r) { if (bm.close) bm.close(); return r; });
         });
       }).catch(function () { return dalFotogramma(); });
     }

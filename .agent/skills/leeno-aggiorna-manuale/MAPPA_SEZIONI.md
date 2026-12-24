@@ -9,117 +9,118 @@ Usare questa mappa per individuare rapidamente il punto di inserimento.
 
 Formato: `L<riga> | Lv<livello> | <titolo> | bookmark: <nome>`
 
-- L9114 | Lv1 | PREMESSE | bookmark: `__RefHeading___Toc12589_579480652`
-    - L9117 | Lv3 | Note legali - Licenza per il Software e la Documentazione Libera GNU | bookmark: `__RefHeading__17771_1192499583`
-    - L9361 | Lv3 | Scarico di Responsabilità e Avvertenze | bookmark: `__RefHeading__7407_1364689504`
-    - L9544 | Lv3 | Contatti | bookmark: `__RefHeading__17773_1192499583`
-    - L9549 | Lv3 | L staff | bookmark: `__RefHeading___Toc13013_579480652`
-    - L9562 | Lv3 | Crediti e ringraziamenti | bookmark: `__RefHeading__7409_1364689504`
-    - L9579 | Lv3 | Introduzione | bookmark: `__RefHeading__7411_1364689504`
-    - L9691 | Lv3 | Glossario e Convenzioni | bookmark: `__RefHeading__7413_1364689504`
-- L10480 | Lv1 | COSA È LeenO | bookmark: `__RefHeading__20673_1854915992`
-    - L10483 | Lv3 | Presentazione | bookmark: `__RefHeading__20675_1854915992`
-    - L10492 | Lv3 | Per cosa starebbe “LeenO”? | bookmark: `__RefHeading___Toc16486_1943282150`
-    - L10505 | Lv3 | Il Computo su formato OpenDocumentFile (ODF) | bookmark: `__RefHeading__16247_539796941`
-    - L10508 | Lv3 | A chi è destinato | bookmark: `__RefHeading__7419_1364689504`
-    - L10513 | Lv3 | Caratteristiche | bookmark: `__RefHeading__20679_1854915992`
-    - L10591 | Lv3 | Requisiti | bookmark: `__RefHeading__20681_1854915992`
-    - L10634 | Lv3 | Avvertenze | bookmark: `__RefHeading___Toc17096_618147405`
-- L10737 | Lv1 | INSTALLAZIONE E AGGIORNAMENTO | bookmark: `__RefHeading__7427_1364689504`
-    - L10740 | Lv3 | Installazione | bookmark: `__RefHeading__7429_1364689504`
-    - L10867 | Lv3 | Aggiornamento di LeenO.oxt | bookmark: `aggiornamento`
-    - L11082 | Lv3 | Se qualcosa va storto | bookmark: `__RefHeading__20689_1854915992`
-    - L11180 | Lv3 | Tenere un archivio delle estensioni | bookmark: `__RefHeading__20691_1854915992`
-    - L11529 | Lv3 | La gestione delle versioni (vecchi lavori e software aggiornato) | bookmark: `__RefHeading__7431_1364689504`
-- L11668 | Lv1 | ZOOM, VISTE E VISIBILITÀ | bookmark: `__RefHeading__20963_246142066`
-    - L11672 | Lv3 | Zoom | bookmark: `__RefHeading__20965_246142066`
-    - L11718 | Lv3 | Viste | bookmark: `__RefHeading__20967_246142066`
-    - L14268 | Lv3 | Vista in struttura | bookmark: `__RefHeading__7439_1364689504`
-    - L14288 | Lv3 | Visualizza&gt;Schermo intero | bookmark: `__RefHeading__10176_1704602542`
-- L14360 | Lv1 | FILTRI, RICERCHE ED ALTRO | bookmark: `__RefHeading__20969_246142066`
-    - L14366 | Lv3 | Filtra Codice della voce corrente | bookmark: `__RefHeading__20971_246142066`
-    - L14394 | Lv3 | Filtra descrizione corrente | bookmark: `__RefHeading___Toc17427_10608698371`
-    - L14396 | Lv3 | Inserimento di link a documenti esterni, indirizzi web o e-mail | bookmark: `__RefHeading___Toc18019_696203312`
-    - L20821 | Lv3 | Trova voce in Elenco Prezzi/Analisi | bookmark: `__RefHeading__20973_246142066`
-    - L20824 | Lv3 | Evidenzia voci in Elenco Prezzi | bookmark: `__RefHeading__evidenzia_voci_elenco_prezzi`
-    - L20826 | Lv3 | Il comando taglia (Ctrl+X) | bookmark: `__RefHeading__20973_2461420662`
-    - L20828 | Lv3 | Misure e pesi | bookmark: `__RefHeading__20973_24614206621`
-- L21310 | Lv1 | ORGANIZZAZIONE DEL FILE DI LAVORO | bookmark: `__RefHeading__20975_246142066`
-    - L22398 | Lv3 | Le tabelle principali | bookmark: `__RefHeading___Toc18526_16200932582`
-    - L22704 | Lv3 | Stili e colori | bookmark: `stili e colori`
-      - L22794 | Lv4 | Stili di Cella | bookmark: `__RefHeading__55542_517197219`
-      - L22806 | Lv4 | Stili di Pagina | bookmark: `__RefHeading__7493_1364689504`
-    - L22808 | Lv3 | Anagrafica Generale | bookmark: `__RefHeading___Toc15584_1866005348`
-    - L22812 | Lv3 | Impostazioni di Configurazione | bookmark: `__RefHeading___Toc15584_18660053481`
-- L23365 | Lv1 | L’ESECUZIONE DEI COMANDI | bookmark: `__RefHeading___Toc17873_1786373728`
-    - L25537 | Lv3 | Menù Principale | bookmark: `__RefHeading___Toc17057_992325285`
-    - L25541 | Lv3 | Menù a tendina | bookmark: `__RefHeading__20977_246142066`
-    - L25544 | Lv3 | Toolbar (icone) | bookmark: `__RefHeading__20977_2461420661`
-    - L25560 | Lv3 | Scorciatoie di tastiera | bookmark: `__RefHeading__7445_1364689504`
-- L25565 | Lv1 | L&apos;ELENCO PREZZI | bookmark: `__RefHeading__14651_1613112675`
-    - L25568 | Lv3 | Inserire un nuovo prezzo | bookmark: `__RefHeading__7465_1364689504`
-      - L25585 | Lv4 | Inserire voci da file già predisposti | bookmark: `__RefHeading___Toc18796_1990409921`
-      - L25601 | Lv4 | Importazione da altri formati | bookmark: `__RefHeading___Toc18798_1990409921`
-      - L25709 | Lv4 | Codici doppi in Elenco prezzi | bookmark: `__RefHeading___Toc18942_1990409921`
-    - L25798 | Lv3 | Sommari e Quadri di raffronto | bookmark: `__RefHeading__14655_1613112675`
-    - L28669 | Lv3 | Prefisso a Codice Articolo | bookmark: `__RefHeading__17443_11924995831`
-    - L28671 | Lv3 | Genera base Concordamento | bookmark: `__RefHeading___Genera_base_concordamento`
-    - L28673 | Lv3 | Richiesta Offerta Prezzi (Lista delle Lavorazioni e delle Forniture) | bookmark: `__RefHeading__17443_1192499583`
-    - L28676 | Lv3 | Trascrizione delle cifre in lettere | bookmark: `__RefHeading__17445_1192499583`
-    - L28769 | Lv3 | Aggiornamento dell&apos;Elenco Prezzi | bookmark: `__RefHeading__14659_1613112675`
-- L28775 | Lv1 | L&apos;ANALISI DI PREZZO | bookmark: `__RefHeading__14661_1613112675`
-    - L28778 | Lv3 | Creare una voce di Analisi di Prezzo | bookmark: `__RefHeading__7469_1364689504`
-    - L30084 | Lv3 | Rinumerazione selettiva delle schede di Analisi di Prezzo | bookmark: `__RefHeading___rinumerazione_selettiva_analisi`
-- L30088 | Lv1 | IL COMPUTO METRICO E LA VARIANTE | bookmark: `__RefHeading___Toc16811_1072714345`
-    - L30182 | Lv3 | Nuovo computo | bookmark: `__RefHeading__14637_1613112675`
-      - L31923 | Lv4 | Inserire una nuova voce di computo | bookmark: `__RefHeading___Toc15565_3159759860`
-      - L31929 | Lv4 | Spostare una voce di computo | bookmark: `sposta`
-      - L31931 | Lv4 | Vedi voce precedente | bookmark: `__RefHeading___Toc11015_4274954234`
-      - L33200 | Lv4 | Elimina voce | bookmark: `__RefHeading__15972_19491889571`
-      - L33346 | Lv4 | Azzeramento della quantità di una voce | bookmark: `__RefHeading___Toc18649_277457152`
-      - L33363 | Lv4 | Inserisci parziale | bookmark: `__RefHeading___Toc18651_277457152`
-    - L33366 | Lv3 | Viste COMPUTO e VARIANTE | bookmark: `__RefHeading__14641_1613112675`
-      - L33894 | Lv4 | Vista | bookmark: `__RefHeading___Toc34018_3095985442`
-      - L33896 | Lv4 | Visualizza | bookmark: `__RefHeading___Toc33635_30959854421`
-      - L33899 | Lv4 | Caratteri Descrizione | bookmark: `__RefHeading___Toc33635_309598544211`
-      - L33902 | Lv4 | Trova voci ricorrenti | bookmark: `__RefHeading___Toc33635_3095985442111`
-      - L33904 | Lv4 | Somma per Colore nella Colonna | bookmark: `__RefHeading___Toc11387_3263472496`
-      - L33907 | Lv4 | Riepilogo quantitativo | bookmark: `__RefHeading___Riepilogo_quantitativo`
-      - L33910 | Lv4 | Inserisci somme LAVORI e SICUREZZA | bookmark: `__RefHeading___Inserisci_somme_LAVORI_e_SICUREZZA`
-      - L33915 | Lv4 | Riepilogo importi | bookmark: `__RefHeading___Riepilogo_importi`
-      - L33918 | Lv4 | Inserisci Riferimento Esterno | bookmark: `__RefHeading___Inserisci_riferimento_esterno`
-      - L33921 | Lv4 | Adeguamento Prezzi | bookmark: `__RefHeading___Adeguamento_Prezzi`
-      - L33926 | Lv4 | Ripristina colori | bookmark: `__RefHeading___Ripristina_colori`
-      - L33929 | Lv4 | VARIANTE | bookmark: `__RefHeading___Toc12204_2625308554`
-      - L33931 | Lv4 | CONTABILITÀ | bookmark: `__RefHeading___Toc12206_2625308554`
-      - L33933 | Lv4 | SAL revisionale (Revisione Prezzi) | bookmark: `__RefHeading___SAL_revisionale`
-      - L33936 | Lv4 | Suddivisione in Categorie | bookmark: `__RefHeading___Toc16042_3389968414`
-      - L34798 | Lv4 | Riepilogo e/o firme in calce | bookmark: `__RefHeading___Toc18316_1283375541`
-      - L34803 | Lv4 | Documenti per richiesta di offerta | bookmark: `__RefHeading___Toc15567_3159759860`
-- L34827 | Lv1 | LA CONTABILITÀ | bookmark: `__RefHeading__7499_1364689504`
-    - L37351 | Lv3 | Gestione delle Voci Della Sicurezza | bookmark: `__RefHeading___Toc21969_3615506971`
-    - L37353 | Lv3 | Trasferimento dati al foglio CONTABILITA | bookmark: `__RefHeading___trasferimento_onfly_contab`
-    - L37357 | Lv3 | Generazione Atti Contabili | bookmark: `__RefHeading___Toc21670_4184712957`
-    - L38059 | Lv3 | Generazione dello Stato Finale | bookmark: `__RefHeading__generazione_stato_finale`
-    - L38064 | Lv3 | Annullamento Atti Contabili | bookmark: `__RefHeading___Annullamento_Atti_Contabili`
-    - L38074 | Lv3 | Correzione di un SAL registrato | bookmark: `__RefHeading___Correzione_SAL_Registrato`
-- L38092 | Lv1 | COPERTINE E DOCUMENTI DI GESTIONE | bookmark: `__RefHeading__7499_13646895041`
-- L38832 | Lv1 | MANIPOLAZIONI FINALI E STAMPA | bookmark: `stampa`
-    - L38835 | Lv3 | Premesse | bookmark: `__RefHeading__9717_467177799`
-    - L39180 | Lv3 | Stampa ed esportazione in formato PDF | bookmark: `__RefHeading___Toc30794_423558766`
-    - L39193 | Lv3 | I metodo: Impostazioni di stampa ed esportazione in PDF | bookmark: `__RefHeading___Toc30798_423558766`
-    - L40773 | Lv3 | II metodo: Anteprima di stampa | bookmark: `__RefHeading___Toc30800_423558766`
-- L40980 | Lv1 | TRASFERIRE I DATI TRA FILE | bookmark: `__RefHeading__46795_246142066`
-    - L40984 | Lv3 | Invia Voce al DP | bookmark: `__RefHeading__7511_136468950411`
-    - L41017 | Lv3 | Accodare più file di Computo | bookmark: `__RefHeading__7511_13646895041`
-    - L41766 | Lv3 | Adeguamento di un vecchio file | bookmark: `__RefHeading__9332_758364849`
-    - L41898 | Lv3 | Esporta selezione in formato Markdown | bookmark: `__RefHeading__esporta_selezione_markdown`
-- L41903 | Lv1 | BROGLIACCIO: L&apos;AGENDA DI CANTIERE SUL TELEFONO | bookmark: `__RefHeading__brogliaccio`
-    - L41908 | Lv3 | Avvio e uso sul telefono | bookmark: `__RefHeading__brogliaccio_uso`
-    - L42001 | Lv3 | Cantieri | bookmark: `__RefHeading__brogliaccio_cantieri`
-    - L44711 | Lv3 | Compilare una giornata | bookmark: `__RefHeading__brogliaccio_giornata`
-    - L46498 | Lv3 | Esportare per LeenO | bookmark: `__RefHeading__brogliaccio_esporta`
-    - L46503 | Lv3 | Stampa o PDF | bookmark: `__RefHeading__brogliaccio_pdf`
-    - L47079 | Lv3 | Ripristinare da file | bookmark: `__RefHeading__brogliaccio_ripristina`
-    - L47085 | Lv3 | Importare l&apos;agenda in LeenO | bookmark: `__RefHeading__brogliaccio_import`
-- L47093 | Lv1 | CONCLUSIONI | bookmark: `__RefHeading__7541_1364689504`
+- L9126 | Lv1 | PREMESSE | bookmark: `__RefHeading___Toc12589_579480652`
+    - L9129 | Lv3 | Note legali - Licenza per il Software e la Documentazione Libera GNU | bookmark: `__RefHeading__17771_1192499583`
+    - L9373 | Lv3 | Scarico di Responsabilità e Avvertenze | bookmark: ` Scarico di Responsabilità`
+    - L9556 | Lv3 | Contatti | bookmark: `__RefHeading__17773_1192499583`
+    - L9561 | Lv3 | L staff | bookmark: `__RefHeading___Toc13013_579480652`
+    - L9574 | Lv3 | Crediti e ringraziamenti | bookmark: `__RefHeading__7409_1364689504`
+    - L9591 | Lv3 | Introduzione | bookmark: `__RefHeading__7411_1364689504`
+    - L9703 | Lv3 | Glossario e Convenzioni | bookmark: `__RefHeading__7413_1364689504`
+- L10492 | Lv1 | COSA È LeenO | bookmark: `__RefHeading__20673_1854915992`
+    - L10495 | Lv3 | Presentazione | bookmark: `__RefHeading__20675_1854915992`
+    - L10504 | Lv3 | Per cosa starebbe “LeenO”? | bookmark: `__RefHeading___Toc16486_1943282150`
+    - L10517 | Lv3 | Il Computo su formato OpenDocumentFile (ODF) | bookmark: `__RefHeading__16247_539796941`
+    - L10520 | Lv3 | A chi è destinato | bookmark: `__RefHeading__7419_1364689504`
+    - L10525 | Lv3 | Caratteristiche | bookmark: `__RefHeading__20679_1854915992`
+    - L10603 | Lv3 | Requisiti | bookmark: `__RefHeading__20681_1854915992`
+    - L10646 | Lv3 | Avvertenze | bookmark: `__RefHeading___Toc17096_618147405`
+- L10749 | Lv1 | INSTALLAZIONE E AGGIORNAMENTO | bookmark: `__RefHeading__7427_1364689504`
+    - L10752 | Lv3 | Installazione | bookmark: `__RefHeading__7429_1364689504`
+    - L10879 | Lv3 | Aggiornamento di LeenO.oxt | bookmark: `__RefHeading___Toc12779_2625308554`
+    - L11094 | Lv3 | Se qualcosa va storto | bookmark: `__RefHeading__20689_1854915992`
+    - L11192 | Lv3 | Tenere un archivio delle estensioni | bookmark: `__RefHeading__20691_1854915992`
+    - L11541 | Lv3 | La gestione delle versioni (vecchi lavori e software aggiornato) | bookmark: `__RefHeading__7431_1364689504`
+- L11680 | Lv1 | ZOOM, VISTE E VISIBILITÀ | bookmark: `__RefHeading__20963_246142066`
+    - L11684 | Lv3 | Zoom | bookmark: `__RefHeading__20965_246142066`
+    - L11730 | Lv3 | Viste | bookmark: `__RefHeading__20967_246142066`
+    - L14280 | Lv3 | Vista in struttura | bookmark: `__RefHeading__7439_1364689504`
+    - L14300 | Lv3 | Visualizza&gt;Schermo intero | bookmark: `__RefHeading__10176_1704602542`
+- L14372 | Lv1 | FILTRI, RICERCHE ED ALTRO | bookmark: `__RefHeading__20969_246142066`
+    - L14378 | Lv3 | Filtra Codice della voce corrente | bookmark: `__RefHeading__20971_246142066`
+    - L14406 | Lv3 | Filtra descrizione corrente | bookmark: `__RefHeading___Toc17427_10608698371`
+    - L14408 | Lv3 | Inserimento di link a documenti esterni, indirizzi web o e-mail | bookmark: `__RefHeading___Toc18019_696203312`
+    - L20833 | Lv3 | Trova voce in Elenco Prezzi/Analisi | bookmark: `__RefHeading__20973_246142066`
+    - L20836 | Lv3 | Evidenzia voci in Elenco Prezzi | bookmark: `__RefHeading__evidenzia_voci_elenco_prezzi`
+    - L20838 | Lv3 | Il comando taglia (Ctrl+X) | bookmark: `__RefHeading__20973_2461420662`
+    - L20840 | Lv3 | Misure e pesi | bookmark: `__RefHeading__20973_24614206621`
+- L21322 | Lv1 | ORGANIZZAZIONE DEL FILE DI LAVORO | bookmark: `__RefHeading__20975_246142066`
+    - L22410 | Lv3 | Le tabelle principali | bookmark: `__RefHeading___Toc18526_16200932582`
+    - L22716 | Lv3 | Stili e colori | bookmark: `__RefHeading__7489_1364689504`
+      - L22806 | Lv4 | Stili di Cella | bookmark: `__RefHeading__55542_517197219`
+      - L22818 | Lv4 | Stili di Pagina | bookmark: `__RefHeading__7493_1364689504`
+    - L22820 | Lv3 | Anagrafica Generale | bookmark: `__RefHeading___Toc15584_1866005348`
+    - L22824 | Lv3 | Impostazioni di Configurazione | bookmark: `__RefHeading___Toc15584_18660053481`
+- L23377 | Lv1 | L’ESECUZIONE DEI COMANDI | bookmark: `__RefHeading___Toc17873_1786373728`
+    - L25549 | Lv3 | Menù Principale | bookmark: `__RefHeading___Toc17057_992325285`
+    - L25553 | Lv3 | Menù a tendina | bookmark: `__RefHeading__20977_246142066`
+    - L25556 | Lv3 | Toolbar (icone) | bookmark: `__RefHeading__20977_2461420661`
+    - L25572 | Lv3 | Scorciatoie di tastiera | bookmark: `__RefHeading__7445_1364689504`
+- L25577 | Lv1 | L&apos;ELENCO PREZZI | bookmark: `__RefHeading__14651_1613112675`
+    - L25580 | Lv3 | Inserire un nuovo prezzo | bookmark: `__RefHeading__7465_1364689504`
+      - L25597 | Lv4 | Inserire voci da file già predisposti | bookmark: `__RefHeading___Toc18796_1990409921`
+      - L25613 | Lv4 | Importazione da altri formati | bookmark: `__RefHeading___Toc18798_1990409921`
+      - L25721 | Lv4 | Codici doppi in Elenco prezzi | bookmark: `__RefHeading___Toc18942_1990409921`
+    - L25810 | Lv3 | Sommari e Quadri di raffronto | bookmark: `__RefHeading__14655_1613112675`
+    - L28681 | Lv3 | Prefisso a Codice Articolo | bookmark: `__RefHeading__17443_11924995831`
+    - L28683 | Lv3 | Genera base Concordamento | bookmark: `__RefHeading___Genera_base_concordamento`
+    - L28685 | Lv3 | Richiesta Offerta Prezzi (Lista delle Lavorazioni e delle Forniture) | bookmark: `__RefHeading__17443_1192499583`
+    - L28688 | Lv3 | Trascrizione delle cifre in lettere | bookmark: `__RefHeading__17445_1192499583`
+    - L28781 | Lv3 | Aggiornamento dell&apos;Elenco Prezzi | bookmark: `__RefHeading__14659_1613112675`
+- L28787 | Lv1 | L&apos;ANALISI DI PREZZO | bookmark: `__RefHeading__14661_1613112675`
+    - L28790 | Lv3 | Creare una voce di Analisi di Prezzo | bookmark: `__RefHeading__7469_1364689504`
+    - L30096 | Lv3 | Rinumerazione selettiva delle schede di Analisi di Prezzo | bookmark: `__RefHeading___rinumerazione_selettiva_analisi`
+- L30100 | Lv1 | IL COMPUTO METRICO E LA VARIANTE | bookmark: `__RefHeading___Toc16811_1072714345`
+    - L30194 | Lv3 | Nuovo computo | bookmark: `__RefHeading__14637_1613112675`
+      - L31935 | Lv4 | Inserire una nuova voce di computo | bookmark: `__RefHeading___Toc15565_3159759860`
+      - L31941 | Lv4 | Spostare una voce di computo | bookmark: `__RefHeading___Toc18657_277457152`
+      - L31943 | Lv4 | Vedi voce precedente | bookmark: `__RefHeading___Toc11015_4274954234`
+      - L33212 | Lv4 | Elimina voce | bookmark: `__RefHeading__15972_19491889571`
+      - L33358 | Lv4 | Azzeramento della quantità di una voce | bookmark: `__RefHeading___Toc18649_277457152`
+      - L33375 | Lv4 | Inserisci parziale | bookmark: `__RefHeading___Toc18651_277457152`
+    - L33378 | Lv3 | Viste COMPUTO e VARIANTE | bookmark: `__RefHeading__14641_1613112675`
+      - L33906 | Lv4 | Vista | bookmark: `__RefHeading___Toc34018_3095985442`
+      - L33908 | Lv4 | Visualizza | bookmark: `__RefHeading___Toc33635_30959854421`
+      - L33911 | Lv4 | Caratteri Descrizione | bookmark: `__RefHeading___Toc33635_309598544211`
+      - L33914 | Lv4 | Trova voci ricorrenti | bookmark: `__RefHeading___Toc33635_3095985442111`
+      - L33916 | Lv4 | Somma per Colore nella Colonna | bookmark: `__RefHeading___Toc11387_3263472496`
+      - L33919 | Lv4 | Riepilogo quantitativo | bookmark: `__RefHeading___Riepilogo_quantitativo`
+      - L33922 | Lv4 | Inserisci somme LAVORI e SICUREZZA | bookmark: `__RefHeading___Inserisci_somme_LAVORI_e_SICUREZZA`
+      - L33927 | Lv4 | Riepilogo importi | bookmark: `__RefHeading___Riepilogo_importi`
+      - L33930 | Lv4 | Inserisci Riferimento Esterno | bookmark: `__RefHeading___Inserisci_riferimento_esterno`
+      - L33933 | Lv4 | Adeguamento Prezzi | bookmark: `__RefHeading___Adeguamento_Prezzi`
+      - L33938 | Lv4 | Ripristina colori | bookmark: `__RefHeading___Ripristina_colori`
+      - L33941 | Lv4 | VARIANTE | bookmark: `__RefHeading___Toc12204_2625308554`
+      - L33943 | Lv4 | CONTABILITÀ | bookmark: `__RefHeading___Toc12206_2625308554`
+      - L33945 | Lv4 | SAL revisionale (Revisione Prezzi) | bookmark: `__RefHeading___SAL_revisionale`
+      - L33948 | Lv4 | Suddivisione in Categorie | bookmark: `__RefHeading___Toc16042_3389968414`
+      - L34810 | Lv4 | Riepilogo e/o firme in calce | bookmark: `__RefHeading___Toc18316_1283375541`
+      - L34815 | Lv4 | Documenti per richiesta di offerta | bookmark: `__RefHeading___Toc15567_3159759860`
+- L34839 | Lv1 | LA CONTABILITÀ | bookmark: `__RefHeading__7499_1364689504`
+    - L37363 | Lv3 | Gestione delle Voci Della Sicurezza | bookmark: `__RefHeading___Toc21969_3615506971`
+    - L37365 | Lv3 | Trasferimento dati al foglio CONTABILITA | bookmark: `__RefHeading___trasferimento_onfly_contab`
+    - L37369 | Lv3 | Generazione Atti Contabili | bookmark: `__RefHeading___Toc21670_4184712957`
+    - L38073 | Lv3 | Generazione dello Stato Finale | bookmark: `__RefHeading__generazione_stato_finale`
+    - L38078 | Lv3 | Annullamento Atti Contabili | bookmark: `__RefHeading___Annullamento_Atti_Contabili`
+    - L38088 | Lv3 | Correzione di un SAL registrato | bookmark: `__RefHeading___Correzione_SAL_Registrato`
+- L38106 | Lv1 | COPERTINE E DOCUMENTI DI GESTIONE | bookmark: `__RefHeading__7499_13646895041`
+- L38846 | Lv1 | MANIPOLAZIONI FINALI E STAMPA | bookmark: `__RefHeading__55842_517197219`
+    - L38849 | Lv3 | Premesse | bookmark: `__RefHeading__9717_467177799`
+    - L39194 | Lv3 | Stampa ed esportazione in formato PDF | bookmark: `__RefHeading___Toc30794_423558766`
+    - L39207 | Lv3 | I metodo: Impostazioni di stampa ed esportazione in PDF | bookmark: `__RefHeading___Toc30798_423558766`
+    - L40790 | Lv3 | II metodo: Anteprima di stampa | bookmark: `__RefHeading___Toc30800_423558766`
+- L40997 | Lv1 | TRASFERIRE I DATI TRA FILE | bookmark: `__RefHeading__46795_246142066`
+    - L41001 | Lv3 | Invia Voce al DP | bookmark: `__RefHeading__7511_136468950411`
+    - L41034 | Lv3 | Accodare più file di Computo | bookmark: `__RefHeading__7511_13646895041`
+    - L41783 | Lv3 | Adeguamento di un vecchio file | bookmark: `__RefHeading__9332_758364849`
+    - L41915 | Lv3 | Esporta selezione in formato Markdown | bookmark: `__RefHeading__esporta_selezione_markdown`
+- L41920 | Lv1 | BROGLIACCIO: L&apos;AGENDA DI CANTIERE SUL TELEFONO | bookmark: `__RefHeading__brogliaccio`
+    - L41925 | Lv3 | Avvio e uso sul telefono | bookmark: `__RefHeading__brogliaccio_uso`
+    - L42018 | Lv3 | Cantieri | bookmark: `__RefHeading__brogliaccio_cantieri`
+    - L42026 | Lv3 | Compilare una giornata | bookmark: `__RefHeading__brogliaccio_giornata`
+    - L42037 | Lv3 | Esportare per LeenO | bookmark: `__RefHeading__brogliaccio_esporta`
+    - L42042 | Lv3 | Stampa o PDF | bookmark: `__RefHeading__brogliaccio_pdf`
+    - L42050 | Lv3 | Ripristinare da file | bookmark: `__RefHeading__brogliaccio_ripristina`
+    - L42056 | Lv3 | Importare l&apos;agenda in LeenO | bookmark: `__RefHeading__brogliaccio_import`
+    - L42062 | Lv3 | Nuove giornate ed esportazione in PDF del Giornale dei Lavori | bookmark: `__RefHeading__giornale_pdf`
+- L42068 | Lv1 | CONCLUSIONI | bookmark: `__RefHeading__7541_1364689504`

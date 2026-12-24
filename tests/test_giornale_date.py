@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'Ultimus.oxt', 'python', 'pythonpath'))
-_STUB = ('Dialogs', 'LeenoPagina', 'LeenoTimbro', 'LeenoUtils', 'SheetUtils', 'com', 'com.sun', 'com.sun.star', 'com.sun.star.awt', 'com.sun.star.beans', 'com.sun.star.lang', 'com.sun.star.table', 'com.sun.star.table.CellHoriJustify', 'com.sun.star.table.CellVertJustify2', 'pyleeno', 'uno', 'unohelper')
+_STUB = ('LeenoSettings', 'Dialogs', 'LeenoPagina', 'LeenoTimbro', 'LeenoUtils', 'SheetUtils', 'com', 'com.sun', 'com.sun.star', 'com.sun.star.awt', 'com.sun.star.beans', 'com.sun.star.lang', 'com.sun.star.table', 'com.sun.star.table.CellHoriJustify', 'com.sun.star.table.CellVertJustify2', 'pyleeno', 'uno', 'unohelper')
 
 
 def _carica_modulo():

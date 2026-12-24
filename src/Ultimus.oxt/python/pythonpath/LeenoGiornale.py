@@ -36,6 +36,7 @@ from com.sun.star.table.CellVertJustify2 import BOTTOM
 
 import Dialogs
 import LeenoPagina
+import LeenoSettings
 import LeenoTimbro
 import LeenoUtils
 import pyleeno as PL
@@ -277,11 +278,44 @@ def _salti_pagina(oSheet, oStile):
             h = altezza(r)
             if h > utile:
                 alte.append(data_da_etichetta(testi[a]))
-            usata = h if usata + h > utile else usata + h
+            if usata + h > utile:
+                # nuova pagina: le firme si portano dietro la riga precedente
+                if r == b and r > a:
+                    oSheet.Rows.getByIndex(r - 1).IsStartOfNewPage = True
+                    usata = altezza(r - 1) + h
+                else:
+                    usata = h
+            else:
+                usata += h
     return alte
 
 
-def prepara_stampa(nDoc, cartella, avvisi):
+def _testata_e_piede(nDoc, oStile, nomefile):
+    """
+    Intestazione e pie' di pagina della copia di stampa, scritti dal motore
+    comune: i giornali gia' compilati conservano nello stile quelli vecchi
+    (luogo fisso e firme a fondo pagina).
+    """
+    oStile.HeaderIsOn = True
+    oStile.FooterIsOn = True
+    testata = {'intSx': '', 'intCenter': '', 'intDx': 'Giornale dei Lavori',
+               'ppSx': 'realizzato con LeenO: ' + nomefile, 'ppCenter': '',
+               'ppDx': 'Pagina [PAGINA]/[PAGINE]'}
+    LeenoSettings.scrivi_testata_stile(
+        nDoc, oStile, testata, LeenoSettings.dimensione_testata('GIORNALE'), False)
+
+
+def _altezza_titolo(oSheet):
+    """La riga di intestazione deve contenere il logo per intero."""
+    riga = oSheet.Rows.getByIndex(0)
+    fondo = max((f.Position.Y + f.Size.Height for f in
+                 (oSheet.DrawPage.getByIndex(i) for i in range(oSheet.DrawPage.Count))
+                 if f.Position.Y < riga.Height), default=0)
+    if fondo + 100 > riga.Height:
+        riga.Height = fondo + 100
+
+
+def prepara_stampa(nDoc, cartella, avvisi, nomefile=''):
     """
     Prepara la copia di stampa del GIORNALE: tutte le giornate aperte, campi
     vuoti nascosti, miniature delle foto, firme in coda a ogni giornata.
@@ -289,6 +323,9 @@ def prepara_stampa(nDoc, cartella, avvisi):
     """
     oSheet = nDoc.Sheets.getByName('GIORNALE')
     LeenoPagina.imposta_a4(nDoc.StyleFamilies.getByName('PageStyles').getByName(oSheet.PageStyle))
+    _testata_e_piede(
+        nDoc, nDoc.StyleFamilies.getByName('PageStyles').getByName(oSheet.PageStyle), nomefile)
+    _altezza_titolo(oSheet)
     testi = testi_colonna_a(oSheet)
     tutto = oSheet.getCellRangeByPosition(0, 0, 0, len(testi) - 1)
     tutto.Rows.IsVisible = True
@@ -332,7 +369,8 @@ def esporta_pdf(oDoc, destinazione):
     avvisi = []
     SheetUtils.pdfExport(
         oDoc, [oDoc.Sheets.getByName('GIORNALE')], destinazione,
-        preparaCopia=lambda nDoc, stili: prepara_stampa(nDoc, cartella, avvisi))
+        preparaCopia=lambda nDoc, stili: prepara_stampa(
+            nDoc, cartella, avvisi, os.path.basename(uno.fileUrlToSystemPath(url)) if url else ''))
     return avvisi
 
 

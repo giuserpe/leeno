@@ -2,7 +2,7 @@
 /* Brogliaccio per LeenO: logica pura (schema JSON v1), senza DOM. */
 (function (root) {
   'use strict';
-  var VERSIONE = '0.8.6';
+  var VERSIONE = '0.9.0';
   var AVVISO = 'Brogliaccio da consolidare in LeenO. Non costituisce registro ufficiale.';
   // chiave JSON, etichetta a video: stesso ordine del foglio GIORNALE
   var CAMPI = [
@@ -19,7 +19,9 @@
     ['contestazioni', 'Contestazioni, sospensioni e riprese lavori'],
     ['varianti', 'Varianti disposte, modifiche e/o aggiunte prezzi'],
     ['infortuni', 'Evento infortunistico'],
-    ['osservazioni', 'Osservazioni, prescrizioni, avvertenze della D.L.']
+    ['osservazioni', 'Osservazioni, prescrizioni, avvertenze della D.L.'],
+    ['idrometriche', 'Osservazioni idrometriche'],
+    ['contraddittorio', 'Accertamenti in contraddittorio']
   ];
   var METEO = ['Sereno.', 'Poco nuvoloso.', 'Nuvoloso.', 'Pioggia leggera.', 'Pioggia',
     'Pioggia intensa.', 'Temporale.', 'Grandine.', 'Nevicata leggera.', 'Nevicata.',

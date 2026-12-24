@@ -93,7 +93,9 @@
             "contestazioni": { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Contestazioni, sospensioni e riprese lavori:" },
             "varianti":      { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Varianti disposte, modifiche e/o aggiunte prezzi:" },
             "infortuni":     { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Evento infortunistico:" },
-            "osservazioni":  { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Osservazioni, prescrizioni, avvertenze della D.L.:" }
+            "osservazioni":  { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Osservazioni, prescrizioni, avvertenze della D.L.:" },
+            "idrometriche":  { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Osservazioni idrometriche:" },
+            "contraddittorio": { "$ref": "#/$defs/testo", "x-leeno-etichetta": "Accertamenti in contraddittorio:" }
           }
         }
       }

@@ -36,6 +36,8 @@ ETICHETTE = {
     'varianti': 'Varianti disposte, modifiche e/o aggiunte prezzi:',
     'infortuni': 'Evento infortunistico:',
     'osservazioni': 'Osservazioni, prescrizioni, avvertenze della D.L.:',
+    'idrometriche': 'Osservazioni idrometriche:',
+    'contraddittorio': 'Accertamenti in contraddittorio:',
 }
 _CHIAVI_PER_ETICHETTA = {v: k for k, v in ETICHETTE.items()}
 

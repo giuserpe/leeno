@@ -343,6 +343,8 @@ $url_forum = home_url('/forums/');
                 <li>Varianti disposte, modifiche e/o aggiunte prezzi</li>
                 <li>Evento infortunistico</li>
                 <li>Osservazioni, prescrizioni, avvertenze della D.L.</li>
+                <li>Osservazioni idrometriche</li>
+                <li>Accertamenti in contraddittorio</li>
             </ul>
         </section>
 
@@ -351,6 +353,10 @@ $url_forum = home_url('/forums/');
             <p>I dati dell'agenda restano nella memoria del browser del telefono: non esiste alcun server e non serve
                 alcun account. Per questo conviene esportare spesso: se cancelli i dati del browser o cambi telefono,
                 ciò che non hai esportato va perso. Ciò che hai esportato lo recuperi con «Ripristina da file».</p>
+            <p>Con Firefox il browser chiede se consentire al sito di conservare i dati nella memoria permanente:
+                rispondendo di sì la memoria risulta protetta, cioè il browser non elimina i dati per liberare spazio.
+                La cancellazione dei dati di navigazione li rimuove comunque. Con Firefox il file esportato si salva sul
+                telefono e si condivide dall'app dei file.</p>
             <p>Brogliaccio non è un registro ufficiale. Raccoglie annotazioni da consolidare nel Giornale dei Lavori di
                 LeenO, che resta il documento di riferimento.</p>
             <p>Il campo Evento infortunistico può contenere dati sulla salute di una persona identificabile: prima di

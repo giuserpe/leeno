@@ -9127,7 +9127,7 @@
       <text:p text:style-name="P44">Dicembre 2026</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="Table5.A2" office:value-type="string">
-      <text:p text:style-name="P41">Brogliaccio 0.9.0: nella scheda della giornata i campi Osservazioni idrometriche e Accertamenti in contraddittorio, come nel modello del Giornale dei Lavori.</text:p>
+      <text:p text:style-name="P41">Brogliaccio 0.9.0: nella scheda della giornata i campi Osservazioni idrometriche e Accertamenti in contraddittorio, come nel modello del Giornale dei Lavori; nota sulla memoria protetta con Firefox.</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="Table5.D2" office:value-type="string">
       <text:p text:style-name="P42"/>
@@ -42024,6 +42024,7 @@
       <text:p text:style-name="P436">I dati dell&apos;agenda restano nella memoria del browser del telefono: non esiste alcun server né alcun account. I dati sono legati all&apos;indirizzo da cui l&apos;applicazione è stata aperta: aprendola da un altro indirizzo le giornate non compaiono.</text:p>
       <text:p text:style-name="P437">Cancellare i dati del browser o cambiare telefono comporta la perdita delle giornate non ancora esportate, quindi conviene esportare spesso.</text:p>
       <text:p text:style-name="P436">In fondo alla schermata principale l&apos;applicazione indica se il browser protegge la memoria dell&apos;agenda: «Memoria del browser: protetta» oppure «Memoria del browser: non protetta». <text:span text:style-name="T1083">Nel secondo caso il browser può cancellare i dati senza avvisare</text:span>.</text:p>
+      <text:p text:style-name="P436">Con Firefox il browser chiede se consentire al sito di conservare i dati nella memoria permanente: rispondendo di sì la memoria risulta protetta, altrimenti resta non protetta. La protezione impedisce al browser di eliminare i dati per liberare spazio, non salva dalla cancellazione dei dati di navigazione: conviene comunque esportare spesso. Con Firefox, inoltre, il file esportato non si invia da Brogliaccio: si usa <text:span text:style-name="T653">Salva sul telefono</text:span> e lo si condivide dall’app dei file.</text:p>
      </table:table-cell>
     </table:table-row>
    </table:table>

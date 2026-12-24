@@ -116,11 +116,11 @@ Formato: `L<riga> | Lv<livello> | <titolo> | bookmark: <nome>`
     - L41929 | Lv3 | Esporta selezione in formato Markdown | bookmark: `__RefHeading__esporta_selezione_markdown`
 - L41934 | Lv1 | BROGLIACCIO: L&apos;AGENDA DI CANTIERE SUL TELEFONO | bookmark: `__RefHeading__brogliaccio`
     - L41939 | Lv3 | Avvio e uso sul telefono | bookmark: `__RefHeading__brogliaccio_uso`
-    - L42032 | Lv3 | Cantieri | bookmark: `__RefHeading__brogliaccio_cantieri`
-    - L42040 | Lv3 | Compilare una giornata | bookmark: `__RefHeading__brogliaccio_giornata`
-    - L42051 | Lv3 | Esportare per LeenO | bookmark: `__RefHeading__brogliaccio_esporta`
-    - L42056 | Lv3 | Stampa o PDF | bookmark: `__RefHeading__brogliaccio_pdf`
-    - L42064 | Lv3 | Ripristinare da file | bookmark: `__RefHeading__brogliaccio_ripristina`
-    - L42070 | Lv3 | Importare l&apos;agenda in LeenO | bookmark: `__RefHeading__brogliaccio_import`
-    - L42076 | Lv3 | Nuove giornate ed esportazione in PDF del Giornale dei Lavori | bookmark: `__RefHeading__giornale_pdf`
-- L42082 | Lv1 | CONCLUSIONI | bookmark: `__RefHeading__7541_1364689504`
+    - L42033 | Lv3 | Cantieri | bookmark: `__RefHeading__brogliaccio_cantieri`
+    - L42041 | Lv3 | Compilare una giornata | bookmark: `__RefHeading__brogliaccio_giornata`
+    - L42052 | Lv3 | Esportare per LeenO | bookmark: `__RefHeading__brogliaccio_esporta`
+    - L42057 | Lv3 | Stampa o PDF | bookmark: `__RefHeading__brogliaccio_pdf`
+    - L42065 | Lv3 | Ripristinare da file | bookmark: `__RefHeading__brogliaccio_ripristina`
+    - L42071 | Lv3 | Importare l&apos;agenda in LeenO | bookmark: `__RefHeading__brogliaccio_import`
+    - L42077 | Lv3 | Nuove giornate ed esportazione in PDF del Giornale dei Lavori | bookmark: `__RefHeading__giornale_pdf`
+- L42083 | Lv1 | CONCLUSIONI | bookmark: `__RefHeading__7541_1364689504`

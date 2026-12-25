@@ -16,8 +16,8 @@ import uno
 
 FOGLIO = 'REGISTRO RAPPORTI'
 TITOLI = ('Data', 'Foglio n.', 'Impresa', 'Sezione', 'Descrizione', 'Dettaglio',
-          'Quantità', 'U.M.', 'Ore', 'Foto', 'ID rapporto')
-LARGHEZZE = (2500, 1800, 4000, 2800, 7000, 5000, 2200, 1800, 1800, 1800, 3000)
+          'Quantità', 'U.M.', 'Ore', 'Foto', 'Lavori di', 'ID rapporto')
+LARGHEZZE = (2500, 1800, 4000, 2800, 7000, 5000, 2200, 1800, 1800, 1800, 5000, 3000)
 _RE_ID = re.compile(r'^[A-Za-z0-9]+$')
 
 
@@ -47,6 +47,8 @@ def leggi_rapportino(percorso):
             raise ValueError('Il file non è un export di Rapportino.')
         rapporti = dati['rapporti']
         for r in rapporti:
+            r['cantiere'] = str(dati.get('cantiere') or '')
+        for r in rapporti:
             datetime.date.fromisoformat(r['data'])
             if not _RE_ID.match(r['id']):
                 raise ValueError('Identificativo del rapporto non valido.')
@@ -63,7 +65,7 @@ def righe_rapporto(r, link=''):
 
     def riga(sezione, descr, dett='', qta='', um='', ore='', impresa=''):
         righe.append([data, foglio, impresa or r.get('impresa') or '', sezione,
-                      descr or '', dett or '', qta, um or '', ore, link, r['id']])
+                      descr or '', dett or '', qta, um or '', ore, link, r.get('cantiere') or '', r['id']])
 
     def valori(chiave, n):
         for v in r.get(chiave) or []:
@@ -153,6 +155,159 @@ def scrivi_registro(oDoc, rapporti, cartelle=None):
     return len(righe)
 
 
+def _foglio_pulito(oDoc, nome):
+    fogli = oDoc.getSheets()
+    if fogli.hasByName(nome):
+        fogli.removeByName(nome)
+    fogli.insertNewByName(nome, fogli.getCount())
+    return fogli.getByName(nome)
+
+
+def _pagina(oDoc, s, larghezze):
+    stili = oDoc.getStyleFamilies().getByName('PageStyles')
+    nome = 'RapportoGiornaliero'
+    if not stili.hasByName(nome):
+        stile = oDoc.createInstance('com.sun.star.style.PageStyle')
+        stili.insertByName(nome, stile)
+        stile.Width, stile.Height = 21000, 29700
+        stile.LeftMargin = stile.RightMargin = 1200
+        stile.TopMargin = stile.BottomMargin = 1200
+        stile.HeaderIsOn = stile.FooterIsOn = False
+        stile.ScaleToPagesX, stile.ScaleToPagesY = 1, 0
+    s.PageStyle = nome
+    for i, w in enumerate(larghezze):
+        s.getColumns().getByIndex(i).Width = w
+
+
+def impagina(oDoc):
+    '''
+    Ricrea dal registro i fogli leggibili: un rapporto per pagina e il
+    riepilogo delle ore giorno per giorno.
+    '''
+    from collections import OrderedDict
+    reg = oDoc.getSheets().getByName(FOGLIO)
+    cursore = reg.createCursor()
+    cursore.gotoEndOfUsedArea(False)
+    ultima = cursore.getRangeAddress().EndRow
+    dati = reg.getCellRangeByPosition(0, 2, len(TITOLI) - 1, max(2, ultima)).getDataArray()
+    gruppi = OrderedDict()
+    for x in dati:
+        if x[-1]:
+            gruppi.setdefault(x[-1], []).append(x)
+
+    def giorno(n):
+        return (datetime.date(1899, 12, 30) + datetime.timedelta(int(n))).strftime('%d/%m/%Y')
+
+    def testo(v):
+        return f'{v:g}'.replace('.', ',') if isinstance(v, float) else v
+
+    s = _foglio_pulito(oDoc, 'RAPPORTI GIORNALIERI')
+    _pagina(oDoc, s, (7000, 5200, 2000, 2000, 2000))
+    n = 0
+
+    def scrivi(valori, unite=(), grassetto=False, sfondo=None, bordo=False):
+        nonlocal n
+        area = s.getCellRangeByPosition(0, n, 4, n)
+        for j, v in enumerate(valori):
+            cella = s.getCellByPosition(j, n)
+            if isinstance(v, str) and v.startswith('=SUM('):
+                cella.setFormula(v)
+            elif isinstance(v, float):
+                cella.setValue(v)
+                cella.NumberFormat = 0
+            else:
+                cella.setString(v)
+        for da, a in unite:
+            s.getCellRangeByPosition(da, n, a, n).merge(True)
+        area.IsTextWrapped = True
+        area.VertJustify = 1  # in alto
+        if grassetto:
+            area.CharWeight = 150
+        if sfondo is not None:
+            area.CellBackColor = sfondo
+        if bordo:
+            linea = uno.createUnoStruct('com.sun.star.table.BorderLine2')
+            linea.LineWidth = 18
+            for i in range(5):
+                c = s.getCellByPosition(i, n)
+                c.TopBorder = c.BottomBorder = c.LeftBorder = c.RightBorder = linea
+        s.getRows().getByIndex(n).OptimalHeight = True
+        n += 1
+
+    intestazioni = {
+        'Personale': ('PERSONALE', ('Cognome e nome', 'Mansione / impresa', '', '', 'Ore')),
+        'Categoria': ('LAVORAZIONI ESEGUITE', ('Descrizione', '', 'Addetti', '', 'Ore')),
+        'Materiale': ('MATERIALI', ('Materiale', 'Fornitore / DDT', 'Quantità', 'U.M.', '')),
+        'Mezzo': ('MEZZI E ATTREZZATURE', ('Mezzo', 'Nolo da / proprietà', '', '', 'Ore')),
+    }
+    riepilogo = []
+    for righe in gruppi.values():
+        data, foglio, impresa = righe[0][0], righe[0][1], righe[0][2]
+        cantiere = righe[0][10]
+        # l'impresa del rapporto puo' differire da quella delle singole persone
+        impresa = next((x[2] for x in righe if x[3] != 'Personale'), impresa)
+        meteo = ' '.join(x[4] for x in righe if x[3] == 'Meteo')
+        if n:
+            s.getRows().getByIndex(n).IsStartOfNewPage = True
+        scrivi(('RAPPORTO GIORNALIERO DI CANTIERE',), ((0, 4),), True)
+        scrivi((f'Lavori di: {cantiere}',), ((0, 4),))
+        scrivi((f'Data: {giorno(data)}     Foglio n. {testo(foglio)}     Impresa: {impresa}     Meteo: {meteo}',), ((0, 4),))
+        ore = {'Personale': 0.0, 'Mezzo': 0.0}
+        for sezione, (titolo, colonne) in intestazioni.items():
+            elenco = [x for x in righe if x[3] == sezione]
+            if not elenco:
+                continue
+            scrivi(('',), ((0, 4),))
+            scrivi((titolo,), ((0, 4),), True, 0xAAD400, True)
+            unite = ((0, 1),) if sezione == 'Categoria' else ()
+            scrivi(colonne, unite, True, None, True)
+            primo = n + 1
+            for x in elenco:
+                if sezione == 'Personale':
+                    dett = ' - '.join(v for v in (x[5], x[2]) if v)
+                    valori = (x[4], dett, '', '', x[8])
+                elif sezione == 'Categoria':
+                    valori = (x[4], '', x[6], '', x[8])
+                else:
+                    valori = (x[4], x[5], x[6], x[7], x[8])
+                scrivi(valori, unite, bordo=True)
+                if sezione in ore and isinstance(x[8], float):
+                    ore[sezione] += x[8]
+            if sezione in ore:
+                scrivi(('Totale ore', '', '', '', f'=SUM(E{primo}:E{n})'), ((0, 3),), True, None, True)
+        note = '\n'.join(x[4] for x in righe if x[3] == 'Note')
+        if note:
+            scrivi(('',), ((0, 4),))
+            scrivi(('NOTE',), ((0, 4),), True, 0xAAD400, True)
+            scrivi((note,), ((0, 4),), bordo=True)
+            s.getRows().getByIndex(n - 1).Height = 500 * (1 + len(note) // 90 + note.count('\n'))
+        scrivi(('',), ((0, 4),))
+        scrivi(("Per l'esecutore", '', 'Per il committente'), ((2, 4),))
+        scrivi(('', '', ''), ((2, 4),))
+        scrivi(('______________________', '', '______________________'), ((2, 4),))
+        lavorazioni = '; '.join(x[4] for x in righe if x[3] == 'Categoria')
+        riepilogo.append((data, foglio, impresa, lavorazioni, ore['Personale'], ore['Mezzo']))
+
+    r = _foglio_pulito(oDoc, 'RIEPILOGO ORE')
+    _pagina(oDoc, r, (2300, 1500, 3500, 6500, 2200, 2200))
+    fine = len(riepilogo) + 1
+    tabella = [('Data', 'Foglio n.', 'Impresa', 'Lavorazioni', 'Ore personale', 'Ore mezzi')]
+    tabella += [(giorno(x[0]), testo(x[1])) + x[2:] for x in riepilogo]
+    r.getCellRangeByPosition(0, 0, 5, fine - 1).setDataArray(tuple(tabella))
+    r.getCellByPosition(0, fine).setString('TOTALE')
+    for col, lettera in ((4, 'E'), (5, 'F')):
+        r.getCellByPosition(col, fine).setFormula(f'=SUM({lettera}2:{lettera}{fine})')
+    area = r.getCellRangeByPosition(0, 0, 5, fine)
+    area.IsTextWrapped = True
+    area.VertJustify = 1
+    r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = 0
+    r.getCellRangeByPosition(0, 0, 5, 0).CellBackColor = 0xAAD400
+    for riga in (0, fine):
+        r.getCellRangeByPosition(0, riga, 5, riga).CharWeight = 150
+    r.getRows().OptimalHeight = True
+    return len(gruppi)
+
+
 def _estrai_foto(oDoc, foto):
     '''Copia le foto in FOTO/rapportino/<id>/ accanto al documento.'''
     if not foto:
@@ -187,7 +342,11 @@ def MENU_importa_rapportino():
     try:
         rapporti, foto = leggi_rapportino(percorso)
         scrivi_registro(oDoc, rapporti, _estrai_foto(oDoc, foto))
+        impagina(oDoc)
+        oDoc.getCurrentController().setActiveSheet(
+            oDoc.getSheets().getByName('RAPPORTI GIORNALIERI'))
     except (ValueError, OSError) as e:
         Dialogs.Exclamation(Title=titolo, Text=str(e))
         return
-    Dialogs.Info(Title=titolo, Text=f'Rapporti importati: {len(rapporti)}\nFoglio: {FOGLIO}')
+    Dialogs.Info(Title=titolo, Text=f'Rapporti importati: {len(rapporti)}\n'
+                 'Fogli: RAPPORTI GIORNALIERI e RIEPILOGO ORE')

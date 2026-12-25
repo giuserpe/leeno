@@ -266,12 +266,13 @@ def _inserisci_foto(oDoc, s, cella, percorso, larghezza, altezza, x_off=0):
     forma.setPosition(punto)
 
 
-def esporta_pdf(oDoc):
+def esporta_pdf(oDoc, percorso=None):
     '''PDF dei rapporti, accanto al documento. None se il documento non e' salvato.'''
-    cartella = _cartella_doc(oDoc)
-    if not cartella:
-        return None
-    percorso = os.path.join(cartella, 'Rapporti_giornalieri.pdf')
+    if not percorso:
+        cartella = _cartella_doc(oDoc)
+        if not cartella:
+            return None
+        percorso = os.path.join(cartella, 'Rapporti_giornalieri.pdf')
 
     def prop(nome, valore):
         p = uno.createUnoStruct('com.sun.star.beans.PropertyValue')
@@ -487,3 +488,30 @@ def MENU_importa_rapportino():
     Dialogs.Info(Title=titolo, Text=f'Rapporti importati: {len(rapporti)}\n'
                  'Fogli: RAPPORTI GIORNALIERI e RIEPILOGO ORE\n'
                  f'Rapporti del registro da verificare: {anomalie}\n\n{esito_pdf}')
+
+
+def MENU_esporta_rapporti_pdf():
+    '''Esporta in PDF il foglio dei rapporti giornalieri, dove vuole l'utente.'''
+    import Dialogs  # import locale: evita la catena circolare con pyleeno
+    import LeenoUtils
+
+    titolo = 'Esporta PDF dei rapporti'
+    oDoc = LeenoUtils.getDocument()
+    if oDoc is None or not (oDoc.getSheets().hasByName('RAPPORTI GIORNALIERI')
+                            or oDoc.getSheets().hasByName(FOGLIO)):
+        Dialogs.Exclamation(Title=titolo, Text='Importa prima un file di Rapportino.')
+        return
+    percorso = Dialogs.FileSelect(titolo, '*.*', 1, defaultName='Rapporti_giornalieri.pdf')
+    if not percorso:
+        return
+    if not percorso.lower().endswith('.pdf'):
+        percorso += '.pdf'
+    try:
+        # il foglio esistente non viene rigenerato: restano le modifiche fatte a mano
+        if not oDoc.getSheets().hasByName('RAPPORTI GIORNALIERI'):
+            impagina(oDoc)
+        esporta_pdf(oDoc, percorso)
+    except Exception as e:  # es. PDF aperto in un altro programma
+        Dialogs.Exclamation(Title=titolo, Text=f'PDF non creato: {e}')
+        return
+    Dialogs.Info(Title=titolo, Text=f'PDF creato:\n{percorso}')

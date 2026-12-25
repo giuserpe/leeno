@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.1.0',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.1.1',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -15,7 +15,8 @@ function el(t,a,p){var e=document.createElement(t);Object.assign(e,a||{});(p||M)
 function btn(t,f,c,p){return el('button',{textContent:t,onclick:f,className:c||''},p)}
 function campo(lab,v,f,p,tipo){var l=el('label',{textContent:lab+':'},p),i=el(tipo==='textarea'?'textarea':'input',{},l);if(tipo&&tipo!=='textarea')i.type=tipo;i.value=v||'';i.oninput=()=>f(i.value);return i}
 function ordinati(c){return Object.values(c.r).sort((a,b)=>b.data.localeCompare(a.data)||b.foglio-a.foglio)}
-function home(){M.textContent='';var C=S.cantieri[S.attivo];
+var vista='',aperta=null;
+function home(){vista='';M.textContent='';var C=S.cantieri[S.attivo];
  var s=el('select',{ariaLabel:'Cantiere'});for(var k in S.cantieri)el('option',{value:k,textContent:S.cantieri[k].nome},s);s.value=S.attivo;s.onchange=()=>{S.attivo=s.value;salva();home()};
  btn('Nuovo cantiere',()=>{var n=(prompt('Lavori di:')||'').trim();if(n){S.attivo=id();S.cantieri[S.attivo]={nome:n,r:{}};salva();home()}});
  if(C){btn('+ Rapporto di oggi',()=>nuovo(C),'c');
@@ -26,23 +27,24 @@ function nuovo(C){var t=ordinati(C),u=t[0],d=new Date(),oggi=new Date(d-d.getTim
  var r={id:id(),data:oggi,foglio:Math.max(0,...t.map(x=>+x.foglio||0))+1,impresa:u?u.impresa:'',meteo:'',note:'',mod:''};
  for(var k in SEZ)r[k]=[];C.r[r.id]=r;tocca(r);scheda(C,r)}
 function tocca(r){r.mod=new Date().toISOString();salva()}
-function scheda(C,r){M.textContent='';scrollTo(0,0);btn('Indietro',home);
+function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';btn('Indietro',home);
  var set=k=>v=>{r=C.r[r.id]||r;r[k]=v;tocca(r)};
  campo('Data',r.data,v=>v&&set('data')(v),M,'date');campo('Foglio n.',r.foglio,set('foglio'),M,'number');campo('Impresa',r.impresa,set('impresa'));
  var m=el('select',{},el('label',{textContent:'Meteo:'}));METEO.forEach(x=>el('option',{value:x,textContent:x},m));m.value=r.meteo;m.onchange=()=>set('meteo')(m.value);
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)});
  for(let k in SEZ){let[titolo,col]=SEZ[k];el('h2',{textContent:titolo});
-  r[k].forEach((riga,n)=>{var box=el('div',{className:'r'});col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;tocca(r)},box,c==='Ore'?'number':'');if(c==='Ore'){i.step=.5;i.min=0}
+  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta}),sm=el('summary',{},box),titola=()=>{sm.textContent=(n+1)+'. '+(riga.filter(Boolean).join(' · ')||'da compilare')};titola();
+   box.ontoggle=()=>{if(box.open){aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;titola();tocca(r)},box,c==='Ore'?'number':'');if(c==='Ore'){i.step=.5;i.min=0}
     var l=el('datalist',{id:'d'+k+n+j},box);new Set(Object.values(C.r).flatMap(x=>x[k].map(y=>y[j])).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(c!=='Ore')i.setAttribute('list',l.id)});
    btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
-  btn('Aggiungi riga',()=>{r[k].push([]);tocca(r);scheda(C,r)})}
+  btn('Aggiungi riga',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p')}
  campo('Note',r.note,set('note'),M,'textarea');
  var f=el('input',{type:'file',accept:'image/*'},el('label',{textContent:'Aggiungi foto:'})),g=el('div');f.setAttribute('capture','environment');
  f.onchange=()=>FotoStore.preparaImmagine(f.files[0]).then(b=>FotoStore.aggiungi(S.attivo,r.id,b)).then(()=>scheda(C,r)).catch(e=>alert(e.message));
  FotoStore.elencaPerGiorno(S.attivo,r.id).then(a=>a.forEach(x=>el('img',{src:URL.createObjectURL(x.blob),alt:'Foto, tocca per eliminare',onclick:()=>{if(confirm('Eliminare la foto?'))FotoStore.elimina(x.id).then(()=>scheda(C,r))}},g))).catch(()=>{});
  btn('Stampa o PDF',()=>stampa(C,r),'p');btn('Indietro',home);
- btn('Elimina rapporto',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}})}
+ btn('Elimina rapporto',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}});scrollTo(0,y)}
 var privacy=()=>confirm('Il file contiene dati personali (nomi e ore). Condividerlo solo con chi ha titolo a riceverlo. Continuare?');
 function stampa(C,r){if(!privacy())return;var P=document.getElementById('stampa');P.textContent='';
  el('h1',{textContent:'Rapporto giornaliero del cantiere'},P);

@@ -222,6 +222,58 @@ def controlli(righe):
     return errori
 
 
+def _cartella_doc(oDoc):
+    url = oDoc.getURL()
+    return os.path.dirname(uno.fileUrlToSystemPath(url)) if url else None
+
+
+def _inserisci_foto(oDoc, s, cella, percorso, larghezza, altezza, x_off=0):
+    '''Incorpora una foto nel foglio, in proporzione, a partire dalla cella.'''
+    ctx = uno.getComponentContext()
+    provider = ctx.ServiceManager.createInstanceWithContext(
+        'com.sun.star.graphic.GraphicProvider', ctx)
+    prop = uno.createUnoStruct('com.sun.star.beans.PropertyValue')
+    # con 'URL' il provider puo' restituire None: si passa il flusso del file
+    sfa = ctx.ServiceManager.createInstanceWithContext('com.sun.star.ucb.SimpleFileAccess', ctx)
+    prop.Name = 'InputStream'
+    prop.Value = sfa.openFileRead(uno.systemPathToFileUrl(percorso))
+    grafica = provider.queryGraphic((prop,))
+    if grafica is None:
+        return
+    dim = grafica.SizePixel
+    if not dim.Width or not dim.Height:
+        return
+    scala = min(larghezza / dim.Width, altezza / dim.Height)
+    forma = oDoc.createInstance('com.sun.star.drawing.GraphicObjectShape')
+    s.getDrawPage().add(forma)
+    forma.Graphic = grafica
+    misura = uno.createUnoStruct('com.sun.star.awt.Size')
+    misura.Width, misura.Height = int(dim.Width * scala), int(dim.Height * scala)
+    forma.setSize(misura)
+    punto = uno.createUnoStruct('com.sun.star.awt.Point')
+    punto.X, punto.Y = cella.Position.X + x_off, cella.Position.Y + 100
+    forma.setPosition(punto)
+
+
+def esporta_pdf(oDoc):
+    '''PDF dei rapporti, accanto al documento. None se il documento non e' salvato.'''
+    cartella = _cartella_doc(oDoc)
+    if not cartella:
+        return None
+    percorso = os.path.join(cartella, 'Rapporti_giornalieri.pdf')
+
+    def prop(nome, valore):
+        p = uno.createUnoStruct('com.sun.star.beans.PropertyValue')
+        p.Name, p.Value = nome, valore
+        return p
+
+    foglio = oDoc.getSheets().getByName('RAPPORTI GIORNALIERI')
+    dati = uno.Any('[]com.sun.star.beans.PropertyValue', (prop('Selection', foglio),))
+    oDoc.storeToURL(uno.systemPathToFileUrl(percorso),
+                    (prop('FilterName', 'calc_pdf_Export'), prop('FilterData', dati)))
+    return percorso
+
+
 def impagina(oDoc):
     '''
     Ricrea dal registro i fogli leggibili: un rapporto per pagina e il
@@ -325,6 +377,19 @@ def impagina(oDoc):
             scrivi(('NOTE',), ((0, 4),), True, 0xAAD400, True)
             scrivi((note,), ((0, 4),), bordo=True)
             s.getRows().getByIndex(n - 1).Height = 500 * (1 + len(note) // 90 + note.count('\n'))
+        base = _cartella_doc(oDoc)
+        cartella = os.path.join(base, 'FOTO', 'rapportino', righe[0][-1]) if base else ''
+        if cartella and os.path.isdir(cartella):
+            foto = sorted(f for f in os.listdir(cartella) if f.lower().endswith('.jpg'))
+            if foto:
+                scrivi(('',), ((0, 4),))
+                scrivi(('FOTO',), ((0, 4),), True, 0xAAD400, True)
+            for i in range(0, len(foto), 2):
+                scrivi(('',), ((0, 4),))
+                s.getRows().getByIndex(n - 1).Height = 6700
+                for j, nome in enumerate(foto[i:i + 2]):
+                    _inserisci_foto(oDoc, s, s.getCellByPosition(0, n - 1),
+                                    os.path.join(cartella, nome), 8900, 6500, j * 9100)
         scrivi(('',), ((0, 4),))
         scrivi(("Per l'esecutore", '', 'Per il committente'), ((2, 4),))
         scrivi(('', '', ''), ((2, 4),))
@@ -400,6 +465,11 @@ def MENU_importa_rapportino():
     except (ValueError, OSError) as e:
         Dialogs.Exclamation(Title=titolo, Text=str(e))
         return
+    try:
+        pdf = esporta_pdf(oDoc)
+        esito_pdf = f'PDF: {pdf}' if pdf else 'PDF non creato: salva il documento e reimporta.'
+    except Exception as e:  # es. PDF precedente ancora aperto
+        esito_pdf = f'PDF non creato (chiudi quello aperto e reimporta): {e}'
     Dialogs.Info(Title=titolo, Text=f'Rapporti importati: {len(rapporti)}\n'
                  'Fogli: RAPPORTI GIORNALIERI e RIEPILOGO ORE\n'
-                 f'Rapporti del registro da verificare: {anomalie}')
+                 f'Rapporti del registro da verificare: {anomalie}\n\n{esito_pdf}')

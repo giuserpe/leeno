@@ -6,7 +6,7 @@
    verrebbe esportato insieme alla foto. */
 (function (root) {
   'use strict';
-  var DB_NOME = 'brogliaccio-foto', DB_VERSIONE = 1, STORE = 'foto';
+  var DB_NOME = root.FOTO_DB || 'brogliaccio-foto', DB_VERSIONE = 1, STORE = 'foto';
   var LATO_MASSIMO = 2560, QUALITA_JPEG = 0.82;
   var dbPromise = null;
 

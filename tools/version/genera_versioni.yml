@@ -120,6 +120,10 @@ jobs:
           cp tools/version/versions.html tools/version/versions.htm tools/version/index.html _site/
           cp -R tools/appunti-cantiere/. _site/brogliaccio/
           rm -f _site/brogliaccio/README.md
+          mkdir -p _site/rapportino
+          cp -R tools/rapportino/. _site/rapportino/
+          cp tools/appunti-cantiere/{zip.js,storage.js} _site/rapportino/
+          rm -f _site/rapportino/README.md
 
       - name: Configura Pages
         if: github.ref == 'refs/heads/dev'
@@ -147,9 +151,11 @@ jobs:
 
           mkdir -p /tmp/master-pages/brogliaccio
           cp -R tools/appunti-cantiere/* /tmp/master-pages/brogliaccio/
+          mkdir -p /tmp/master-pages/rapportino
+          cp -R tools/rapportino/* tools/appunti-cantiere/{zip.js,storage.js} /tmp/master-pages/rapportino/
 
           cd /tmp/master-pages
-          git add versions.html versions.htm index.html brogliaccio
+          git add versions.html versions.htm index.html brogliaccio rapportino
           if git diff --cached --quiet; then
             echo "Nessuna modifica a versions.html / versions.htm / index.html / brogliaccio, skip push."
           else

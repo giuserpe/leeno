@@ -23,9 +23,15 @@ _RE_ID = re.compile(r'^[A-Za-z0-9]+$')
 
 def _numero(v):
     try:
-        return float(str(v).replace(',', '.'))
+        return round(float(str(v).replace(',', '.')), 2)
     except ValueError:
         return str(v or '')
+
+
+def _due_decimali(oDoc):
+    '''Formato numerico con due decimali, indipendente dalla lingua.'''
+    # 2 = com.sun.star.i18n.NumberFormatIndex.NUMBER_DEC2
+    return oDoc.getNumberFormats().getFormatIndex(2, uno.createUnoStruct('com.sun.star.lang.Locale'))
 
 
 def leggi_rapportino(percorso):
@@ -144,7 +150,10 @@ def scrivi_registro(oDoc, rapporti, cartelle=None):
         chiave = formati.addNew(codice, lingua)
     s.getCellRangeByPosition(0, 2, 0, max(2, len(righe) + 1)).NumberFormat = chiave
     for j in (6, 8):  # decimali visibili anche se lo stile predefinito arrotonda
-        s.getColumns().getByIndex(j).NumberFormat = 0
+        s.getColumns().getByIndex(j).NumberFormat = _due_decimali(oDoc)
+    for i, x in enumerate(righe, 2):
+        if x[3] == 'Categoria':  # gli addetti sono un numero intero
+            s.getCellByPosition(6, i).NumberFormat = 0
 
     if nuovo:
         testata = s.getCellRangeByPosition(0, 1, col - 1, 1)
@@ -309,9 +318,10 @@ def impagina(oDoc):
             cella = s.getCellByPosition(j, n)
             if isinstance(v, str) and v.startswith('=SUM('):
                 cella.setFormula(v)
+                cella.NumberFormat = _due_decimali(oDoc)
             elif isinstance(v, float):
                 cella.setValue(v)
-                cella.NumberFormat = 0
+                cella.NumberFormat = _due_decimali(oDoc)
             else:
                 cella.setString(v)
         for da, a in unite:
@@ -369,6 +379,8 @@ def impagina(oDoc):
                 else:
                     valori = (x[4], x[5], x[6], x[7], x[8])
                 scrivi(valori, unite, bordo=True)
+                if sezione == 'Categoria':
+                    s.getCellByPosition(2, n - 1).NumberFormat = 0
                 if sezione in ore and isinstance(x[8], float):
                     ore[sezione] += x[8]
             if sezione in ore:
@@ -419,7 +431,7 @@ def impagina(oDoc):
     area = r.getCellRangeByPosition(0, 0, 6, fine)
     area.IsTextWrapped = True
     area.VertJustify = 1
-    r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = 0
+    r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = _due_decimali(oDoc)
     r.getCellRangeByPosition(0, 0, 6, 0).CellBackColor = 0xE2F0B6
     for riga in (0, fine):
         r.getCellRangeByPosition(0, riga, 6, riga).CharWeight = 150

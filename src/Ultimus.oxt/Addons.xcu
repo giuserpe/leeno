@@ -1109,6 +1109,21 @@
                 </prop>
               </node>
 
+              <node oor:name="IE034" oor:op="replace">
+                <prop oor:name="Context" oor:type="xs:string">
+                  <value>com.sun.star.sheet.SpreadsheetDocument</value>
+                </prop>
+                <prop oor:name="URL" oor:type="xs:string">
+                  <value>service:org.giuseppe-vizziello.leeno.dispatcher?LeenoRapportinoImport.MENU_importa_rapportino</value>
+                </prop>
+                <prop oor:name="Title" oor:type="xs:string">
+                  <value>Importa rapportino nel Giornale Lavori...</value>
+                </prop>
+                <prop oor:name="Target" oor:type="xs:string">
+                  <value>_self</value>
+                </prop>
+              </node>
+
               <node oor:name="IE033" oor:op="replace">
                 <prop oor:name="Context" oor:type="xs:string">
                   <value>com.sun.star.sheet.SpreadsheetDocument</value>

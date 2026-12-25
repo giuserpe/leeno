@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.1.4',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.1.5',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -18,19 +18,19 @@ function ordinati(c){return Object.values(c.r).sort((a,b)=>b.data.localeCompare(
 var vista='',aperta=null,aggiorna=()=>{};
 function num(v){return parseFloat(String(v||'').replace(',','.'))||0}
 var decimale=c=>c.startsWith('Ore')||c==='Quantità',f2=v=>num(v).toFixed(2).replace('.',',');
-function controlli(r){var e=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
+function controlli(r){var e=[],w=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
  P.forEach(x=>{var n=(x[0]||'').trim(),h=num(x[3]),chi=n||'Operaio senza nome';if(!n)e.push('Personale: manca un nome.');else if(visti[n.toLowerCase()])e.push(n+' compare più volte.');visti[n.toLowerCase()]=1;if(h<=0||h>24)e.push(chi+': ore mancanti o non valide.')});
- L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)e.push(t+': '+h+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.')});
- if(Math.abs(op-ol)>.001)e.push('Ore del personale ('+f2(op)+') diverse dalle ore delle lavorazioni ('+f2(ol)+').');
+ L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)w.push(t+': '+f2(h)+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.')});
+ if(Math.abs(op-ol)>.001)w.push('Ore del personale ('+f2(op)+') diverse dalle ore delle lavorazioni ('+f2(ol)+').');
  pieni('materiali').forEach(x=>{if(!x[0]||num(x[2])<=0)e.push((x[0]||'Materiale senza nome')+': indicare materiale e quantità.')});
  pieni('mezzi').forEach(x=>{if(!x[0]||num(x[2])<=0||num(x[2])>24)e.push((x[0]||'Mezzo senza nome')+': indicare mezzo e ore valide.')});
- return{errori:e,op:op,ol:ol}}
+ return{errori:e,avvisi:w,op:op,ol:ol}}
+function fila(p){return el('div',{className:'f'},p)}
 function home(){vista='';M.textContent='';var C=S.cantieri[S.attivo];
- var s=el('select',{ariaLabel:'Cantiere'});for(var k in S.cantieri)el('option',{value:k,textContent:S.cantieri[k].nome},s);s.value=S.attivo;s.onchange=()=>{S.attivo=s.value;salva();home()};
- btn('Nuovo cantiere',()=>{var n=(prompt('Lavori di:')||'').trim();if(n){S.attivo=id();S.cantieri[S.attivo]={nome:n,r:{}};salva();home()}});
- if(C){btn('+ Rapporto di oggi',()=>nuovo(C),'c');
-  ordinati(C).forEach(r=>btn(r.data.split('-').reverse().join('/')+' · n. '+r.foglio+(r.impresa?' · '+r.impresa:''),()=>scheda(C,r)));
-  btn('Salva copia sul telefono',()=>esporta(C),'p')}
+ var f1=fila(),s=el('select',{ariaLabel:'Cantiere'},f1);for(var k in S.cantieri)el('option',{value:k,textContent:S.cantieri[k].nome},s);s.value=S.attivo;s.onchange=()=>{S.attivo=s.value;salva();home()};
+ btn('Nuovo cantiere',()=>{var n=(prompt('Lavori di:')||'').trim();if(n){S.attivo=id();S.cantieri[S.attivo]={nome:n,r:{}};salva();home()}},'',f1);
+ if(C){var f2b=fila();btn('+ Rapporto di oggi',()=>nuovo(C),'c',f2b);btn('Salva copia',()=>esporta(C),'p',f2b);
+  ordinati(C).forEach(r=>btn(r.data.split('-').reverse().join('/')+' · n. '+r.foglio+(r.impresa?' · '+r.impresa:''),()=>scheda(C,r)));}
  var f=el('input',{type:'file',accept:'.json,.zip,.txt'},el('label',{textContent:'Ripristina da file:'}));f.onchange=()=>ripristina(f.files[0]).catch(e=>alert('Ripristino non riuscito: '+e.message))}
 function nuovo(C){var t=ordinati(C),u=t[0],d=new Date(),oggi=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
  var r={id:id(),data:oggi,foglio:Math.max(0,...t.map(x=>+x.foglio||0))+1,impresa:u?u.impresa:'',meteo:'',note:'',mod:''};
@@ -38,8 +38,8 @@ function nuovo(C){var t=ordinati(C),u=t[0],d=new Date(),oggi=new Date(d-d.getTim
 function tocca(r){r.mod=new Date().toISOString();salva();aggiorna()}
 function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';btn('Indietro',home);var barra=el('div',{id:'barra'});
  var set=k=>v=>{r=C.r[r.id]||r;r[k]=v;tocca(r)};
- campo('Data',r.data,v=>v&&set('data')(v),M,'date');campo('Foglio n.',r.foglio,set('foglio'),M,'number');campo('Impresa',r.impresa,set('impresa'));
- var m=el('select',{},el('label',{textContent:'Meteo:'}));METEO.forEach(x=>el('option',{value:x,textContent:x},m));m.value=r.meteo;m.onchange=()=>set('meteo')(m.value);
+ var f3=fila();campo('Data',r.data,v=>v&&set('data')(v),f3,'date');campo('Foglio n.',r.foglio,set('foglio'),f3,'number');var f4=fila();campo('Impresa',r.impresa,set('impresa'),f4);
+ var m=el('select',{},el('label',{textContent:'Meteo:'},f4));METEO.forEach(x=>el('option',{value:x,textContent:x},m));m.value=r.meteo;m.onchange=()=>set('meteo')(m.value);
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)});
  for(let k in SEZ){let[titolo,col]=SEZ[k];el('h2',{textContent:titolo});
@@ -54,13 +54,14 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';bt
  f.onchange=()=>FotoStore.preparaImmagine(f.files[0]).then(b=>FotoStore.aggiungi(S.attivo,r.id,b)).then(()=>scheda(C,r)).catch(e=>alert(e.message));
  FotoStore.elencaPerGiorno(S.attivo,r.id).then(a=>a.forEach(x=>el('img',{src:URL.createObjectURL(x.blob),alt:'Foto, tocca per eliminare',onclick:()=>{if(confirm('Eliminare la foto?'))FotoStore.elimina(x.id).then(()=>scheda(C,r))}},g))).catch(()=>{});
  var box=el('div',{id:'errori'});
- aggiorna=()=>{var c=controlli(C.r[r.id]||r);barra.textContent='Ore: personale '+f2(c.op)+' · lavorazioni '+f2(c.ol)+' · '+(c.errori.length?c.errori.length+' da correggere':'controlli superati');barra.className=c.errori.length?'ko':'ok';box.textContent='';c.errori.forEach(t=>el('p',{textContent:t},box))};aggiorna();
- btn('Stampa o PDF',()=>stampa(C,r),'p');btn('Indietro',home);
- btn('Elimina rapporto',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}});scrollTo(0,y)}
+ aggiorna=()=>{var c=controlli(C.r[r.id]||r);barra.textContent='Ore: personale '+f2(c.op)+' · lavorazioni '+f2(c.ol)+' · '+(c.errori.length?c.errori.length+' da correggere':c.avvisi.length?'ore da verificare':'controlli superati');barra.className=c.errori.length||c.avvisi.length?'ko':'ok';box.textContent='';c.errori.concat(c.avvisi).forEach(t=>el('p',{textContent:t},box))};aggiorna();
+ var fine=fila();btn('Indietro',home,'',fine);btn('Stampa o PDF',()=>stampa(C,r),'p',fine);
+ btn('Elimina',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}},'e',fine);scrollTo(0,y)}
 var privacy=()=>confirm('Il file contiene dati personali (nomi e ore). Condividerlo solo con chi ha titolo a riceverlo. Continuare?');
 function stampa(C,r){var c=controlli(r);if(c.errori.length){alert('Correggi prima di stampare:\n\n'+c.errori.join('\n'));return}if(!privacy())return;var P=document.getElementById('stampa');P.textContent='';
  el('h1',{textContent:'Rapporto giornaliero del cantiere'},P);
  el('p',{textContent:'Lavori di: '+C.nome},P);el('p',{textContent:'Data: '+r.data.split('-').reverse().join('/')+'   Foglio n. '+r.foglio+'   Impresa: '+(r.impresa||'')+'   Meteo: '+r.meteo},P);
+ if(c.avvisi.length){var av=el('div',{className:'avviso'},P);el('strong',{textContent:'ATTENZIONE: ore da verificare'},av);c.avvisi.forEach(t=>el('div',{textContent:t},av))}
  for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:n&&decimale(c)&&!isNaN(parseFloat(riga[j]))?f2(riga[j]):riga[j]||''},tr))})}
  if(r.note){el('h3',{textContent:'Note'},P);el('p',{textContent:r.note},P).style.whiteSpace='pre-wrap'}
  el('p',{textContent:'Per l’esecutore: ______________________     Per il committente: ______________________'},P).style.marginTop='3em';
@@ -80,6 +81,10 @@ async function ripristina(file){var b=await file.arrayBuffer(),voci=[],testo;
  var gia=voci.length>1?(await FotoStore.elencaPerCantiere(k)):[];
  for(var x of voci){var p=x.percorso.split('/');if(p[0]!=='foto')continue;var blob=new Blob([x.dati],{type:'image/jpeg'});if(!gia.some(g=>g.giorno===p[1]&&g.blob.size===blob.size))await FotoStore.aggiungi(k,p[1],blob)}
  home()}
+var TEMI=['auto','chiaro','scuro'],TK='rapportino-tema',bt=document.getElementById('tema'),tema='auto';
+try{tema=localStorage.getItem(TK)||'auto'}catch(e){}
+function applicaTema(){if(TEMI.indexOf(tema)<0)tema='auto';if(tema==='auto')document.documentElement.removeAttribute('data-tema');else document.documentElement.setAttribute('data-tema',tema);bt.textContent='Tema: '+(tema==='auto'?'automatico':tema)}
+bt.onclick=()=>{tema=TEMI[(TEMI.indexOf(tema)+1)%3];try{localStorage.setItem(TK,tema)}catch(e){}applicaTema()};applicaTema();
 document.getElementById('ver').textContent=VERSIONE;
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

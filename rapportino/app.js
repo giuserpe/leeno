@@ -1,0 +1,72 @@
+/* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
+(function(){'use strict';
+var VERSIONE='0.1.0',K='rapportino-v1',M=document.querySelector('main');
+var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore']],
+categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore']],
+materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
+mezzi:['Mezzi impiegati',['Mezzo o utensile','Nolo da / proprietà','Ore']]};
+var METEO=['','Sereno.','Poco nuvoloso.','Nuvoloso.','Pioggia leggera.','Pioggia','Pioggia intensa.','Temporale.','Grandine.','Nevicata leggera.','Nevicata.','Nevicata intensa.','Nebbia.'];
+function leggi(){try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}}
+var S=leggi()||{rev:0,attivo:'',cantieri:{}};
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function salva(){var o=leggi();if(o&&o.rev>S.rev){for(var c in o.cantieri){var m=S.cantieri[c]||(S.cantieri[c]=o.cantieri[c]);for(var k in o.cantieri[c].r){var x=o.cantieri[c].r[k];if(!m.r[k]||m.r[k].mod<x.mod)m.r[k]=x}}S.rev=o.rev}
+S.rev++;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('Salvataggio non riuscito: memoria piena o bloccata.')}}
+function el(t,a,p){var e=document.createElement(t);Object.assign(e,a||{});(p||M).appendChild(e);return e}
+function btn(t,f,c,p){return el('button',{textContent:t,onclick:f,className:c||''},p)}
+function campo(lab,v,f,p,tipo){var l=el('label',{textContent:lab+':'},p),i=el(tipo==='textarea'?'textarea':'input',{},l);if(tipo&&tipo!=='textarea')i.type=tipo;i.value=v||'';i.oninput=()=>f(i.value);return i}
+function ordinati(c){return Object.values(c.r).sort((a,b)=>b.data.localeCompare(a.data)||b.foglio-a.foglio)}
+function home(){M.textContent='';var C=S.cantieri[S.attivo];
+ var s=el('select',{ariaLabel:'Cantiere'});for(var k in S.cantieri)el('option',{value:k,textContent:S.cantieri[k].nome},s);s.value=S.attivo;s.onchange=()=>{S.attivo=s.value;salva();home()};
+ btn('Nuovo cantiere',()=>{var n=(prompt('Lavori di:')||'').trim();if(n){S.attivo=id();S.cantieri[S.attivo]={nome:n,r:{}};salva();home()}});
+ if(C){btn('+ Rapporto di oggi',()=>nuovo(C),'c');
+  ordinati(C).forEach(r=>btn(r.data.split('-').reverse().join('/')+' · n. '+r.foglio+(r.impresa?' · '+r.impresa:''),()=>scheda(C,r)));
+  btn('Salva copia sul telefono',()=>esporta(C),'p')}
+ var f=el('input',{type:'file',accept:'.json,.zip,.txt'},el('label',{textContent:'Ripristina da file:'}));f.onchange=()=>ripristina(f.files[0]).catch(e=>alert('Ripristino non riuscito: '+e.message))}
+function nuovo(C){var t=ordinati(C),u=t[0],d=new Date(),oggi=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+ var r={id:id(),data:oggi,foglio:Math.max(0,...t.map(x=>+x.foglio||0))+1,impresa:u?u.impresa:'',meteo:'',note:'',mod:''};
+ for(var k in SEZ)r[k]=[];C.r[r.id]=r;tocca(r);scheda(C,r)}
+function tocca(r){r.mod=new Date().toISOString();salva()}
+function scheda(C,r){M.textContent='';scrollTo(0,0);btn('Indietro',home);
+ var set=k=>v=>{r=C.r[r.id]||r;r[k]=v;tocca(r)};
+ campo('Data',r.data,v=>v&&set('data')(v),M,'date');campo('Foglio n.',r.foglio,set('foglio'),M,'number');campo('Impresa',r.impresa,set('impresa'));
+ var m=el('select',{},el('label',{textContent:'Meteo:'}));METEO.forEach(x=>el('option',{value:x,textContent:x},m));m.value=r.meteo;m.onchange=()=>set('meteo')(m.value);
+ var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
+ if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)});
+ for(let k in SEZ){let[titolo,col]=SEZ[k];el('h2',{textContent:titolo});
+  r[k].forEach((riga,n)=>{var box=el('div',{className:'r'});col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;tocca(r)},box,c==='Ore'?'number':'');if(c==='Ore'){i.step=.5;i.min=0}
+    var l=el('datalist',{id:'d'+k+n+j},box);new Set(Object.values(C.r).flatMap(x=>x[k].map(y=>y[j])).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(c!=='Ore')i.setAttribute('list',l.id)});
+   btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
+  btn('Aggiungi riga',()=>{r[k].push([]);tocca(r);scheda(C,r)})}
+ campo('Note',r.note,set('note'),M,'textarea');
+ var f=el('input',{type:'file',accept:'image/*'},el('label',{textContent:'Aggiungi foto:'})),g=el('div');f.setAttribute('capture','environment');
+ f.onchange=()=>FotoStore.preparaImmagine(f.files[0]).then(b=>FotoStore.aggiungi(S.attivo,r.id,b)).then(()=>scheda(C,r)).catch(e=>alert(e.message));
+ FotoStore.elencaPerGiorno(S.attivo,r.id).then(a=>a.forEach(x=>el('img',{src:URL.createObjectURL(x.blob),alt:'Foto, tocca per eliminare',onclick:()=>{if(confirm('Eliminare la foto?'))FotoStore.elimina(x.id).then(()=>scheda(C,r))}},g))).catch(()=>{});
+ btn('Stampa o PDF',()=>stampa(C,r),'p');btn('Indietro',home);
+ btn('Elimina rapporto',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}})}
+var privacy=()=>confirm('Il file contiene dati personali (nomi e ore). Condividerlo solo con chi ha titolo a riceverlo. Continuare?');
+function stampa(C,r){if(!privacy())return;var P=document.getElementById('stampa');P.textContent='';
+ el('h1',{textContent:'Rapporto giornaliero del cantiere'},P);
+ el('p',{textContent:'Lavori di: '+C.nome},P);el('p',{textContent:'Data: '+r.data.split('-').reverse().join('/')+'   Foglio n. '+r.foglio+'   Impresa: '+(r.impresa||'')+'   Meteo: '+r.meteo},P);
+ for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:riga[j]||''},tr))})}
+ if(r.note){el('h3',{textContent:'Note'},P);el('p',{textContent:r.note},P).style.whiteSpace='pre-wrap'}
+ el('p',{textContent:'Per l’impresa: ______________________     Il Direttore dei lavori: ______________________'},P).style.marginTop='3em';
+ FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob)},P);return i.decode().catch(()=>{})}))).then(()=>print())}
+async function esporta(C){if(!privacy())return;var voci=[],foto=[];
+ try{foto=await FotoStore.elencaPerCantiere(S.attivo)}catch(e){alert('Foto non leggibili: la copia contiene solo i testi.')}
+ var j=JSON.stringify({schema_version:'1',origine:'rapportino',cantiere:C.nome,rapporti:Object.values(C.r)});
+ var blob=new Blob([j],{type:'application/json'}),ext='json';
+ if(foto.length){voci.push({percorso:'rapportino.json',dati:new TextEncoder().encode(j)});for(var x of foto)if(C.r[x.giorno])voci.push({percorso:'foto/'+x.giorno+'/'+x.id+'.jpg',dati:new Uint8Array(await x.blob.arrayBuffer())});
+  blob=ZipStore.creaZip(voci);ext='zip'}
+ var a=el('a',{href:URL.createObjectURL(blob),download:'rapportino-'+C.nome.replace(/\W+/g,'-')+'.'+ext});a.click();a.remove()}
+async function ripristina(file){var b=await file.arrayBuffer(),voci=[],testo;
+ if(new Uint8Array(b)[0]===80){voci=await ZipStore.leggiZip(b);var v=voci.find(x=>x.percorso==='rapportino.json');if(!v)throw Error('archivio non valido');testo=new TextDecoder().decode(v.dati)}else testo=new TextDecoder().decode(b);
+ var d=JSON.parse(testo);if(d.origine!=='rapportino')throw Error('non è un file di Rapportino');
+ if(!confirm('Ripristinare '+d.rapporti.length+' rapporti di "'+d.cantiere+'"? Quelli già presenti saranno sostituiti.'))return;
+ var k=Object.keys(S.cantieri).find(c=>S.cantieri[c].nome===d.cantiere)||id();S.cantieri[k]=S.cantieri[k]||{nome:d.cantiere,r:{}};d.rapporti.forEach(r=>S.cantieri[k].r[r.id]=r);S.attivo=k;salva();
+ var gia=voci.length>1?(await FotoStore.elencaPerCantiere(k)):[];
+ for(var x of voci){var p=x.percorso.split('/');if(p[0]!=='foto')continue;var blob=new Blob([x.dati],{type:'image/jpeg'});if(!gia.some(g=>g.giorno===p[1]&&g.blob.size===blob.size))await FotoStore.aggiungi(k,p[1],blob)}
+ home()}
+document.getElementById('ver').textContent=VERSIONE;
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+home();})();

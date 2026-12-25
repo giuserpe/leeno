@@ -17,10 +17,10 @@
     } catch (e) { return false; }
     var attese = [];
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      attese.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      attese.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return /\/brogliaccio\/$|\/appunti-cantiere\/$/.test(r.scope) && r.unregister(); })); }));
     }
     if (window.caches) {
-      attese.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+      attese.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return k.indexOf('appunti-cantiere-') === 0 && caches.delete(k); })); }));
     }
     var a = document.getElementById('app');
     if (a) a.textContent = 'Aggiornamento in corso...';

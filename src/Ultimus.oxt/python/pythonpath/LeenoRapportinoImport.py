@@ -149,7 +149,7 @@ def scrivi_registro(oDoc, rapporti, cartelle=None):
     if nuovo:
         testata = s.getCellRangeByPosition(0, 1, col - 1, 1)
         testata.CharWeight = 150
-        testata.CellBackColor = 0xAAD400
+        testata.CellBackColor = 0xE2F0B6
         for i, w in enumerate(LARGHEZZE):
             s.getColumns().getByIndex(i).Width = w
     return len(righe)
@@ -251,7 +251,9 @@ def _inserisci_foto(oDoc, s, cella, percorso, larghezza, altezza, x_off=0):
     misura.Width, misura.Height = int(dim.Width * scala), int(dim.Height * scala)
     forma.setSize(misura)
     punto = uno.createUnoStruct('com.sun.star.awt.Point')
-    punto.X, punto.Y = cella.Position.X + x_off, cella.Position.Y + 100
+    # x_off e' l'inizio della colonna: la foto si centra nei suoi 6066 (un terzo di 18200)
+    punto.X = cella.Position.X + x_off + (6066 - misura.Width) // 2
+    punto.Y = cella.Position.Y + 100
     forma.setPosition(punto)
 
 
@@ -354,7 +356,7 @@ def impagina(oDoc):
             if not elenco:
                 continue
             scrivi(('',), ((0, 4),))
-            scrivi((titolo,), ((0, 4),), True, 0xAAD400, True)
+            scrivi((titolo,), ((0, 4),), True, 0xE2F0B6, True)
             unite = ((0, 1),) if sezione == 'Categoria' else ()
             scrivi(colonne, unite, True, None, True)
             primo = n + 1
@@ -374,7 +376,7 @@ def impagina(oDoc):
         note = '\n'.join(x[4] for x in righe if x[3] == 'Note')
         if note:
             scrivi(('',), ((0, 4),))
-            scrivi(('NOTE',), ((0, 4),), True, 0xAAD400, True)
+            scrivi(('NOTE',), ((0, 4),), True, 0xE2F0B6, True)
             scrivi((note,), ((0, 4),), bordo=True)
             s.getRows().getByIndex(n - 1).Height = 500 * (1 + len(note) // 90 + note.count('\n'))
         base = _cartella_doc(oDoc)
@@ -383,13 +385,13 @@ def impagina(oDoc):
             foto = sorted(f for f in os.listdir(cartella) if f.lower().endswith('.jpg'))
             if foto:
                 scrivi(('',), ((0, 4),))
-                scrivi(('FOTO',), ((0, 4),), True, 0xAAD400, True)
-            for i in range(0, len(foto), 2):
+                scrivi(('FOTO',), ((0, 4),), True, 0xE2F0B6, True)
+            for i in range(0, len(foto), 3):
                 scrivi(('',), ((0, 4),))
-                s.getRows().getByIndex(n - 1).Height = 6700
-                for j, nome in enumerate(foto[i:i + 2]):
+                s.getRows().getByIndex(n - 1).Height = 4700
+                for j, nome in enumerate(foto[i:i + 3]):
                     _inserisci_foto(oDoc, s, s.getCellByPosition(0, n - 1),
-                                    os.path.join(cartella, nome), 8900, 6500, j * 9100)
+                                    os.path.join(cartella, nome), 5900, 4500, j * 6066)
         scrivi(('',), ((0, 4),))
         scrivi(("Per l'esecutore", '', 'Per il committente'), ((2, 4),))
         scrivi(('', '', ''), ((2, 4),))
@@ -398,7 +400,7 @@ def impagina(oDoc):
         if errori:
             anomalie += 1
             scrivi(('',), ((0, 4),))
-            scrivi(('DA VERIFICARE PRIMA DELLA FIRMA',), ((0, 4),), True, 0xFFB4A6, True)
+            scrivi(('DA VERIFICARE PRIMA DELLA FIRMA',), ((0, 4),), True, 0xFFDCD5, True)
             for e in errori:
                 scrivi((e,), ((0, 4),), bordo=True)
         lavorazioni = '; '.join(x[4] for x in righe if x[3] == 'Categoria')
@@ -418,7 +420,7 @@ def impagina(oDoc):
     area.IsTextWrapped = True
     area.VertJustify = 1
     r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = 0
-    r.getCellRangeByPosition(0, 0, 6, 0).CellBackColor = 0xAAD400
+    r.getCellRangeByPosition(0, 0, 6, 0).CellBackColor = 0xE2F0B6
     for riga in (0, fine):
         r.getCellRangeByPosition(0, riga, 6, riga).CharWeight = 150
     r.getRows().OptimalHeight = True

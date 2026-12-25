@@ -179,6 +179,49 @@ def _pagina(oDoc, s, larghezze):
         s.getColumns().getByIndex(i).Width = w
 
 
+def controlli(righe):
+    '''Incongruenze di un rapporto, a partire dalle sue righe di registro.'''
+    def num(v):
+        return v if isinstance(v, float) else 0.0
+
+    persone = [x for x in righe if x[3] == 'Personale']
+    lavori = [x for x in righe if x[3] == 'Categoria']
+    massime = sorted((num(x[8]) for x in persone), reverse=True)
+    errori, visti = [], set()
+    for x in persone:
+        nome = str(x[4]).strip()
+        if not nome:
+            errori.append('Personale: manca un nome.')
+        elif nome.lower() in visti:
+            errori.append(f'{nome} compare più volte.')
+        visti.add(nome.lower())
+        if not 0 < num(x[8]) <= 24:
+            errori.append(f'{nome or "Operaio senza nome"}: ore mancanti o non valide.')
+    for x in lavori:
+        t = x[4] or 'Lavorazione senza descrizione'
+        a, h = num(x[6]), num(x[8])
+        if not x[4]:
+            errori.append('Manca la descrizione di una lavorazione.')
+        if a < 1 or a % 1:
+            errori.append(f'{t}: numero addetti mancante o non valido.')
+        elif a > len(persone):
+            errori.append(f'{t}: {a:g} addetti, ma il personale registrato è di {len(persone)}.')
+        elif h > sum(massime[:int(a)]) + 0.001:
+            errori.append(f'{t}: {h:g} ore sono troppe per {a:g} addetti.')
+        if h <= 0:
+            errori.append(f'{t}: mancano le ore.')
+    op = sum(num(x[8]) for x in persone)
+    ol = sum(num(x[8]) for x in lavori)
+    if abs(op - ol) > 0.001:
+        errori.append(f'Ore del personale ({op:g}) diverse dalle ore delle lavorazioni ({ol:g}).')
+    for x in righe:
+        if x[3] == 'Materiale' and (not x[4] or num(x[6]) <= 0):
+            errori.append(f'{x[4] or "Materiale senza nome"}: indicare materiale e quantità.')
+        if x[3] == 'Mezzo' and (not x[4] or not 0 < num(x[8]) <= 24):
+            errori.append(f'{x[4] or "Mezzo senza nome"}: indicare mezzo e ore valide.')
+    return errori
+
+
 def impagina(oDoc):
     '''
     Ricrea dal registro i fogli leggibili: un rapporto per pagina e il
@@ -241,6 +284,7 @@ def impagina(oDoc):
         'Mezzo': ('MEZZI E ATTREZZATURE', ('Mezzo', 'Nolo da / proprietà', '', '', 'Ore')),
     }
     riepilogo = []
+    anomalie = 0
     for righe in gruppi.values():
         data, foglio, impresa = righe[0][0], righe[0][1], righe[0][2]
         cantiere = righe[0][10]
@@ -285,27 +329,35 @@ def impagina(oDoc):
         scrivi(("Per l'esecutore", '', 'Per il committente'), ((2, 4),))
         scrivi(('', '', ''), ((2, 4),))
         scrivi(('______________________', '', '______________________'), ((2, 4),))
+        errori = controlli(righe)
+        if errori:
+            anomalie += 1
+            scrivi(('',), ((0, 4),))
+            scrivi(('DA VERIFICARE PRIMA DELLA FIRMA',), ((0, 4),), True, 0xFFB4A6, True)
+            for e in errori:
+                scrivi((e,), ((0, 4),), bordo=True)
         lavorazioni = '; '.join(x[4] for x in righe if x[3] == 'Categoria')
-        riepilogo.append((data, foglio, impresa, lavorazioni, ore['Personale'], ore['Mezzo']))
+        riepilogo.append((data, foglio, impresa, lavorazioni, ore['Personale'], ore['Mezzo'],
+                          'Da verificare' if errori else 'Regolare'))
 
     r = _foglio_pulito(oDoc, 'RIEPILOGO ORE')
-    _pagina(oDoc, r, (2300, 1500, 3500, 6500, 2200, 2200))
+    _pagina(oDoc, r, (2200, 1400, 2800, 5600, 2000, 1800, 2600))
     fine = len(riepilogo) + 1
-    tabella = [('Data', 'Foglio n.', 'Impresa', 'Lavorazioni', 'Ore personale', 'Ore mezzi')]
+    tabella = [('Data', 'Foglio n.', 'Impresa', 'Lavorazioni', 'Ore personale', 'Ore mezzi', 'Controlli')]
     tabella += [(giorno(x[0]), testo(x[1])) + x[2:] for x in riepilogo]
-    r.getCellRangeByPosition(0, 0, 5, fine - 1).setDataArray(tuple(tabella))
+    r.getCellRangeByPosition(0, 0, 6, fine - 1).setDataArray(tuple(tabella))
     r.getCellByPosition(0, fine).setString('TOTALE')
     for col, lettera in ((4, 'E'), (5, 'F')):
         r.getCellByPosition(col, fine).setFormula(f'=SUM({lettera}2:{lettera}{fine})')
-    area = r.getCellRangeByPosition(0, 0, 5, fine)
+    area = r.getCellRangeByPosition(0, 0, 6, fine)
     area.IsTextWrapped = True
     area.VertJustify = 1
     r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = 0
-    r.getCellRangeByPosition(0, 0, 5, 0).CellBackColor = 0xAAD400
+    r.getCellRangeByPosition(0, 0, 6, 0).CellBackColor = 0xAAD400
     for riga in (0, fine):
-        r.getCellRangeByPosition(0, riga, 5, riga).CharWeight = 150
+        r.getCellRangeByPosition(0, riga, 6, riga).CharWeight = 150
     r.getRows().OptimalHeight = True
-    return len(gruppi)
+    return anomalie
 
 
 def _estrai_foto(oDoc, foto):
@@ -342,11 +394,12 @@ def MENU_importa_rapportino():
     try:
         rapporti, foto = leggi_rapportino(percorso)
         scrivi_registro(oDoc, rapporti, _estrai_foto(oDoc, foto))
-        impagina(oDoc)
+        anomalie = impagina(oDoc)
         oDoc.getCurrentController().setActiveSheet(
             oDoc.getSheets().getByName('RAPPORTI GIORNALIERI'))
     except (ValueError, OSError) as e:
         Dialogs.Exclamation(Title=titolo, Text=str(e))
         return
     Dialogs.Info(Title=titolo, Text=f'Rapporti importati: {len(rapporti)}\n'
-                 'Fogli: RAPPORTI GIORNALIERI e RIEPILOGO ORE')
+                 'Fogli: RAPPORTI GIORNALIERI e RIEPILOGO ORE\n'
+                 f'Rapporti del registro da verificare: {anomalie}')

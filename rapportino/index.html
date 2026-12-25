@@ -18,7 +18,9 @@ img{max-width:30%;margin:2px}#stampa{display:none}
 header{display:flex;justify-content:space-between;align-items:center}#tema{width:auto;min-height:36px;margin:0;font-size:.8rem;background:transparent;color:#fff;border-color:#ffffff66}
 .f{display:flex;flex-wrap:wrap;gap:.4rem;align-items:flex-end}.f>*{flex:1 1 0;min-width:0}.f>label{margin-top:.4rem}.f>select{flex:2 1 0;margin:.3rem 0}.f>.e{flex:0 1 auto;width:auto;margin-left:1rem}
 .f>button{width:auto;flex:1 1 auto;white-space:nowrap}
+.nota{font-size:.85rem;opacity:.8;margin-top:1rem}.alert{opacity:1;border-left:4px solid #ff4d2e;padding-left:.5rem}
+footer{text-align:center;padding:1rem}footer a{display:inline-block;padding:.6rem;color:var(--lab);font-weight:600}
 .avviso{border:2px solid #000;padding:.4rem;margin:.5rem 0}
-@media print{header,main{display:none}#stampa{display:block;color:#000;background:#fff;font-size:11pt}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:3px;text-align:left}}
-</style></head><body><header><span>Rapportino <small id="ver"></small></span><button type="button" id="tema"></button></header><main></main><div id="stampa"></div>
+@media print{header,main,footer{display:none}#stampa{display:block;color:#000;background:#fff;font-size:11pt}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:3px;text-align:left}}
+</style></head><body><header><span>Rapportino <small id="ver"></small></span><button type="button" id="tema"></button></header><main></main><footer><a href="https://leeno.org/donazioni/" target="_blank" rel="noopener">Sostieni LeenO: dona</a></footer><div id="stampa"></div>
 <script>window.FOTO_DB='rapportino-foto'</script><script src="zip.js"></script><script src="storage.js"></script><script src="app.js"></script></body></html>

@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.1.6',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.1.7',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -15,7 +15,9 @@ function el(t,a,p){var e=document.createElement(t);Object.assign(e,a||{});(p||M)
 function btn(t,f,c,p){return el('button',{textContent:t,onclick:f,className:c||''},p)}
 function campo(lab,v,f,p,tipo){var l=el('label',{textContent:lab+':'},p),i=el(tipo==='textarea'?'textarea':'input',{},l);if(tipo&&tipo!=='textarea')i.type=tipo;i.value=v||'';i.oninput=()=>f(i.value);return i}
 function ordinati(c){return Object.values(c.r).sort((a,b)=>b.data.localeCompare(a.data)||b.foglio-a.foglio)}
-var vista='',aperta=null,aggiorna=()=>{};
+var vista='',aperta=null,aggiorna=()=>{},protetta;
+function mostraMemoria(){var p=document.getElementById('stato-memoria');if(!p)return;p.className=protetta===false||protetta===null?'nota alert':'nota';
+ p.textContent='Memoria del browser: '+(protetta===undefined?'verifica in corso.':protetta===true?'protetta.':protetta===false?'non protetta, il browser può cancellare questi dati. Salva copia spesso.':'protezione non verificabile. Salva copia spesso.')}
 function num(v){return parseFloat(String(v||'').replace(',','.'))||0}
 var decimale=c=>c.startsWith('Ore')||c==='Quantità',f2=v=>num(v).toFixed(2).replace('.',',');
 function controlli(r){var e=[],w=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
@@ -31,7 +33,8 @@ function home(){vista='';M.textContent='';var C=S.cantieri[S.attivo];
  btn('Nuovo cantiere',()=>{var n=(prompt('Lavori di:')||'').trim();if(n){S.attivo=id();S.cantieri[S.attivo]={nome:n,r:{}};salva();home()}},'',f1);
  if(C){var f2b=fila();btn('+ Rapporto di oggi',()=>nuovo(C),'c',f2b);btn('Salva copia',()=>esporta(C),'p',f2b);
   ordinati(C).forEach(r=>btn(r.data.split('-').reverse().join('/')+' · n. '+r.foglio+(r.impresa?' · '+r.impresa:''),()=>scheda(C,r)));}
- var f=el('input',{type:'file',accept:'.json,.zip,.txt'},el('label',{textContent:'Ripristina da file:'}));f.onchange=()=>ripristina(f.files[0]).catch(e=>alert('Ripristino non riuscito: '+e.message))}
+ var f=el('input',{type:'file',accept:'.json,.zip,.txt'},el('label',{textContent:'Ripristina da file:'}));f.onchange=()=>ripristina(f.files[0]).catch(e=>alert('Ripristino non riuscito: '+e.message));
+ el('p',{id:'stato-memoria'});mostraMemoria()}
 function nuovo(C){var t=ordinati(C),u=t[0],d=new Date(),oggi=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
  var r={id:id(),data:oggi,foglio:Math.max(0,...t.map(x=>+x.foglio||0))+1,impresa:u?u.impresa:'',meteo:'',note:'',mod:''};
  for(var k in SEZ)r[k]=[];C.r[r.id]=r;tocca(r);scheda(C,r)}
@@ -86,6 +89,7 @@ try{tema=localStorage.getItem(TK)||'auto'}catch(e){}
 function applicaTema(){if(TEMI.indexOf(tema)<0)tema='auto';if(tema==='auto')document.documentElement.removeAttribute('data-tema');else document.documentElement.setAttribute('data-tema',tema);bt.textContent='Tema: '+(tema==='auto'?'automatico':tema)}
 bt.onclick=()=>{tema=TEMI[(TEMI.indexOf(tema)+1)%3];try{localStorage.setItem(TK,tema)}catch(e){}applicaTema()};applicaTema();
 document.getElementById('ver').textContent=VERSIONE;
-if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+var st=navigator.storage;
+(st&&st.persisted?st.persisted().then(p=>p?true:(st.persist?st.persist():false)).catch(()=>null):Promise.resolve(null)).then(p=>{protetta=p;mostraMemoria()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 home();})();

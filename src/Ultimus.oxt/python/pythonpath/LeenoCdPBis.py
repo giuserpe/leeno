@@ -57,7 +57,8 @@ Esito = namedtuple(
     'desc_vecchia desc_nuova prezzo_vecchio prezzo_nuovo nota riga_prezzario')
 
 Risultato = namedtuple(
-    'Risultato', 'esiti allineate non_trovate ambigue escluse')
+    'Risultato',
+    'esiti allineate non_trovate ambigue escluse da_controllare')
 
 
 ########################################################################
@@ -177,6 +178,27 @@ def _valore(riga, colonna):
     return riga[colonna]
 
 
+def differenze(vecchia, nuova):
+    '''
+    Elenco di ciò che cambia tra due righe di Elenco Prezzi con lo stesso
+    codice: descrizione, unità di misura, prezzo (al centesimo).
+    '''
+    def prezzo(riga):
+        valore = _valore(riga, 4)
+        if isinstance(valore, (int, float)):
+            return round(valore, 2)
+        return testo_cella(valore).strip().upper()
+
+    diverse = []
+    if normalizza_testo(_valore(vecchia, 1)) != normalizza_testo(_valore(nuova, 1)):
+        diverse.append('descrizione')
+    if normalizza_um(_valore(vecchia, 2)) != normalizza_um(_valore(nuova, 2)):
+        diverse.append('unità di misura')
+    if prezzo(vecchia) != prezzo(nuova):
+        diverse.append('prezzo')
+    return diverse
+
+
 def confronta_voci(voci, righe_doc, righe_prezzario, soglia_verde,
                    soglia_giallo, esclusi=frozenset()):
     '''
@@ -197,6 +219,7 @@ def confronta_voci(voci, righe_doc, righe_prezzario, soglia_verde,
     non_trovate = []
     ambigue = []
     escluse = []
+    da_controllare = []
     for voce in voci:
         codice = voce.codice.strip()
         if codice.upper() in esclusi:
@@ -213,7 +236,20 @@ def confronta_voci(voci, righe_doc, righe_prezzario, soglia_verde,
         nuova = righe_prezzario[i_nuovo]
         codice_nuovo = testo_cella(nuova[0]).strip()
         if codice_nuovo.upper() == codice.upper():
-            allineate.append(voce)
+            # stesso codice: non si sostituisce, ma i dati possono essere cambiati
+            i_vecchio = idx_doc.get(codice.upper())
+            vecchia = righe_doc[i_vecchio] if i_vecchio is not None else None
+            diverse = differenze(vecchia, nuova) if vecchia is not None else []
+            if not diverse:
+                allineate.append(voce)
+                continue
+            da_controllare.append(Esito(
+                voce, codice_nuovo, '',
+                similarita(_valore(vecchia, 1), _valore(nuova, 1)),
+                testo_cella(_valore(vecchia, 2)), testo_cella(_valore(nuova, 2)),
+                testo_cella(_valore(vecchia, 1)), testo_cella(_valore(nuova, 1)),
+                _valore(vecchia, 4), _valore(nuova, 4),
+                'codice identico, diverso: ' + ', '.join(diverse), i_nuovo))
             continue
         i_vecchio = idx_doc.get(codice.upper())
         vecchia = righe_doc[i_vecchio] if i_vecchio is not None else None
@@ -236,7 +272,8 @@ def confronta_voci(voci, righe_doc, righe_prezzario, soglia_verde,
             voce, codice_nuovo, colore, sim, um_vecchia, um_nuova,
             desc_vecchia, desc_nuova, _valore(vecchia, 4), _valore(nuova, 4),
             nota, i_nuovo))
-    return Risultato(esiti, allineate, non_trovate, ambigue, escluse)
+    return Risultato(
+        esiti, allineate, non_trovate, ambigue, escluse, da_controllare)
 
 
 def riepilogo_conteggi(risultato):
@@ -250,6 +287,7 @@ def riepilogo_conteggi(risultato):
         'non_trovate': len(risultato.non_trovate),
         'ambigue': len(risultato.ambigue),
         'escluse': len(risultato.escluse),
+        'da_controllare': len(risultato.da_controllare),
     }
 
 
@@ -339,6 +377,16 @@ def righe_report(risultato, sostituite):
             formatta_prezzo(esito.prezzo_nuovo),
             'SI' if (voce.foglio, voce.riga) in sostituite else 'NO',
             esito.nota))
+    for esito in risultato.da_controllare:
+        voce = esito.voce
+        righe.append((
+            'DA CONTROLLARE', voce.foglio, voce.riga + 1, voce.numero,
+            voce.codice, esito.codice_nuovo, '',
+            formatta_similarita(esito.similarita), esito.um_vecchia,
+            esito.um_nuova, una_riga(esito.desc_vecchia, 100000),
+            una_riga(esito.desc_nuova, 100000),
+            formatta_prezzo(esito.prezzo_vecchio),
+            formatta_prezzo(esito.prezzo_nuovo), 'NO', esito.nota))
     for tipo, elenco, nota in (
             ('NON_TROVATA', risultato.non_trovate,
              'suffisso assente dal nuovo prezzario'),
@@ -683,7 +731,8 @@ def mostra_dialogo_conferma(esiti, conteggi):
         f"GIALLO {conteggi[GIALLO]}   ROSSO {conteggi[ROSSO]}\n"
         f"Già allineate {conteggi['allineate']}   "
         f"non trovate {conteggi['non_trovate']}   "
-        f"ambigue {conteggi['ambigue']}   escluse {conteggi['escluse']}")
+        f"ambigue {conteggi['ambigue']}   escluse {conteggi['escluse']}   "
+        f"da controllare {conteggi['da_controllare']}")
     clic, azione = _crea_ascoltatori(oDlg, oGrid, dati, stato, esiti)
     try:
         esito = oDlg.execute()
@@ -949,6 +998,10 @@ def _testo_riepilogo(conteggi, sostituite, aggiunte, percorso_report):
         f"non trovate: {conteggi['non_trovate']}   "
         f"ambigue: {conteggi['ambigue']}   escluse: {conteggi['escluse']}",
     ]
+    if conteggi['da_controllare']:
+        righe.append(
+            f"DA CONTROLLARE (codice identico, dati diversi): "
+            f"{conteggi['da_controllare']}")
     if percorso_report:
         righe.append(f'Report: {percorso_report}')
     return '\n'.join(righe)

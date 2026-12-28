@@ -13,15 +13,17 @@ Questa skill trasforma il registro tecnico dei commit in un racconto di valore p
 ## Procedura
 
 1. **Individuazione Punto di Partenza**:
-   Trova l'ultimo tag di rilascio stabile (es. `v3.25.0`):
+   La versione stabile è quella pubblicata in `LeenO.update.xml`; il tag corrispondente è `v<versione>`. Non usare `git describe`: i tag di rilascio stanno su `master` e da `dev` restituisce un tag superato.
    ```bash
-   git describe --tags --abbrev=0 --match "v*"
+   git fetch --tags
+   TAG="v$(sed -n 's/.*<version value="\([^"]*\)".*/\1/p' LeenO.update.xml)"
+   echo "$TAG"
    ```
 
 2. **Estrazione Log delle Modifiche**:
    Ottieni l'elenco dei commit dal tag ad oggi:
    ```bash
-   git log <ultimo_tag>..HEAD --pretty=format:"%s" --reverse
+   git log "$TAG"..HEAD --pretty=format:"%s" --reverse
    ```
 
 3. **Traduzione in Valore per l'Utente**:
@@ -37,6 +39,7 @@ Questa skill trasforma il registro tecnico dei commit in un racconto di valore p
 
 4. **Redazione dell'Articolo**:
    - **Tono**: Entusiasta ma concreto. Parla di tempo risparmiato e precisione.
+   - **Stile**: nessuna emoji e nessun trattino lungo (vedi `AGENTS.md`).
    - **No Informatichese**: Evita termini come "commit", "merge", "debug", "array", "parser".
    - **Focus**: "Cosa posso fare oggi che ieri non potevo fare (o facevo peggio)?"
 
@@ -53,14 +56,14 @@ Questa skill trasforma il registro tecnico dei commit in un racconto di valore p
 
 Continua l'evoluzione di LeenO per offrirti uno strumento sempre più affidabile per i tuoi computi metrici e la contabilità lavori. Ecco le principali novità introdotte negli ultimi giorni:
 
-### 🚀 Importazioni più facili e sicure
+### Importazioni più facili e sicure
 - **Listini Esterni**: Abbiamo reso l'importazione dei file XPWE molto più robusta. Se prima alcuni file con strutture particolari potevano creare problemi, ora il sistema li gestisce in modo intelligente, garantendo che tutti i tuoi dati arrivino correttamente a destinazione.
 - **Velocità Operativa**: Chi usa listini molto grandi noterà una maggiore fluidità nel caricamento e nella gestione delle impostazioni generali.
 
-### 🛠️ Stabilità e Precisione
+### Stabilità e Precisione
 - Abbiamo affinato i calcoli interni per garantire la massima precisione, specialmente quando si lavora con molte categorie e sottocategorie.
 - Migliorata la compatibilità con le versioni più recenti di LibreOffice per evitare rallentamenti grafici.
 
-### 📦 Prova subito le novità
+### Prova subito le novità
 Puoi scaricare l'ultima versione di prova dall'area [Versioni di Sviluppo](https://leeno.org/versioni-sviluppo/).
 ```

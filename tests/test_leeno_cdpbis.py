@@ -44,6 +44,26 @@ def riga_ep(codice, desc, um, prezzo):
     return (codice, desc, um, '', prezzo, '', '', '', '', '')
 
 
+# ---------------------------------------------------------- stesso codice
+
+@pytest.mark.parametrize('nuova, atteso', [
+    (('A.01', 'Scavo', 'm3', 12.0), 'prezzo'),
+    (('A.01', 'Scavo a mano', 'm3', 10.0), 'descrizione'),
+    (('A.01', 'Scavo', 'm2', 10.0), 'unità di misura'),
+])
+def test_stesso_codice_con_dati_diversi_e_da_controllare(cdp, nuova, atteso):
+    voce = cdp.Voce(foglio='COMPUTO', riga=4, numero='1', codice='A.01')
+    ris = cdp.confronta_voci(
+        [voce], [riga_ep('A.01', 'Scavo', 'm3', 10.0)], [riga_ep(*nuova)],
+        SOGLIA_VERDE, SOGLIA_GIALLO)
+    assert ris.esiti == [] and ris.allineate == []
+    assert atteso in ris.da_controllare[0].nota
+    assert cdp.riepilogo_conteggi(ris)['da_controllare'] == 1
+    riga = cdp.righe_report(ris, set())[0]
+    assert riga[0] == 'DA CONTROLLARE'
+    assert len(riga) == len(cdp.INTESTAZIONE_REPORT)
+
+
 # ---------------------------------------------------------------- prefisso
 
 @pytest.mark.parametrize('codice, atteso', [
@@ -179,7 +199,7 @@ def confronta(cdp, voci, doc, prez, esclusi=frozenset()):
 
 def test_confronto_voce_gia_allineata_viene_saltata(cdp):
     prez = [riga_ep('NEW25_A.1', 'Tubo', 'm', 10.0)]
-    doc = [riga_ep('NEW25_A.1', 'Tubo', 'm', 9.0)]
+    doc = [riga_ep('NEW25_A.1', 'Tubo', 'm', 10.0)]
     ris = confronta(cdp, [voce(cdp, 'NEW25_A.1')], doc, prez)
     assert ris.esiti == []
     assert len(ris.allineate) == 1
@@ -202,11 +222,12 @@ def test_confronto_righe_senza_prefisso_restano_invariate(cdp):
     assert [v.codice for v in ris.non_trovate] == ['000']
 
 
-def test_confronto_prezzario_senza_prefisso_stesso_codice_e_allineato(cdp):
+def test_confronto_stesso_codice_senza_prefisso_prezzo_diverso(cdp):
     prez = [riga_ep('A.01.001', 'Tubo', 'm', 10.0)]
     doc = [riga_ep('A.01.001', 'Tubo', 'm', 9.0)]
     ris = confronta(cdp, [voce(cdp, 'A.01.001')], doc, prez)
-    assert len(ris.allineate) == 1 and ris.esiti == []
+    assert ris.esiti == [] and ris.allineate == []
+    assert len(ris.da_controllare) == 1
 
 
 def test_confronto_verde_descrizione_identica(cdp):

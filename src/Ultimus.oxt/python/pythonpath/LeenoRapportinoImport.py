@@ -260,7 +260,7 @@ def personale_per_lavorazione(righe):
     '''
     Unisce personale, lavorazioni e ore per operaio di un rapporto.
     Restituisce [(lavorazione, addetti, ore, operai)] con
-    operai = [(nome, mansione e impresa, qualifica, ore)]. Il gruppo finale,
+    operai = [(nome, impresa, qualifica, ore)]. Il gruppo finale,
     con addetti None, raccoglie le ore non ripartite.
     '''
     def pulito(v):
@@ -275,7 +275,8 @@ def personale_per_lavorazione(righe):
             qual = next((pulito(q[7]) for q in quote if pulito(q[5]) == nome and q[7]), '')
         if qual and dett.endswith(qual):
             dett = dett[:-len(qual)].rstrip(' -')
-        anagrafica.setdefault(nome, (' - '.join(v for v in (dett, x[2]) if v), qual))
+        # la mansione compare solo se manca la qualifica
+        anagrafica.setdefault(nome, (x[2], qual or dett))
 
     gruppi, assegnate = [], {}
     for x in righe:
@@ -441,7 +442,7 @@ def impagina(oDoc):
         if gruppi_lavoro:
             scrivi(('',), ((0, 4),))
             scrivi(('PERSONALE E LAVORAZIONI',), ((0, 4),), True, 0xE2F0B6, True)
-            scrivi(('Lavorazione / operaio', 'Mansione / impresa', 'Qualifica', '', 'Ore'),
+            scrivi(('Lavorazione / operaio', 'Impresa', 'Qualifica', '', 'Ore'),
                    ((2, 3),), True, None, True)
             celle = []
             for lavoro, addetti, ore_lavoro, operai in gruppi_lavoro:

@@ -73,3 +73,4 @@ La skill `leeno-aggiorna-manuale` consulta questo file per evitare di duplicare 
 | 2026-12-28 | LeenoRapportinoImport.py | RIEPILOGO ORE: distinta delle ore del personale per qualifica | Capitolo RAPPORTINO; riga rev2.40 |
 | 2026-12-28 | tools/rapportino (non ancora committato) | Rapportino 0.3.0: scheda compatta, avvisi a richiesta, pulsanti fissi; ripristinato sw.js | Capitolo RAPPORTINO; schermate rigenerate; riga rev2.41 |
 | 2026-12-28 | LeenoRapportinoImport.py (non ancora committato) | RAPPORTI GIORNALIERI: unica tabella personale e lavorazioni | Capitolo RAPPORTINO; riga rev2.42 |
+| 2026-12-28 | LeenoRapportinoImport.py (non ancora committato) | RAPPORTI GIORNALIERI: tolta la mansione | Capitolo RAPPORTINO; riga rev2.43 |

@@ -256,6 +256,57 @@ def ore_per_qualifica(righe):
     return ore
 
 
+def personale_per_lavorazione(righe):
+    '''
+    Unisce personale, lavorazioni e ore per operaio di un rapporto.
+    Restituisce [(lavorazione, addetti, ore, operai)] con
+    operai = [(nome, mansione e impresa, qualifica, ore)]. Il gruppo finale,
+    con addetti None, raccoglie le ore non ripartite.
+    '''
+    def pulito(v):
+        return str(v).strip()
+
+    persone = [x for x in righe if x[3] == 'Personale']
+    quote = [x for x in righe if x[3] == 'Manodopera']
+    anagrafica = {}
+    for x in persone:
+        nome, dett, qual = pulito(x[4]), pulito(x[5]), pulito(x[7])
+        if not qual:  # registri precedenti: qualifica solo nelle ore per operaio
+            qual = next((pulito(q[7]) for q in quote if pulito(q[5]) == nome and q[7]), '')
+        if qual and dett.endswith(qual):
+            dett = dett[:-len(qual)].rstrip(' -')
+        anagrafica.setdefault(nome, (' - '.join(v for v in (dett, x[2]) if v), qual))
+
+    gruppi, assegnate = [], {}
+    for x in righe:
+        if x[3] == 'Categoria':
+            gruppi.append((x[4], x[6], x[8], []))
+    for x in quote:
+        nome = pulito(x[5])
+        operai = next((g[3] for g in gruppi
+                       if g[0] == x[4] and nome not in (o[0] for o in g[3])), None)
+        if operai is None:
+            continue
+        dett, qual = anagrafica.get(nome, ('', pulito(x[7])))
+        operai.append((nome, dett, qual, x[8]))
+        if isinstance(x[8], float):
+            assegnate[nome] = assegnate.get(nome, 0.0) + x[8]
+
+    residui, restanti = [], dict(assegnate)
+    for x in persone:
+        nome = pulito(x[4])
+        ore = x[8]
+        if isinstance(ore, float):
+            usate = min(ore, restanti.get(nome, 0.0))
+            restanti[nome] = restanti.get(nome, 0.0) - usate
+            ore = round(ore - usate, 2)
+        if nome not in assegnate or (isinstance(ore, float) and ore > 0):
+            residui.append((nome, *anagrafica[nome], ore))
+    if residui:
+        gruppi.append(('Ore non ripartite', None, '', residui))
+    return gruppi
+
+
 def _cartella_doc(oDoc):
     url = oDoc.getURL()
     return os.path.dirname(uno.fileUrlToSystemPath(url)) if url else None
@@ -368,9 +419,6 @@ def impagina(oDoc):
         n += 1
 
     intestazioni = {
-        'Personale': ('PERSONALE', ('Cognome e nome', 'Mansione / impresa', '', '', 'Ore')),
-        'Categoria': ('LAVORAZIONI ESEGUITE', ('Descrizione', '', 'Addetti', '', 'Ore')),
-        'Manodopera': ('ORE PER OPERAIO E LAVORAZIONE', ('Lavorazione', 'Operaio', 'Qualifica', '', 'Ore')),
         'Materiale': ('MATERIALI', ('Materiale', 'Fornitore / DDT', 'Quantità', 'U.M.', '')),
         'Mezzo': ('MEZZI E ATTREZZATURE', ('Mezzo', 'Nolo da / proprietà', '', '', 'Ore')),
     }
@@ -387,32 +435,42 @@ def impagina(oDoc):
         scrivi(('RAPPORTO GIORNALIERO DI CANTIERE',), ((0, 4),), True)
         scrivi((f'Lavori di: {cantiere}',), ((0, 4),))
         scrivi((f'Data: {giorno(data)}     Foglio n. {testo(foglio)}     Impresa: {impresa}     Meteo: {meteo}',), ((0, 4),))
-        ore = {'Personale': 0.0, 'Mezzo': 0.0}
+        ore = {sez: sum(x[8] for x in righe if x[3] == sez and isinstance(x[8], float))
+               for sez in ('Personale', 'Mezzo')}
+        gruppi_lavoro = personale_per_lavorazione(righe)
+        if gruppi_lavoro:
+            scrivi(('',), ((0, 4),))
+            scrivi(('PERSONALE E LAVORAZIONI',), ((0, 4),), True, 0xE2F0B6, True)
+            scrivi(('Lavorazione / operaio', 'Mansione / impresa', 'Qualifica', '', 'Ore'),
+                   ((2, 3),), True, None, True)
+            celle = []
+            for lavoro, addetti, ore_lavoro, operai in gruppi_lavoro:
+                if addetti is None:
+                    scrivi((lavoro,), ((0, 4),), True, 0xF2F2F2, True)
+                else:
+                    num = f'{testo(addetti)} addett{"o" if addetti == 1 else "i"}' if addetti != '' else ''
+                    scrivi((lavoro, '', num, '', ore_lavoro), ((0, 1), (2, 3)),
+                           True, 0xF2F2F2, True)
+                for nome, dett, qual, h in operai:
+                    scrivi((nome, dett, qual, '', h), ((2, 3),), bordo=True)
+                    celle.append(f'E{n}')
+            totale = f'=SUM({";".join(celle)})' if celle else ore['Personale']
+            scrivi(('Totale ore personale', '', '', '', totale), ((0, 3),), True, None, True)
         for sezione, (titolo, colonne) in intestazioni.items():
             elenco = [x for x in righe if x[3] == sezione]
             if not elenco:
                 continue
             scrivi(('',), ((0, 4),))
             scrivi((titolo,), ((0, 4),), True, 0xE2F0B6, True)
-            unite = {'Categoria': ((0, 1),), 'Manodopera': ((2, 3),)}.get(sezione, ())
-            scrivi(colonne, unite, True, None, True)
+            scrivi(colonne, (), True, None, True)
             primo = n + 1
             for x in elenco:
-                if sezione == 'Personale':
-                    dett = ' - '.join(v for v in (x[5], x[2]) if v)
-                    valori = (x[4], dett, '', '', x[8])
-                elif sezione == 'Categoria':
-                    valori = (x[4], '', x[6], '', x[8])
-                elif sezione == 'Manodopera':
-                    valori = (x[4], x[5], x[7], '', x[8])
+                if sezione == 'Mezzo':
+                    valori = (x[4], x[5], '', '', x[8])
                 else:
                     valori = (x[4], x[5], x[6], x[7], x[8])
-                scrivi(valori, unite, bordo=True)
-                if sezione == 'Categoria':
-                    s.getCellByPosition(2, n - 1).NumberFormat = 0
-                if sezione in ore and isinstance(x[8], float):
-                    ore[sezione] += x[8]
-            if sezione in ore:
+                scrivi(valori, bordo=True)
+            if sezione == 'Mezzo':
                 scrivi(('Totale ore', '', '', '', f'=SUM(E{primo}:E{n})'), ((0, 3),), True, None, True)
         note = '\n'.join(x[4] for x in righe if x[3] == 'Note')
         if note:

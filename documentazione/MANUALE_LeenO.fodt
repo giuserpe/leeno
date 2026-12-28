@@ -9198,6 +9198,20 @@
       <text:p text:style-name="P42"/>
      </table:table-cell>
     </table:table-row>
+    <table:table-row>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P43">3.26.xx-rev2.42</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P44">Dicembre 2026</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.A2" office:value-type="string">
+      <text:p text:style-name="P41">Capitolo RAPPORTINO: personale e lavorazioni in un’unica tabella.</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="Table5.D2" office:value-type="string">
+      <text:p text:style-name="P42"/>
+     </table:table-cell>
+    </table:table-row>
    </table:table>
    <text:p text:style-name="OOoTextBody"/>
    <text:list xml:id="list90816715158746" text:continue-numbering="true" text:style-name="Numbering_20_1">
@@ -54351,7 +54365,7 @@ QhIAAACACIQkAAAAABEISQAAAAAiEJIAAAAARCAkAQAAAIhASAIAAAAQgZAEAAAAIAIhCQAAAEDE
    <text:p text:style-name="P107"><text:span text:style-name="T668">Ripristina da file:</text:span> rilegge una copia salvata, anche su un altro telefono. Il cantiere viene riconosciuto dal nome o creato; dopo conferma, i rapporti già presenti vengono sostituiti.</text:p>
    <text:h text:style-name="P432" text:outline-level="3"><text:bookmark-start text:name="__RefHeading__rapportino_import"/>Importare il rapportino in LeenO<text:bookmark-end text:name="__RefHeading__rapportino_import"/></text:h>
    <text:p text:style-name="P107">Si apre un Giornale Lavori, lo si salva (necessario per le foto e per il PDF) e si sceglie <text:span text:style-name="T668">LeenO&gt;Importa/Esporta...&gt;Importa rapportino nel Giornale Lavori...</text:span>, selezionando il file .json o .zip. Il foglio GIORNALE non viene modificato. L’importazione usa tre fogli:</text:p>
-   <text:p text:style-name="P107"><text:span text:style-name="T668">REGISTRO RAPPORTI</text:span> raccoglie i dati riga per riga; <text:span text:style-name="T668">RAPPORTI GIORNALIERI</text:span> presenta un rapporto per pagina, con le foto e le eventuali segnalazioni; <text:span text:style-name="T668">RIEPILOGO ORE</text:span> riporta le ore di personale e mezzi per ciascun rapporto, con la distinta delle ore del personale per qualifica (una colonna per ogni qualifica presente; le persone senza qualifica sono in <text:span text:style-name="T668">Ore non indicata</text:span>) e i totali in fondo. La distinta si basa sulle ore indicate in <text:span text:style-name="T668">Personale presente</text:span>. Se le ore sono ripartite per operaio, <text:span text:style-name="T668">RAPPORTI GIORNALIERI</text:span> riporta anche il prospetto <text:span text:style-name="T668">ORE PER OPERAIO E LAVORAZIONE</text:span>, con lavorazione, operaio, qualifica e ore. Importando di nuovo un rapporto, nel registro viene sostituito e non duplicato.</text:p>
+   <text:p text:style-name="P107"><text:span text:style-name="T668">REGISTRO RAPPORTI</text:span> raccoglie i dati riga per riga; <text:span text:style-name="T668">RAPPORTI GIORNALIERI</text:span> presenta un rapporto per pagina, con le foto e le eventuali segnalazioni; <text:span text:style-name="T668">RIEPILOGO ORE</text:span> riporta le ore di personale e mezzi per ciascun rapporto, con la distinta delle ore del personale per qualifica (una colonna per ogni qualifica presente; le persone senza qualifica sono in <text:span text:style-name="T668">Ore non indicata</text:span>) e i totali in fondo. La distinta si basa sulle ore indicate in <text:span text:style-name="T668">Personale presente</text:span>. In <text:span text:style-name="T668">RAPPORTI GIORNALIERI</text:span> la tabella <text:span text:style-name="T668">PERSONALE E LAVORAZIONI</text:span> elenca sotto ogni lavorazione gli operai, con mansione, impresa, qualifica e ore; le ore non assegnate a una lavorazione sono in <text:span text:style-name="T668">Ore non ripartite</text:span>. Importando di nuovo un rapporto, nel registro viene sostituito e non duplicato.</text:p>
    <text:p text:style-name="P107"><text:span text:style-name="T668">Attenzione:</text:span> a ogni importazione i fogli RAPPORTI GIORNALIERI e RIEPILOGO ORE vengono ricreati, quindi le modifiche fatte a mano su di essi si perdono. Le foto sono copiate nella cartella FOTO/rapportino accanto al documento.</text:p>
    <text:p text:style-name="P107">Al termine viene creato accanto al documento il file Rapporti_giornalieri.pdf, sostituendo quello precedente. Con <text:span text:style-name="T668">LeenO&gt;Importa/Esporta...&gt;Esporta PDF dei rapporti giornalieri...</text:span> si può salvare il PDF con altro nome o in altra cartella; il foglio viene esportato così com’è, comprese le modifiche manuali.</text:p>
    <text:list text:continue-numbering="true" text:style-name="Numbering_20_1">

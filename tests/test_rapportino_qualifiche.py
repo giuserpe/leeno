@@ -26,3 +26,8 @@ def test_registro_precedente_senza_um():
     for x in righe:
         x[7] = ''
     assert imp.ore_per_qualifica(righe)['Specializzato'] == 8.0
+
+
+def test_ore_di_presenza_diverse_dalle_lavorazioni():
+    righe = imp.righe_rapporto(dict(RAPPORTO, categorie=[['Scavo', '1', '6', [['Rossi', '6']]]]))
+    assert 'Rossi: 8,00 ore di presenza, 6,00 nelle lavorazioni.' in imp.controlli(righe)

@@ -197,6 +197,132 @@ def _pagina(oDoc, s, larghezze):
         s.getColumns().getByIndex(i).Width = w
 
 
+# larghezze in 1/100 mm delle sei colonne del foglio RAPPORTI GIORNALIERI
+_COLONNE = (5500, 2000, 2500, 2700, 3700, 1800)
+_ALTEZZA_PAGINA = 27000
+
+
+def _due(v):
+    return f'{v:.2f}'.replace('.', ',') if isinstance(v, float) else str(v)
+
+
+class _Foglio:
+    '''Scrive i rapporti riga per riga, con altezze e salti pagina espliciti.'''
+
+    def __init__(self, oDoc, foglio):
+        self.s = foglio
+        self.n = 0
+        self.usata = 0
+        italiano = uno.createUnoStruct('com.sun.star.lang.Locale')
+        italiano.Language, italiano.Country = 'it', 'IT'
+        # 4 = com.sun.star.i18n.NumberFormatIndex.NUMBER_1000DEC2
+        self.decimali = oDoc.getNumberFormats().getFormatIndex(4, italiano)
+
+    def altezza(self, valori, larghi):
+        '''Altezza stimata: OptimalHeight ignora le celle unite.'''
+        righe, col = 1, 0
+        for v, quante in zip(valori, larghi):
+            per_riga = max(1, int(sum(_COLONNE[col:col + quante]) / 185))
+            v = '' if str(v).startswith('=') else str(v)  # il totale sta in una riga
+            righe = max(righe, sum(max(1, -(-len(x) // per_riga)) for x in v.split('\n')))
+            col += quante
+        return 120 + 420 * righe
+
+    def nuova_pagina(self):
+        self.s.getRows().getByIndex(self.n).IsStartOfNewPage = True
+        self.usata = 0
+
+    def spazio(self, serve):
+        if self.usata and self.usata + serve > _ALTEZZA_PAGINA:
+            self.nuova_pagina()
+
+    def scrivi(self, valori, larghi, grassetto=False, sfondo=None, bordo=False, destra=(),
+               centro=False, altezza=None):
+        altezza = altezza or self.altezza(valori, larghi)
+        self.spazio(altezza)
+        area = self.s.getCellRangeByPosition(0, self.n, 5, self.n)
+        area.CharFontName = 'Liberation Sans'
+        area.CharHeight = 10
+        area.ParaLeftMargin = area.ParaRightMargin = 120
+        area.IsTextWrapped = True
+        area.VertJustify = 1  # in alto
+        linea = uno.createUnoStruct('com.sun.star.table.BorderLine2')
+        linea.LineWidth = 18
+        col = 0
+        for i, (v, quante) in enumerate(zip(valori, larghi)):
+            cella = self.s.getCellByPosition(col, self.n)
+            if isinstance(v, str) and v.startswith('=SUM('):
+                cella.setFormula(v)
+                cella.NumberFormat = self.decimali
+            elif isinstance(v, float):
+                cella.setValue(v)
+                cella.NumberFormat = self.decimali
+            else:
+                cella.setString(v)  # mai interpretato come formula
+            unita = self.s.getCellRangeByPosition(col, self.n, col + quante - 1, self.n)
+            if quante > 1:
+                unita.merge(True)
+            if bordo:
+                unita.TableBorder2 = _bordo(linea)
+            if centro:
+                cella.HoriJustify = uno.Enum('com.sun.star.table.CellHoriJustify', 'CENTER')
+            elif i in destra:
+                cella.HoriJustify = uno.Enum('com.sun.star.table.CellHoriJustify', 'RIGHT')
+            col += quante
+        if grassetto:
+            area.CharWeight = 150
+        if sfondo is not None:
+            area.CellBackColor = sfondo
+            if sfondo == 0x121A23:
+                area.CharColor = 0xFFFFFF
+        self.s.getRows().getByIndex(self.n).Height = altezza
+        self.n += 1
+        self.usata += altezza
+
+    def riga_dati(self, *coppie):
+        '''Riga di intestazione "Etichetta: valore" con l'etichetta in grassetto.'''
+        testi = [f'{e}: {v}' for e, v in coppie]
+        larghi = (6,) if len(coppie) == 1 else (2, 4)
+        riga = self.n
+        self.scrivi(testi, larghi)
+        col = 0
+        for (etichetta, _v), quante in zip(coppie, larghi):
+            cursore = self.s.getCellByPosition(col, riga).createTextCursor()
+            cursore.gotoStart(False)
+            cursore.goRight(len(etichetta) + 1, True)
+            cursore.CharWeight = 150
+            col += quante
+
+    def sezione(self, titolo, prima_riga=540):
+        self.spazio(400 + 540 + prima_riga)  # il titolo non resta a fondo pagina
+        if self.usata:
+            self.scrivi(('',), (6,), altezza=400)
+        self.scrivi((titolo,), (6,), grassetto=True, sfondo=0xE2F0B6, bordo=True)
+
+    def tabella(self, titolo, colonne, larghi, righe, destra=(), totale=None):
+        if not righe:
+            return
+        self.sezione(titolo, 540 + self.altezza(righe[0], larghi))
+        self.scrivi(colonne, larghi, grassetto=True, sfondo=0xF2F2F2, bordo=True, destra=destra)
+        ultima = len(colonne) - 1
+        lettera = 'ABCDEF'[sum(larghi[:ultima])]
+        celle = []
+        for valori in righe:
+            self.scrivi(valori, larghi, bordo=True, destra=destra)
+            celle.append(f'{lettera}{self.n}')
+        if totale:
+            self.scrivi((totale, f'=SUM({";".join(celle)})'), (sum(larghi[:ultima]), larghi[ultima]),
+                        grassetto=True, bordo=True, destra=(1,))
+
+
+def _bordo(linea):
+    bordo = uno.createUnoStruct('com.sun.star.table.TableBorder2')
+    for lato in ('TopLine', 'BottomLine', 'LeftLine', 'RightLine'):
+        setattr(bordo, lato, linea)
+        setattr(bordo, f'Is{lato}Valid', True)
+    return bordo
+
+
 def controlli(righe):
     '''Incongruenze di un rapporto, a partire dalle sue righe di registro.'''
     def num(v):
@@ -225,13 +351,26 @@ def controlli(righe):
         elif a > len(persone):
             errori.append(f'{t}: {a:g} addetti, ma il personale registrato è di {len(persone)}.')
         elif h > sum(massime[:int(a)]) + 0.001:
-            errori.append(f'{t}: {h:g} ore sono troppe per {a:g} addetti.')
+            errori.append(f'{t}: {_due(h)} ore sono troppe per {a:g} addetti.')
         if h <= 0:
             errori.append(f'{t}: mancano le ore.')
+    quote = [x for x in righe if x[3] == 'Manodopera']
+    if quote:
+        for x in persone:
+            nome = str(x[4]).strip()
+            ore = sum((num(q[8]) for q in quote if str(q[5]).strip() == nome), 0.0)
+            if nome and abs(ore - num(x[8])) > 0.001:
+                errori.append(f'{nome}: {_due(num(x[8]))} ore di presenza, '
+                              f'{_due(ore)} nelle lavorazioni.')
+        nomi = {str(x[4]).strip() for x in persone}
+        for nome in dict.fromkeys(str(q[5]).strip() for q in quote):
+            if nome not in nomi:
+                errori.append(f'{nome}: ore in una lavorazione ma assente dal personale.')
     op = sum(num(x[8]) for x in persone)
     ol = sum(num(x[8]) for x in lavori)
     if abs(op - ol) > 0.001:
-        errori.append(f'Ore del personale ({op:g}) diverse dalle ore delle lavorazioni ({ol:g}).')
+        errori.append(f'Ore del personale ({_due(float(op))}) diverse '
+                      f'dalle ore delle lavorazioni ({_due(float(ol))}).')
     for x in righe:
         if x[3] == 'Materiale' and (not x[4] or num(x[6]) <= 0):
             errori.append(f'{x[4] or "Materiale senza nome"}: indicare materiale e quantità.')
@@ -386,43 +525,10 @@ def impagina(oDoc):
         return f'{v:g}'.replace('.', ',') if isinstance(v, float) else v
 
     s = _foglio_pulito(oDoc, 'RAPPORTI GIORNALIERI')
-    _pagina(oDoc, s, (7000, 5200, 2000, 2000, 2000))
-    n = 0
-
-    def scrivi(valori, unite=(), grassetto=False, sfondo=None, bordo=False):
-        nonlocal n
-        area = s.getCellRangeByPosition(0, n, 4, n)
-        for j, v in enumerate(valori):
-            cella = s.getCellByPosition(j, n)
-            if isinstance(v, str) and v.startswith('=SUM('):
-                cella.setFormula(v)
-                cella.NumberFormat = _due_decimali(oDoc)
-            elif isinstance(v, float):
-                cella.setValue(v)
-                cella.NumberFormat = _due_decimali(oDoc)
-            else:
-                cella.setString(v)
-        for da, a in unite:
-            s.getCellRangeByPosition(da, n, a, n).merge(True)
-        area.IsTextWrapped = True
-        area.VertJustify = 1  # in alto
-        if grassetto:
-            area.CharWeight = 150
-        if sfondo is not None:
-            area.CellBackColor = sfondo
-        if bordo:
-            linea = uno.createUnoStruct('com.sun.star.table.BorderLine2')
-            linea.LineWidth = 18
-            for i in range(5):
-                c = s.getCellByPosition(i, n)
-                c.TopBorder = c.BottomBorder = c.LeftBorder = c.RightBorder = linea
-        s.getRows().getByIndex(n).OptimalHeight = True
-        n += 1
-
-    intestazioni = {
-        'Materiale': ('MATERIALI', ('Materiale', 'Fornitore / DDT', 'Quantità', 'U.M.', '')),
-        'Mezzo': ('MEZZI E ATTREZZATURE', ('Mezzo', 'Nolo da / proprietà', '', '', 'Ore')),
-    }
+    # stesse sezioni, colonne e larghezze della stampa di Rapportino (tools/rapportino/app.js)
+    _pagina(oDoc, s, _COLONNE)
+    f = _Foglio(oDoc, s)
+    base = _cartella_doc(oDoc)
     riepilogo = []
     anomalie = 0
     for righe in gruppi.values():
@@ -430,79 +536,85 @@ def impagina(oDoc):
         cantiere = righe[0][10]
         # l'impresa del rapporto puo' differire da quella delle singole persone
         impresa = next((x[2] for x in righe if x[3] != 'Personale'), impresa)
-        meteo = ' '.join(x[4] for x in righe if x[3] == 'Meteo')
-        if n:
-            s.getRows().getByIndex(n).IsStartOfNewPage = True
-        scrivi(('RAPPORTO GIORNALIERO DI CANTIERE',), ((0, 4),), True)
-        scrivi((f'Lavori di: {cantiere}',), ((0, 4),))
-        scrivi((f'Data: {giorno(data)}     Foglio n. {testo(foglio)}     Impresa: {impresa}     Meteo: {meteo}',), ((0, 4),))
+        meteo = ' '.join(x[4] for x in righe if x[3] == 'Meteo').rstrip('.')
+        if f.n:
+            f.nuova_pagina()
+        f.scrivi(('RAPPORTO GIORNALIERO DI CANTIERE',), (6,), grassetto=True, sfondo=0x121A23,
+                 centro=True)
+        f.riga_dati(('Lavori di', cantiere))
+        f.riga_dati(('Data', giorno(data)), ('Foglio n.', testo(foglio)))
+        f.riga_dati(('Impresa', impresa))
+        f.riga_dati(('Meteo', meteo))
         ore = {sez: sum(x[8] for x in righe if x[3] == sez and isinstance(x[8], float))
                for sez in ('Personale', 'Mezzo')}
+
+        # qualifica o, se manca, mansione: la stessa regola della stampa dal telefono
         gruppi_lavoro = personale_per_lavorazione(righe)
-        if gruppi_lavoro:
-            scrivi(('',), ((0, 4),))
-            scrivi(('PERSONALE E LAVORAZIONI',), ((0, 4),), True, 0xE2F0B6, True)
-            scrivi(('Lavorazione / operaio', 'Impresa', 'Qualifica', '', 'Ore'),
-                   ((2, 3),), True, None, True)
-            celle = []
-            for lavoro, addetti, ore_lavoro, operai in gruppi_lavoro:
-                if addetti is None:
-                    scrivi((lavoro,), ((0, 4),), True, 0xF2F2F2, True)
-                else:
-                    num = f'{testo(addetti)} addett{"o" if addetti == 1 else "i"}' if addetti != '' else ''
-                    scrivi((lavoro, '', num, '', ore_lavoro), ((0, 1), (2, 3)),
-                           True, 0xF2F2F2, True)
-                for nome, dett, qual, h in operai:
-                    scrivi((nome, dett, qual, '', h), ((2, 3),), bordo=True)
-                    celle.append(f'E{n}')
-            totale = f'=SUM({";".join(celle)})' if celle else ore['Personale']
-            scrivi(('Totale ore personale', '', '', '', totale), ((0, 3),), True, None, True)
-        for sezione, (titolo, colonne) in intestazioni.items():
-            elenco = [x for x in righe if x[3] == sezione]
-            if not elenco:
-                continue
-            scrivi(('',), ((0, 4),))
-            scrivi((titolo,), ((0, 4),), True, 0xE2F0B6, True)
-            scrivi(colonne, (), True, None, True)
-            primo = n + 1
-            for x in elenco:
-                if sezione == 'Mezzo':
-                    valori = (x[4], x[5], '', '', x[8])
-                else:
-                    valori = (x[4], x[5], x[6], x[7], x[8])
-                scrivi(valori, bordo=True)
-            if sezione == 'Mezzo':
-                scrivi(('Totale ore', '', '', '', f'=SUM(E{primo}:E{n})'), ((0, 3),), True, None, True)
+        anagrafica = {}
+        for x in (x for x in righe if x[3] == 'Personale'):
+            qual, dett = str(x[7]).strip(), str(x[5]).strip()
+            if not qual:
+                qual = next((str(q[7]).strip() for q in righe if q[3] == 'Manodopera'
+                             and str(q[5]).strip() == str(x[4]).strip() and q[7]), dett)
+            anagrafica[len(anagrafica)] = (x[4], x[2] or impresa, qual, x[8])
+        f.tabella('PERSONALE PRESENTE',
+                  ('Cognome e nome', 'Impresa', 'Qualifica / Mansione', 'Ore'), (2, 2, 1, 1),
+                  list(anagrafica.values()), destra=(3,), totale='Totale ore personale')
+
+        ripartito = any(x[3] == 'Manodopera' for x in righe)
+        lavori = []
+        for lavoro, addetti, ore_lavoro, operai in gruppi_lavoro:
+            chi = '\n'.join(f'{o[0]}: {_due(o[3])} ore' for o in operai)
+            if addetti is None:
+                if not ripartito:
+                    continue
+                lavori.append(('Ore non assegnate a una lavorazione', chi, '',
+                               sum(o[3] for o in operai if isinstance(o[3], float))))
+            else:
+                lavori.append((lavoro, chi, testo(addetti), ore_lavoro))
+        f.tabella('LAVORAZIONI ESEGUITE', ('Lavorazione', 'Chi ha lavorato', 'Addetti', 'Ore'),
+                  (2, 2, 1, 1), lavori, destra=(2, 3), totale='Totale ore lavorazioni')
+
+        materiali = []
+        for x in (x for x in righe if x[3] == 'Materiale'):
+            forn, ddt = str(x[5]), ''
+            testa, sep, coda = forn.rpartition('DDT ')
+            if sep and (not testa or testa.endswith(' - ')):
+                forn, ddt = testa[:-3], coda
+            materiali.append((x[4], x[6], x[7], forn, ddt))
+        f.tabella('MATERIALI IMPIEGATI', ('Materiale', 'Quantità', 'U.M.', 'Fornitore', 'N. DDT'),
+                  (1, 1, 1, 2, 1), materiali, destra=(1,))
+        f.tabella('MEZZI E ATTREZZATURE',
+                  ('Mezzo o utensile', 'Nolo da / proprietà', 'Ore'), (2, 3, 1),
+                  [(x[4], x[5], x[8]) for x in righe if x[3] == 'Mezzo'], destra=(2,),
+                  totale='Totale ore mezzi')
         note = '\n'.join(x[4] for x in righe if x[3] == 'Note')
         if note:
-            scrivi(('',), ((0, 4),))
-            scrivi(('NOTE',), ((0, 4),), True, 0xE2F0B6, True)
-            scrivi((note,), ((0, 4),), bordo=True)
-            s.getRows().getByIndex(n - 1).Height = 500 * (1 + len(note) // 90 + note.count('\n'))
-        base = _cartella_doc(oDoc)
+            f.sezione('NOTE', f.altezza((note,), (6,)))
+            f.scrivi((note,), (6,), bordo=True)
+
         cartella = os.path.join(base, 'FOTO', 'rapportino', righe[0][-1]) if base else ''
         if cartella and os.path.isdir(cartella):
-            foto = sorted(f for f in os.listdir(cartella) if f.lower().endswith('.jpg'))
+            foto = sorted(x for x in os.listdir(cartella) if x.lower().endswith('.jpg'))
             if foto:
-                scrivi(('',), ((0, 4),))
-                scrivi(('FOTO',), ((0, 4),), True, 0xE2F0B6, True)
+                f.sezione('FOTO', 4700)
             for i in range(0, len(foto), 3):
-                scrivi(('',), ((0, 4),))
-                s.getRows().getByIndex(n - 1).Height = 4700
+                f.scrivi(('',), (6,), altezza=4700)
                 for j, nome in enumerate(foto[i:i + 3]):
-                    _inserisci_foto(oDoc, s, s.getCellByPosition(0, n - 1),
+                    _inserisci_foto(oDoc, s, s.getCellByPosition(0, f.n - 1),
                                     os.path.join(cartella, nome), 5900, 4500, j * 6066)
-        scrivi(('',), ((0, 4),))
-        scrivi(("Per l'esecutore", '', 'Per il committente'), ((2, 4),))
-        scrivi(('', '', ''), ((2, 4),))
-        scrivi(('______________________', '', '______________________'), ((2, 4),))
+
         errori = controlli(righe)
         if errori:
             anomalie += 1
-            scrivi(('',), ((0, 4),))
-            scrivi(('DA VERIFICARE PRIMA DELLA FIRMA',), ((0, 4),), True, 0xFFDCD5, True)
+            f.sezione('DA VERIFICARE PRIMA DELLA FIRMA', sum(f.altezza((e,), (6,)) for e in errori))
             for e in errori:
-                scrivi((e,), ((0, 4),), bordo=True)
+                f.scrivi((e,), (6,), bordo=True)
+        f.spazio(2500)  # le firme non si dividono tra due pagine
+        f.scrivi(('',), (6,))
+        f.scrivi(("Per l'esecutore", 'Per il committente'), (3, 3))
+        f.scrivi(('', ''), (3, 3))
+        f.scrivi(('______________________', '______________________'), (3, 3))
         lavorazioni = '; '.join(x[4] for x in righe if x[3] == 'Categoria')
         riepilogo.append((data, foglio, impresa, lavorazioni, ore['Personale'], ore['Mezzo'],
                           'Da verificare' if errori else 'Regolare',

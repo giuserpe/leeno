@@ -1,7 +1,7 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.3.1',K='rapportino-v1',M=document.querySelector('main');
-var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica']],
+var VERSIONE='0.4.0',K='rapportino-v1',M=document.querySelector('main');
+var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica / Mansione']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
 mezzi:['Mezzi impiegati',['Mezzo o utensile','Nolo da / proprietà','Ore']]};
@@ -21,7 +21,7 @@ function mostraMemoria(){var p=document.getElementById('stato-memoria');if(!p)re
 function num(v){return parseFloat(String(v||'').replace(',','.'))||0}
 var decimale=c=>c.startsWith('Ore')||c==='Quantità',f2=v=>num(v).toFixed(2).replace('.',',');
 var QUAL=['Specializzato','Qualificato','Comune'];
-function qualifica(r,n){var p=r.personale.find(x=>(x[0]||'').trim()===n);return p&&p[4]||''}
+function qualifica(r,n){var p=r.personale.find(x=>(x[0]||'').trim()===n);return p&&(p[4]||p[2])||''}
 function somme(riga){var d=riga[3]||[];riga[1]=d.length?String(d.length):'';riga[2]=d.length?String(Math.round(d.reduce((t,x)=>t+num(x[1]),0)*100)/100):''}
 function operai(r,riga,p,fatto){p.textContent='';var d=riga[3]||[],nomi=new Set(r.personale.map(x=>(x[0]||'').trim()).concat(d.map(x=>x[0])).filter(Boolean));
  if(nomi.size)el('p',{textContent:'Ore per operaio in questa lavorazione:'},p);
@@ -56,11 +56,12 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)},'',T);
  for(let k in SEZ){let[titolo,col]=SEZ[k];var h=el('div',{className:'sez'}),tt=el('h2',{textContent:titolo},h),tot=el('span',{},h),sec=el('div',{className:'card'});var ore=()=>{var j=col.findIndex(c=>c.startsWith('Ore'));tot.textContent=r[k].length&&j>=0?f2(r[k].reduce((t,x)=>t+num(x[j]),0))+' h':''};ore();sec.addEventListener('input',ore);
-  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]].filter(Boolean);if(k==='categorie'&&riga[1])sx[1]=riga[1]+' addetti';el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
+  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]||riga[2]].filter(Boolean);if(k==='categorie'&&riga[1])sx[1]=riga[1]+' addetti';el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
    var op,ins=[],dett=()=>{if(k!=='categorie')return;var blocca=()=>ins.slice(1).forEach(i=>i.readOnly=!!(riga[3]||[]).length);operai(C.r[r.id]||r,riga,op,()=>{ins[1].value=riga[1];ins[2].value=riga[2];blocca();titola();tocca(r)});blocca()};
-   box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;titola();tocca(r)},box,c.startsWith('Ore')?'number':'');ins[j]=i;if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
+   box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};/* personale: Mansione e Qualifica sono un campo solo, in posizione 4; la 2 resta per i dati già salvati */
+   (k==='personale'?[0,1,4,3]:col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},box,c.startsWith('Ore')?'number':'');ins[j]=i;if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
     i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
-    var l=el('datalist',{id:'d'+k+n+j},box);new Set((c==='Qualifica'?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
+    var l=el('datalist',{id:'d'+k+n+j},box);new Set((unito?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>unito?y[4]||y[2]:y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
    op=el('div',{},box);if(box.open)dett();
    btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
   btn('+ Aggiungi',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p piu',h);if(!r[k].length)sec.remove()}
@@ -73,13 +74,30 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
  var fine=fila();fine.id='azioni';btn('Indietro',home,'',fine);btn('Stampa o PDF',()=>stampa(C,r),'p',fine);
  btn('Elimina rapporto',()=>{if(confirm('Eliminare il rapporto e le sue foto?')){delete C.r[r.id];FotoStore.eliminaPerGiorno(S.attivo,r.id).catch(()=>{});salva();home()}},'elimina',M);scrollTo(0,y)}
 var privacy=()=>confirm('Il file contiene dati personali (nomi e ore). Condividerlo solo con chi ha titolo a riceverlo. Continuare?');
-function stampa(C,r){var c=controlli(r);c.avvisi=c.errori.concat(c.avvisi);if(!privacy())return;var P=document.getElementById('stampa');P.textContent='';
- el('h1',{textContent:'Rapporto giornaliero del cantiere'},P);
- el('p',{textContent:'Lavori di: '+C.nome},P);el('p',{textContent:'Data: '+r.data.split('-').reverse().join('/')+'   Foglio n. '+r.foglio+'   Impresa: '+(r.impresa||'')+'   Meteo: '+r.meteo},P);
- if(c.avvisi.length){var av=el('div',{className:'avviso'},P);el('strong',{textContent:'ATTENZIONE: dati da verificare'},av);c.avvisi.forEach(t=>el('div',{textContent:t},av))}
- for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:n&&decimale(c)&&!isNaN(parseFloat(riga[j]))?f2(riga[j]):riga[j]||''},tr));if(k==='categorie'&&n&&riga[3]&&riga[3].length)el('td',{colSpan:3,textContent:riga[3].map(d=>d[0]+(qualifica(r,d[0])?' ('+qualifica(r,d[0])+')':'')+': '+f2(d[1])+' ore').join('; ')},el('tr',{},tb))})}
- if(r.note){el('h3',{textContent:'Note'},P);el('p',{textContent:r.note},P).style.whiteSpace='pre-wrap'}
- FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob)},P);return i.decode().catch(()=>{})}))).then(()=>{var f=el('p',{textContent:'Per l’esecutore: ______________________     Per il committente: ______________________'},P);f.style.marginTop='3em';f.style.breakInside='avoid';print()})}
+/* Stampa: stesse sezioni, colonne e larghezze (mm) del foglio RAPPORTI GIORNALIERI (LeenoRapportinoImport.impagina) */
+function stampa(C,r){var c=controlli(r),err=c.errori.concat(c.avvisi);if(!privacy())return;var P=document.getElementById('stampa');P.textContent='';
+ var val=v=>String(v==null?'':v),ore=v=>val(v)&&!isNaN(parseFloat(val(v).replace(',','.')))?f2(v):val(v),somma=(a,j)=>f2(a.reduce((t,x)=>t+num(x[j]),0)),pieni=(k,n)=>r[k].filter(x=>x.slice(0,n).some(Boolean));
+ function riga(lab,v,p){el('b',{textContent:lab+': '},p);el('span',{textContent:v},p)}
+ function tabella(titolo,col,mm,righe,destra,totale){if(!righe.length)return;var tot=mm.reduce((a,b)=>a+b,0),tb=el('table',{},P);var g=el('colgroup',{},tb);mm.forEach(w=>el('col',{},g).style.width=(w*100/tot)+'%');
+  var th=el('thead',{},tb);el('th',{colSpan:col.length,textContent:titolo,className:'t'},el('tr',{},th));if(col.join('')){var h=el('tr',{},th);col.forEach((x,j)=>el('th',{textContent:x,className:destra.includes(j)?'n':''},h))}
+  var body=el('tbody',{},tb);righe.forEach(x=>{var tr=el('tr',{},body);x.forEach((v,j)=>el('td',{textContent:v,className:destra.includes(j)?'n':''},tr))});
+  if(totale!==undefined){var tr=el('tr',{className:'tot'},body);el('td',{colSpan:col.length-1,textContent:totale[0]},tr);el('td',{textContent:totale[1],className:'n'},tr)}}
+ el('h1',{textContent:'RAPPORTO GIORNALIERO DI CANTIERE'},P);
+ riga('Lavori di',C.nome,el('p',{},P));var p=el('p',{},P);riga('Data',r.data.split('-').reverse().join('/'),p);el('span',{textContent:'\u2003\u2003'},p);riga('Foglio n.',val(r.foglio),p);
+ riga('Impresa',val(r.impresa),el('p',{},P));riga('Meteo',val(r.meteo).replace(/\.$/,''),el('p',{},P));
+ var persone=pieni('personale',5),lavori=pieni('categorie',3);
+ tabella('PERSONALE PRESENTE',['Cognome e nome','Impresa','Qualifica / Mansione','Ore'],[75,52,37,18],persone.map(x=>[val(x[0]),x[1]||r.impresa||'',x[4]||x[2]||'',ore(x[3])]),[3],['Totale ore personale',somma(persone,3)]);
+ var quote={},ripartito=false,L=lavori.map(x=>{var d=x[3]||[];d.forEach(y=>{ripartito=true;var n=val(y[0]).trim();quote[n]=(quote[n]||0)+num(y[1])});return[val(x[0]),d.map(y=>y[0]+': '+f2(y[1])+' ore').join('\n'),val(x[1]),ore(x[2])]});
+ if(ripartito){var resto=persone.map(x=>[val(x[0]).trim(),Math.round((num(x[3])-(quote[val(x[0]).trim()]||0))*100)/100]).filter(x=>x[1]>0);
+  if(resto.length)L.push(['Ore non assegnate a una lavorazione',resto.map(x=>x[0]+': '+f2(x[1])+' ore').join('\n'),'',f2(resto.reduce((t,x)=>t+x[1],0))])}
+ tabella('LAVORAZIONI ESEGUITE',['Lavorazione','Chi ha lavorato','Addetti','Ore'],[75,52,37,18],L,[2,3],['Totale ore lavorazioni',f2(L.reduce((t,x)=>t+num(x[3]),0))]);
+ tabella('MATERIALI IMPIEGATI',['Materiale','Quantit\u00e0','U.M.','Fornitore','N. DDT'],[55,20,25,64,18],pieni('materiali',5).map(x=>[val(x[0]),ore(x[2]),val(x[1]),val(x[3]),val(x[4])]),[1]);
+ var mezzi=pieni('mezzi',3);
+ tabella('MEZZI E ATTREZZATURE',['Mezzo o utensile','Nolo da / propriet\u00e0','Ore'],[75,89,18],mezzi.map(x=>[val(x[0]),val(x[1]),ore(x[2])]),[2],['Totale ore mezzi',somma(mezzi,2)]);
+ if(r.note)tabella('NOTE',[''],[182],[[r.note]],[]);
+ FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>{if(!a.length)return;el('h2',{textContent:'FOTO'},P);var g=el('div',{className:'foto'},P);return Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob),alt:''},g);return i.decode().catch(()=>{})}))}).then(()=>{
+  if(err.length){var av=el('div',{className:'avviso'},P);el('h2',{textContent:'DA VERIFICARE PRIMA DELLA FIRMA'},av);err.forEach(t=>el('p',{textContent:t},av))}
+  var f=el('div',{className:'firme'},P);["Per l'esecutore",'Per il committente'].forEach(t=>{var d=el('div',{},f);el('p',{textContent:t},d);el('p',{textContent:'______________________'},d)});print()})}
 async function esporta(C){if(!privacy())return;var voci=[],foto=[];
  try{foto=await FotoStore.elencaPerCantiere(S.attivo)}catch(e){alert('Foto non leggibili: la copia contiene solo i testi.')}
  var j=JSON.stringify({schema_version:'1',origine:'rapportino',cantiere:C.nome,rapporti:Object.values(C.r)});

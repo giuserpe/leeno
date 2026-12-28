@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.3.0',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.3.1',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -79,8 +79,7 @@ function stampa(C,r){var c=controlli(r);c.avvisi=c.errori.concat(c.avvisi);if(!p
  if(c.avvisi.length){var av=el('div',{className:'avviso'},P);el('strong',{textContent:'ATTENZIONE: dati da verificare'},av);c.avvisi.forEach(t=>el('div',{textContent:t},av))}
  for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:n&&decimale(c)&&!isNaN(parseFloat(riga[j]))?f2(riga[j]):riga[j]||''},tr));if(k==='categorie'&&n&&riga[3]&&riga[3].length)el('td',{colSpan:3,textContent:riga[3].map(d=>d[0]+(qualifica(r,d[0])?' ('+qualifica(r,d[0])+')':'')+': '+f2(d[1])+' ore').join('; ')},el('tr',{},tb))})}
  if(r.note){el('h3',{textContent:'Note'},P);el('p',{textContent:r.note},P).style.whiteSpace='pre-wrap'}
- el('p',{textContent:'Per l’esecutore: ______________________     Per il committente: ______________________'},P).style.marginTop='3em';
- FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob)},P);return i.decode().catch(()=>{})}))).then(()=>print())}
+ FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob)},P);return i.decode().catch(()=>{})}))).then(()=>{var f=el('p',{textContent:'Per l’esecutore: ______________________     Per il committente: ______________________'},P);f.style.marginTop='3em';f.style.breakInside='avoid';print()})}
 async function esporta(C){if(!privacy())return;var voci=[],foto=[];
  try{foto=await FotoStore.elencaPerCantiere(S.attivo)}catch(e){alert('Foto non leggibili: la copia contiene solo i testi.')}
  var j=JSON.stringify({schema_version:'1',origine:'rapportino',cantiere:C.nome,rapporti:Object.values(C.r)});

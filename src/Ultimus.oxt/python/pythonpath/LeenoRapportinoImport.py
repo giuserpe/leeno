@@ -79,10 +79,24 @@ def righe_rapporto(r, link=''):
             if any(v[:n]):
                 yield v[:n]
 
+<<<<<<< Updated upstream
     for nome, impresa, mansione, ore in valori('personale', 4):
         riga('Personale', nome, mansione, ore=_numero(ore), impresa=impresa)
     for tipo, addetti, ore in valori('categorie', 3):
         riga('Categoria', tipo, qta=_numero(addetti), um='addetti', ore=_numero(ore))
+=======
+    qualifiche = {}
+    for nome, impresa, mansione, ore, qual in valori('personale', 5):
+        qualifiche[nome.strip()] = qual
+        dett = ' - '.join(x for x in (mansione, qual) if x)
+        riga('Personale', nome, dett, ore=_numero(ore), impresa=impresa)
+    for tipo, addetti, ore in valori('categorie', 3):
+        riga('Categoria', tipo, qta=_numero(addetti), um='addetti', ore=_numero(ore))
+    # ore per operaio: Dettaglio = nome, U.M. = qualifica
+    for v in r.get('categorie') or []:
+        for nome, ore in (v[3] if len(v) > 3 and v[3] else []):
+            riga('Manodopera', v[0], nome, um=qualifiche.get(nome, ''), ore=_numero(ore))
+>>>>>>> Stashed changes
     for mat, um, qta, forn, ddt in valori('materiali', 5):
         dett = ' - '.join(x for x in (forn, f'DDT {ddt}' if ddt else '') if x)
         riga('Materiale', mat, dett, _numero(qta), um)
@@ -345,6 +359,10 @@ def impagina(oDoc):
     intestazioni = {
         'Personale': ('PERSONALE', ('Cognome e nome', 'Mansione / impresa', '', '', 'Ore')),
         'Categoria': ('LAVORAZIONI ESEGUITE', ('Descrizione', '', 'Addetti', '', 'Ore')),
+<<<<<<< Updated upstream
+=======
+        'Manodopera': ('ORE PER OPERAIO E LAVORAZIONE', ('Lavorazione', 'Operaio', 'Qualifica', '', 'Ore')),
+>>>>>>> Stashed changes
         'Materiale': ('MATERIALI', ('Materiale', 'Fornitore / DDT', 'Quantità', 'U.M.', '')),
         'Mezzo': ('MEZZI E ATTREZZATURE', ('Mezzo', 'Nolo da / proprietà', '', '', 'Ore')),
     }
@@ -368,7 +386,11 @@ def impagina(oDoc):
                 continue
             scrivi(('',), ((0, 4),))
             scrivi((titolo,), ((0, 4),), True, 0xE2F0B6, True)
+<<<<<<< Updated upstream
             unite = ((0, 1),) if sezione == 'Categoria' else ()
+=======
+            unite = {'Categoria': ((0, 1),), 'Manodopera': ((2, 3),)}.get(sezione, ())
+>>>>>>> Stashed changes
             scrivi(colonne, unite, True, None, True)
             primo = n + 1
             for x in elenco:
@@ -377,6 +399,11 @@ def impagina(oDoc):
                     valori = (x[4], dett, '', '', x[8])
                 elif sezione == 'Categoria':
                     valori = (x[4], '', x[6], '', x[8])
+<<<<<<< Updated upstream
+=======
+                elif sezione == 'Manodopera':
+                    valori = (x[4], x[5], x[7], '', x[8])
+>>>>>>> Stashed changes
                 else:
                     valori = (x[4], x[5], x[6], x[7], x[8])
                 scrivi(valori, unite, bordo=True)

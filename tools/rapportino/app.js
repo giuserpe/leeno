@@ -1,7 +1,12 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
+<<<<<<< Updated upstream
 var VERSIONE='0.1.7',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore']],
+=======
+var VERSIONE='0.2.0',K='rapportino-v1',M=document.querySelector('main');
+var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica']],
+>>>>>>> Stashed changes
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
 mezzi:['Mezzi impiegati',['Mezzo o utensile','Nolo da / proprietà','Ore']]};
@@ -20,9 +25,24 @@ function mostraMemoria(){var p=document.getElementById('stato-memoria');if(!p)re
  p.textContent='Memoria del browser: '+(protetta===undefined?'verifica in corso.':protetta===true?'protetta.':protetta===false?'non protetta, il browser può cancellare questi dati. Salva copia spesso.':'protezione non verificabile. Salva copia spesso.')}
 function num(v){return parseFloat(String(v||'').replace(',','.'))||0}
 var decimale=c=>c.startsWith('Ore')||c==='Quantità',f2=v=>num(v).toFixed(2).replace('.',',');
+<<<<<<< Updated upstream
 function controlli(r){var e=[],w=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
  P.forEach(x=>{var n=(x[0]||'').trim(),h=num(x[3]),chi=n||'Operaio senza nome';if(!n)e.push('Personale: manca un nome.');else if(visti[n.toLowerCase()])e.push(n+' compare più volte.');visti[n.toLowerCase()]=1;if(h<=0||h>24)e.push(chi+': ore mancanti o non valide.')});
  L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)w.push(t+': '+f2(h)+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.')});
+=======
+var QUAL=['Specializzato','Qualificato','Comune'];
+function qualifica(r,n){var p=r.personale.find(x=>(x[0]||'').trim()===n);return p&&p[4]||''}
+function somme(riga){var d=riga[3]||[];riga[1]=d.length?String(d.length):'';riga[2]=d.length?String(Math.round(d.reduce((t,x)=>t+num(x[1]),0)*100)/100):''}
+function operai(r,riga,p,fatto){p.textContent='';var d=riga[3]||[],nomi=new Set(r.personale.map(x=>(x[0]||'').trim()).concat(d.map(x=>x[0])).filter(Boolean));
+ if(nomi.size)el('p',{textContent:'Ore per operaio in questa lavorazione:'},p);
+ nomi.forEach(n=>{var v=(riga[3]||[]).find(x=>x[0]===n),q=qualifica(r,n),i=campo(n+(q?' ('+q+')':''),v?v[1]:'',v=>{var a=(riga[3]||[]).filter(x=>x[0]!==n);if(num(v)>0)a.push([n,v]);riga[3]=a;somme(riga);fatto()},p,'number');i.step=.01;i.min=0})}
+function controlli(r){var e=[],w=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
+ P.forEach(x=>{var n=(x[0]||'').trim(),h=num(x[3]),chi=n||'Operaio senza nome';if(!n)e.push('Personale: manca un nome.');else if(visti[n.toLowerCase()])e.push(n+' compare più volte.');visti[n.toLowerCase()]=1;if(h<=0||h>24)e.push(chi+': ore mancanti o non valide.')});
+ L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)w.push(t+': '+f2(h)+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.')});
+ var det=L.flatMap(x=>x[3]||[]);
+ if(det.length){var nomi=P.map(x=>(x[0]||'').trim());P.forEach(x=>{var n=(x[0]||'').trim(),h=det.filter(d=>d[0]===n).reduce((t,d)=>t+num(d[1]),0);if(n&&Math.abs(h-num(x[3]))>.001)w.push(n+': '+f2(x[3])+' ore di presenza, '+f2(h)+' nelle lavorazioni.')});
+  new Set(det.map(d=>d[0])).forEach(n=>{if(!nomi.includes(n))e.push(n+': ore in una lavorazione ma assente dal personale.')})}
+>>>>>>> Stashed changes
  if(Math.abs(op-ol)>.001)w.push('Ore del personale ('+f2(op)+') diverse dalle ore delle lavorazioni ('+f2(ol)+').');
  pieni('materiali').forEach(x=>{if(!x[0]||num(x[2])<=0)e.push((x[0]||'Materiale senza nome')+': indicare materiale e quantità.')});
  pieni('mezzi').forEach(x=>{if(!x[0]||num(x[2])<=0||num(x[2])>24)e.push((x[0]||'Mezzo senza nome')+': indicare mezzo e ore valide.')});
@@ -46,10 +66,19 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';bt
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)});
  for(let k in SEZ){let[titolo,col]=SEZ[k];el('h2',{textContent:titolo});
+<<<<<<< Updated upstream
   r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta}),sm=el('summary',{},box),titola=()=>{sm.textContent=(n+1)+'. '+(riga.filter(Boolean).join(' · ')||'da compilare')};titola();
    box.ontoggle=()=>{if(box.open){aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;titola();tocca(r)},box,c.startsWith('Ore')?'number':'');if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
     i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
     var l=el('datalist',{id:'d'+k+n+j},box);new Set(Object.values(C.r).flatMap(x=>x[k].map(y=>y[j])).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
+=======
+  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta}),sm=el('summary',{},box),titola=()=>{sm.textContent=(n+1)+'. '+(riga.slice(0,col.length).filter(Boolean).join(' · ')||'da compilare')};titola();
+   var op,ins=[],dett=()=>{if(k!=='categorie')return;var blocca=()=>ins.slice(1).forEach(i=>i.readOnly=!!(riga[3]||[]).length);operai(C.r[r.id]||r,riga,op,()=>{ins[1].value=riga[1];ins[2].value=riga[2];blocca();titola();tocca(r)});blocca()};
+   box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};col.forEach((c,j)=>{var i=campo(c,riga[j],v=>{riga[j]=v;titola();tocca(r)},box,c.startsWith('Ore')?'number':'');ins[j]=i;if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
+    i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
+    var l=el('datalist',{id:'d'+k+n+j},box);new Set((c==='Qualifica'?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
+   op=el('div',{},box);if(box.open)dett();
+>>>>>>> Stashed changes
    btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
   btn('Aggiungi riga',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p')}
  campo('Note',r.note,set('note'),M,'textarea');
@@ -65,7 +94,11 @@ function stampa(C,r){var c=controlli(r);c.avvisi=c.errori.concat(c.avvisi);if(!p
  el('h1',{textContent:'Rapporto giornaliero del cantiere'},P);
  el('p',{textContent:'Lavori di: '+C.nome},P);el('p',{textContent:'Data: '+r.data.split('-').reverse().join('/')+'   Foglio n. '+r.foglio+'   Impresa: '+(r.impresa||'')+'   Meteo: '+r.meteo},P);
  if(c.avvisi.length){var av=el('div',{className:'avviso'},P);el('strong',{textContent:'ATTENZIONE: dati da verificare'},av);c.avvisi.forEach(t=>el('div',{textContent:t},av))}
+<<<<<<< Updated upstream
  for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:n&&decimale(c)&&!isNaN(parseFloat(riga[j]))?f2(riga[j]):riga[j]||''},tr))})}
+=======
+ for(var k in SEZ){if(!r[k].length)continue;var[t,col]=SEZ[k];el('h3',{textContent:t},P);var tb=el('table',{},P);[col,...r[k]].forEach((riga,n)=>{var tr=el('tr',{},tb);col.forEach((c,j)=>el(n?'td':'th',{textContent:n&&decimale(c)&&!isNaN(parseFloat(riga[j]))?f2(riga[j]):riga[j]||''},tr));if(k==='categorie'&&n&&riga[3]&&riga[3].length)el('td',{colSpan:3,textContent:riga[3].map(d=>d[0]+(qualifica(r,d[0])?' ('+qualifica(r,d[0])+')':'')+': '+f2(d[1])+' ore').join('; ')},el('tr',{},tb))})}
+>>>>>>> Stashed changes
  if(r.note){el('h3',{textContent:'Note'},P);el('p',{textContent:r.note},P).style.whiteSpace='pre-wrap'}
  el('p',{textContent:'Per l’esecutore: ______________________     Per il committente: ______________________'},P).style.marginTop='3em';
  FotoStore.elencaPerGiorno(S.attivo,r.id).catch(()=>[]).then(a=>Promise.all(a.map(x=>{var i=el('img',{src:URL.createObjectURL(x.blob)},P);return i.decode().catch(()=>{})}))).then(()=>print())}

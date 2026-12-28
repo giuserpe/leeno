@@ -1,0 +1,28 @@
+"""Riepilogo ore di Rapportino: distinta per qualifica."""
+import os
+import sys
+
+import pytest
+
+pytest.importorskip('uno')
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'Ultimus.oxt',
+                                'python', 'pythonpath'))
+import LeenoRapportinoImport as imp  # noqa: E402
+
+RAPPORTO = {'id': 'a1', 'data': '2026-12-28', 'foglio': 1, 'cantiere': 'Prova', 'personale': [
+    ['Rossi', 'Alfa', 'Muratore', '8', 'Specializzato'],
+    ['Bianchi', 'Alfa', '', '7,5', 'comune'],
+    ['Verdi', 'Alfa', 'Manovale', '8', 'Comune'],
+    ['Neri', 'Alfa', '', '4', '']]}
+
+
+def test_ore_per_qualifica():
+    ore = imp.ore_per_qualifica(imp.righe_rapporto(RAPPORTO))
+    assert ore == {'Specializzato': 8.0, 'Comune': 15.5, 'Non indicata': 4.0}
+
+
+def test_registro_precedente_senza_um():
+    righe = imp.righe_rapporto(RAPPORTO)
+    for x in righe:
+        x[7] = ''
+    assert imp.ore_per_qualifica(righe)['Specializzato'] == 8.0

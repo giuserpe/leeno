@@ -19,6 +19,8 @@ TITOLI = ('Data', 'Foglio n.', 'Impresa', 'Sezione', 'Descrizione', 'Dettaglio',
           'Quantità', 'U.M.', 'Ore', 'Foto', 'Lavori di', 'ID rapporto')
 LARGHEZZE = (2500, 1800, 4000, 2800, 7000, 5000, 2200, 1800, 1800, 1800, 5000, 3000)
 _RE_ID = re.compile(r'^[A-Za-z0-9]+$')
+QUALIFICHE = ('Specializzato', 'Qualificato', 'Comune')
+NON_INDICATA = 'Non indicata'
 
 
 def _numero(v):
@@ -83,7 +85,7 @@ def righe_rapporto(r, link=''):
     for nome, impresa, mansione, ore, qual in valori('personale', 5):
         qualifiche[nome.strip()] = qual
         dett = ' - '.join(x for x in (mansione, qual) if x)
-        riga('Personale', nome, dett, ore=_numero(ore), impresa=impresa)
+        riga('Personale', nome, dett, um=qual, ore=_numero(ore), impresa=impresa)
     for tipo, addetti, ore in valori('categorie', 3):
         riga('Categoria', tipo, qta=_numero(addetti), um='addetti', ore=_numero(ore))
     # ore per operaio: Dettaglio = nome, U.M. = qualifica
@@ -236,6 +238,22 @@ def controlli(righe):
         if x[3] == 'Mezzo' and (not x[4] or not 0 < num(x[8]) <= 24):
             errori.append(f'{x[4] or "Mezzo senza nome"}: indicare mezzo e ore valide.')
     return errori
+
+
+def ore_per_qualifica(righe):
+    '''Ore del personale di un rapporto, raggruppate per qualifica.'''
+    da_lavori = {str(x[5]).strip(): x[7] for x in righe if x[3] == 'Manodopera' and x[7]}
+    standard = {q.lower(): q for q in QUALIFICHE}
+    ore = {}
+    for x in righe:
+        if x[3] != 'Personale' or not isinstance(x[8], float):
+            continue
+        # i registri importati in precedenza non hanno la qualifica in U.M.
+        coda = str(x[5]).rsplit(' - ', 1)[-1].strip().lower()
+        qual = str(x[7] or da_lavori.get(str(x[4]).strip()) or standard.get(coda, '')).strip()
+        qual = standard.get(qual.lower(), qual.capitalize()) or NON_INDICATA
+        ore[qual] = ore.get(qual, 0.0) + x[8]
+    return ore
 
 
 def _cartella_doc(oDoc):
@@ -428,24 +446,33 @@ def impagina(oDoc):
                 scrivi((e,), ((0, 4),), bordo=True)
         lavorazioni = '; '.join(x[4] for x in righe if x[3] == 'Categoria')
         riepilogo.append((data, foglio, impresa, lavorazioni, ore['Personale'], ore['Mezzo'],
-                          'Da verificare' if errori else 'Regolare'))
+                          'Da verificare' if errori else 'Regolare',
+                          ore_per_qualifica(righe)))
 
     r = _foglio_pulito(oDoc, 'RIEPILOGO ORE')
-    _pagina(oDoc, r, (2200, 1400, 2800, 5600, 2000, 1800, 2600))
+    presenti = {q for x in riepilogo for q in x[7]}
+    altre = sorted(presenti - set(QUALIFICHE) - {NON_INDICATA})
+    qualifiche = [q for q in (*QUALIFICHE, *altre, NON_INDICATA) if q in presenti]
+    _pagina(oDoc, r, (2200, 1200, 2400, 3800, 1800, *[2000] * len(qualifiche), 1500, 2200))
     fine = len(riepilogo) + 1
-    tabella = [('Data', 'Foglio n.', 'Impresa', 'Lavorazioni', 'Ore personale', 'Ore mezzi', 'Controlli')]
-    tabella += [(giorno(x[0]), testo(x[1])) + x[2:] for x in riepilogo]
-    r.getCellRangeByPosition(0, 0, 6, fine - 1).setDataArray(tuple(tabella))
+    tabella = [('Data', 'Foglio n.', 'Impresa', 'Lavorazioni', 'Ore personale',
+                *[f'Ore {q.lower()}' for q in qualifiche], 'Ore mezzi', 'Controlli')]
+    for data, foglio, impresa, lavorazioni, personale, mezzi, esito, per_qual in riepilogo:
+        tabella.append((giorno(data), testo(foglio), impresa, lavorazioni, personale,
+                        *[per_qual.get(q, 0.0) for q in qualifiche], mezzi, esito))
+    ultima_col = len(tabella[0]) - 1
+    r.getCellRangeByPosition(0, 0, ultima_col, fine - 1).setDataArray(tuple(tabella))
     r.getCellByPosition(0, fine).setString('TOTALE')
-    for col, lettera in ((4, 'E'), (5, 'F')):
+    for col in range(4, ultima_col):
+        lettera = r.getColumns().getByIndex(col).Name
         r.getCellByPosition(col, fine).setFormula(f'=SUM({lettera}2:{lettera}{fine})')
-    area = r.getCellRangeByPosition(0, 0, 6, fine)
+    area = r.getCellRangeByPosition(0, 0, ultima_col, fine)
     area.IsTextWrapped = True
     area.VertJustify = 1
-    r.getCellRangeByPosition(4, 1, 5, fine).NumberFormat = _due_decimali(oDoc)
-    r.getCellRangeByPosition(0, 0, 6, 0).CellBackColor = 0xE2F0B6
+    r.getCellRangeByPosition(4, 1, ultima_col - 1, fine).NumberFormat = _due_decimali(oDoc)
+    r.getCellRangeByPosition(0, 0, ultima_col, 0).CellBackColor = 0xE2F0B6
     for riga in (0, fine):
-        r.getCellRangeByPosition(0, riga, 6, riga).CharWeight = 150
+        r.getCellRangeByPosition(0, riga, ultima_col, riga).CharWeight = 150
     r.getRows().OptimalHeight = True
     return anomalie
 

@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.6.0',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.7.0',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica / Mansione']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -58,12 +58,13 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)},'',T);
  for(let k in SEZ){let[titolo,col]=SEZ[k];var h=el('div',{className:'sez'}),tt=el('h2',{textContent:titolo},h),tot=el('span',{},h),sec=el('div',{className:'card'});var ore=()=>{var j=col.findIndex(c=>c.startsWith('Ore'));tot.textContent=r[k].length&&j>=0?f2(r[k].reduce((t,x)=>t+num(x[j]),0))+' h':''};ore();sec.addEventListener('input',ore);
+  let aggiungi=()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})};
   r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]||riga[2]].filter(Boolean);if(k==='categorie')sx=[riga[0],riga[1]?riga[1]+' addetti':'',prodotta(riga)].filter(Boolean);el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
    var op,ins=[],dett=()=>{if(k!=='categorie')return;var blocca=()=>ins.slice(1).forEach(i=>i.readOnly=!!(riga[3]||[]).length);operai(C.r[r.id]||r,riga,op,()=>{ins[1].value=riga[1];ins[2].value=riga[2];blocca();titola();tocca(r)});blocca()};
    box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};/* personale: Mansione e Qualifica sono un campo solo, in posizione 4; la 2 resta per i dati già salvati */
    /* coppia: campi sulla stessa riga; l'impresa della persona (posizione 1) non si compila più */
-   var coppia={personale:[4,3],categorie:[1,2],mezzi:[0,2]}[k]||[],insieme;
-   ({personale:[0,4,3],mezzi:[0,2,1]}[k]||col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},coppia.includes(j)?insieme||(insieme=fila(box)):box,c.startsWith('Ore')?'number':'');ins[j]=i;if(c==='Ore'&&coppia.includes(j))i.parentNode.className='ore';if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
+   var gruppi={personale:[[4,3]],categorie:[[1,2]],materiali:[[0,2,1],[3,4]],mezzi:[[0,2]]}[k],file=[];
+   ({personale:[0,4,3],materiali:[0,2,1,3,4],mezzi:[0,2,1]}[k]||col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var g=gruppi.findIndex(x=>x.includes(j));var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},g<0?box:file[g]||(file[g]=fila(box)),c.startsWith('Ore')?'number':'');ins[j]=i;if(c==='Ore'&&g>=0)i.parentNode.className='ore';if(c==='Materiale')i.parentNode.className='largo';if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
     i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
     var l=el('datalist',{id:'d'+k+n+j},box);new Set((unito?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>unito?y[4]||y[2]:y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
    if(k==='categorie'){var fq=fila(box),q=campo('Quantità prodotta',riga[4],v=>{riga[4]=v;titola();tocca(r)},fq);q.inputMode='decimal';
@@ -71,8 +72,8 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
     var u=campo('Unità di misura',riga[5],v=>{riga[5]=v;titola();tocca(r)},fq),lu=el('datalist',{id:'um'+n},box);
     new Set(UM.concat(Object.values(C.r).flatMap(x=>x.categorie.map(y=>y[5]))).filter(Boolean)).forEach(v=>el('option',{value:v},lu));u.setAttribute('list',lu.id)}
    op=el('div',{},box);if(box.open)dett();
-   btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'togli',box)});
-  btn('+ Aggiungi',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p piu',h);if(!r[k].length)sec.remove()}
+   var pulsanti=fila(box);btn('+ Aggiungi',aggiungi,'p',pulsanti);btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'togli',pulsanti)});
+  btn('+ Aggiungi',aggiungi,'p piu',h);if(!r[k].length)sec.remove()}
  campo('Note',r.note,set('note'),M,'textarea');
  var f=el('input',{type:'file',accept:'image/*'},el('label',{textContent:'Aggiungi foto:'})),g=el('div');f.setAttribute('capture','environment');
  f.onchange=()=>FotoStore.preparaImmagine(f.files[0]).then(b=>FotoStore.aggiungi(S.attivo,r.id,b)).then(()=>scheda(C,r)).catch(e=>alert(e.message));

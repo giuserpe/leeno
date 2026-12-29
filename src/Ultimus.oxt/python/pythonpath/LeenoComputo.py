@@ -730,6 +730,7 @@ def MENU_inserisci_somme_lavori_sicurezza():
         COLORE_LAVORI,
         COLORE_TOT_NETTO,
         COLORE_AVANZAM,
+        COLORE_AVANZAM,
     )
 
     oDoc = LeenoUtils.getDocument()
@@ -819,7 +820,8 @@ def MENU_inserisci_somme_lavori_sicurezza():
                 
                 row_idx = cell_left.CellAddress.Row
                 col_idx = cell_left.CellAddress.Column
-                intestazioni = ("Lavori", "Sicurezza", "%", "Ribasso", "Totale netto", "% Avanzamento")
+                intestazioni = ("Lavori", "Sicurezza", "%", "Ribasso", "Totale netto", "% Avanzamento",
+                                "% Rimanente")
                 for offset, (titolo, colore) in enumerate(zip(intestazioni, self.colori_colonne)):
                     c_head = sheet.getCellByPosition(col_idx + offset, row_idx)
                     c_head.String = titolo
@@ -912,6 +914,17 @@ def MENU_inserisci_somme_lavori_sicurezza():
                         cell_ratio.CharWeight = 150
                         cell_ratio.CellBackColor = self.colori_colonne[5]
                         cell_ratio.VertJustify = 2
+
+                        # "% Rimanente", solo se esiste un importo di contratto
+                        cell_rimanente = sheet.getCellByPosition(col_idx + 6, row_idx + 1)
+                        if "/" in cell_ratio.Formula:
+                            cell_rimanente.Formula = f"=1-{_col_letter(col_idx + 5)}{calc_row}"
+                        else:
+                            cell_rimanente.String = ""
+                        cell_rimanente.NumberFormat = LeenoFormat.getNumFormat('0,000%')
+                        cell_rimanente.CharWeight = 150
+                        cell_rimanente.CellBackColor = self.colori_colonne[6]
+                        cell_rimanente.VertJustify = 2
 
                 except Exception as e:
                     # pyrefly: ignore [missing-import]

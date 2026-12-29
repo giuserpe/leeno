@@ -8298,14 +8298,15 @@ def filtra_codice(voce=None, is_ctrl=False, is_shift=False):
                             end_rows.add(r_f)
 
         # Trova tutte le righe Firma
-        search.SearchString = 'Ultimus_centro_bordi_lati'
-        found = oSheet.findAll(search)
-        if found:
-            for idx_f in range(found.Count):
-                addr = found.getByIndex(idx_f).RangeAddress
-                for r_f in range(addr.StartRow, addr.EndRow + 1):
-                    if r_f < fine:
-                        sig_rows.add(r_f)
+        for st in ('Ultimus_centro_bordi_lati', 'Ultimus_','Livello-0-scritta','Livello-1-scritta','livello2 valuta'):
+            search.SearchString = st
+            found = oSheet.findAll(search)
+            if found:
+                for idx_f in range(found.Count):
+                    addr = found.getByIndex(idx_f).RangeAddress
+                    for r_f in range(addr.StartRow, addr.EndRow + 1):
+                        if r_f < fine:
+                            sig_rows.add(r_f)
     except Exception:
         pass
 

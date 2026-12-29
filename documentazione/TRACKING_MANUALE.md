@@ -75,3 +75,4 @@ La skill `leeno-aggiorna-manuale` consulta questo file per evitare di duplicare 
 | 2026-12-28 | LeenoRapportinoImport.py (non ancora committato) | RAPPORTI GIORNALIERI: unica tabella personale e lavorazioni | Capitolo RAPPORTINO; riga rev2.42 |
 | 2026-12-28 | LeenoRapportinoImport.py (non ancora committato) | RAPPORTI GIORNALIERI: tolta la mansione | Capitolo RAPPORTINO; riga rev2.43 |
 | 2026-12-28 | tools/rapportino, LeenoRapportinoImport.py (non ancora committato) | Rapportino 0.4.0: campo Qualifica / Mansione; rapporti e stampe con la stessa struttura | Capitolo RAPPORTINO; riga rev2.44 |
+| 2026-12-29 | 37d9f9f (tools/rapportino 0.4.0) | Schermate del manuale ancora alla 0.3.0 | Capitolo RAPPORTINO: due schermate e frase sul riepilogo ore; riga rev2.45 |

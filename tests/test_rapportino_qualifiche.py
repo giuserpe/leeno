@@ -31,3 +31,11 @@ def test_registro_precedente_senza_um():
 def test_ore_di_presenza_diverse_dalle_lavorazioni():
     righe = imp.righe_rapporto(dict(RAPPORTO, categorie=[['Scavo', '1', '6', [['Rossi', '6']]]]))
     assert 'Rossi: 8,00 ore di presenza, 6,00 nelle lavorazioni.' in imp.controlli(righe)
+
+
+def test_quantita_prodotta():
+    righe = imp.righe_rapporto(dict(RAPPORTO, categorie=[
+        ['Scavo', '1', '6', [], '12,5', 'm³'], ['Getto', '1', '2'],
+        ['Posa', '1', '2', None, '3', None]]))
+    assert imp.quantita_prodotte(righe) == ['12,50 m³', '', '3,00']
+    assert 'Posa: indicare quantità prodotta e unità di misura.' in imp.controlli(righe)

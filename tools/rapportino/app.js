@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.4.0',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.5.0',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica / Mansione']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -20,7 +20,9 @@ function mostraMemoria(){var p=document.getElementById('stato-memoria');if(!p)re
  p.textContent='Memoria del browser: '+(protetta===undefined?'verifica in corso.':protetta===true?'protetta.':protetta===false?'non protetta, il browser può cancellare questi dati. Salva copia spesso.':'protezione non verificabile. Salva copia spesso.')}
 function num(v){return parseFloat(String(v||'').replace(',','.'))||0}
 var decimale=c=>c.startsWith('Ore')||c==='Quantità',f2=v=>num(v).toFixed(2).replace('.',',');
-var QUAL=['Specializzato','Qualificato','Comune'];
+var QUAL=['Specializzato','Qualificato','Comune'],UM=['m','m²','m³','kg','t','cad','a corpo'];
+/* categorie: [tipologia, addetti, ore, ore per operaio, quantità prodotta, unità di misura] */
+var prodotta=x=>[x[4]?f2(x[4]):'',x[5]||''].filter(Boolean).join(' ');
 function qualifica(r,n){var p=r.personale.find(x=>(x[0]||'').trim()===n);return p&&(p[4]||p[2])||''}
 function somme(riga){var d=riga[3]||[];riga[1]=d.length?String(d.length):'';riga[2]=d.length?String(Math.round(d.reduce((t,x)=>t+num(x[1]),0)*100)/100):''}
 function operai(r,riga,p,fatto){p.textContent='';var d=riga[3]||[],nomi=new Set(r.personale.map(x=>(x[0]||'').trim()).concat(d.map(x=>x[0])).filter(Boolean));
@@ -28,7 +30,7 @@ function operai(r,riga,p,fatto){p.textContent='';var d=riga[3]||[],nomi=new Set(
  nomi.forEach(n=>{var v=(riga[3]||[]).find(x=>x[0]===n),q=qualifica(r,n),i=campo(n+(q?' ('+q+')':''),v?v[1]:'',v=>{var a=(riga[3]||[]).filter(x=>x[0]!==n);if(num(v)>0)a.push([n,v]);riga[3]=a;somme(riga);fatto()},p,'number');i.step=.01;i.min=0})}
 function controlli(r){var e=[],w=[],pieni=k=>r[k].filter(x=>x.some(Boolean)),P=pieni('personale'),L=pieni('categorie'),somma=(a,j)=>a.reduce((t,x)=>t+num(x[j]),0),visti={},op=somma(P,3),ol=somma(L,2),max=P.map(x=>num(x[3])).sort((a,b)=>b-a);
  P.forEach(x=>{var n=(x[0]||'').trim(),h=num(x[3]),chi=n||'Operaio senza nome';if(!n)e.push('Personale: manca un nome.');else if(visti[n.toLowerCase()])e.push(n+' compare più volte.');visti[n.toLowerCase()]=1;if(h<=0||h>24)e.push(chi+': ore mancanti o non valide.')});
- L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)w.push(t+': '+f2(h)+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.')});
+ L.forEach(x=>{var t=x[0]||'Lavorazione senza descrizione',a=num(x[1]),h=num(x[2]);if(!x[0])e.push('Manca la descrizione di una lavorazione.');if(a<1||a%1)e.push(t+': numero addetti mancante o non valido.');else if(a>P.length)e.push(t+': '+a+' addetti, ma il personale registrato è di '+P.length+'.');else if(h>max.slice(0,a).reduce((s,v)=>s+v,0)+.001)w.push(t+': '+f2(h)+' ore sono troppe per '+a+' addetti.');if(h<=0)e.push(t+': mancano le ore.');if((x[4]||x[5])&&(num(x[4])<=0||!x[5]))e.push(t+': indicare quantità prodotta e unità di misura.')});
  var det=L.flatMap(x=>x[3]||[]);
  if(det.length){var nomi=P.map(x=>(x[0]||'').trim());P.forEach(x=>{var n=(x[0]||'').trim(),h=det.filter(d=>d[0]===n).reduce((t,d)=>t+num(d[1]),0);if(n&&Math.abs(h-num(x[3]))>.001)w.push(n+': '+f2(x[3])+' ore di presenza, '+f2(h)+' nelle lavorazioni.')});
   new Set(det.map(d=>d[0])).forEach(n=>{if(!nomi.includes(n))e.push(n+': ore in una lavorazione ma assente dal personale.')})}
@@ -56,12 +58,16 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
  var prima=ordinati(C).find(x=>x.id!==r.id&&x.data<=r.data&&x.impresa===r.impresa);
  if(prima)btn('Copia personale e mezzi dal precedente',()=>{if((r.personale.length||r.mezzi.length)&&!confirm('Sostituire personale e mezzi già inseriti?'))return;['personale','mezzi'].forEach(k=>r[k]=JSON.parse(JSON.stringify(prima[k])));tocca(r);scheda(C,r)},'',T);
  for(let k in SEZ){let[titolo,col]=SEZ[k];var h=el('div',{className:'sez'}),tt=el('h2',{textContent:titolo},h),tot=el('span',{},h),sec=el('div',{className:'card'});var ore=()=>{var j=col.findIndex(c=>c.startsWith('Ore'));tot.textContent=r[k].length&&j>=0?f2(r[k].reduce((t,x)=>t+num(x[j]),0))+' h':''};ore();sec.addEventListener('input',ore);
-  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]||riga[2]].filter(Boolean);if(k==='categorie'&&riga[1])sx[1]=riga[1]+' addetti';el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
+  r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]||riga[2]].filter(Boolean);if(k==='categorie')sx=[riga[0],riga[1]?riga[1]+' addetti':'',prodotta(riga)].filter(Boolean);el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
    var op,ins=[],dett=()=>{if(k!=='categorie')return;var blocca=()=>ins.slice(1).forEach(i=>i.readOnly=!!(riga[3]||[]).length);operai(C.r[r.id]||r,riga,op,()=>{ins[1].value=riga[1];ins[2].value=riga[2];blocca();titola();tocca(r)});blocca()};
    box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};/* personale: Mansione e Qualifica sono un campo solo, in posizione 4; la 2 resta per i dati già salvati */
    (k==='personale'?[0,1,4,3]:col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},box,c.startsWith('Ore')?'number':'');ins[j]=i;if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
     i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
     var l=el('datalist',{id:'d'+k+n+j},box);new Set((unito?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>unito?y[4]||y[2]:y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
+   if(k==='categorie'){var fq=fila(box),q=campo('Quantità prodotta',riga[4],v=>{riga[4]=v;titola();tocca(r)},fq);q.inputMode='decimal';
+    q.onchange=()=>{if(!q.value||isNaN(parseFloat(q.value.replace(',','.'))))return;riga[4]=String(Math.round(num(q.value)*100)/100);q.value=riga[4];titola();tocca(r)};
+    var u=campo('Unità di misura',riga[5],v=>{riga[5]=v;titola();tocca(r)},fq),lu=el('datalist',{id:'um'+n},box);
+    new Set(UM.concat(Object.values(C.r).flatMap(x=>x.categorie.map(y=>y[5]))).filter(Boolean)).forEach(v=>el('option',{value:v},lu));u.setAttribute('list',lu.id)}
    op=el('div',{},box);if(box.open)dett();
    btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
   btn('+ Aggiungi',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p piu',h);if(!r[k].length)sec.remove()}
@@ -85,9 +91,9 @@ function stampa(C,r){var c=controlli(r),err=c.errori.concat(c.avvisi);if(!privac
  el('h1',{textContent:'RAPPORTO GIORNALIERO DI CANTIERE'},P);
  riga('Lavori di',C.nome,el('p',{},P));var p=el('p',{},P);riga('Data',r.data.split('-').reverse().join('/'),p);el('span',{textContent:'\u2003\u2003'},p);riga('Foglio n.',val(r.foglio),p);
  riga('Impresa',val(r.impresa),el('p',{},P));riga('Meteo',val(r.meteo).replace(/\.$/,''),el('p',{},P));
- var persone=pieni('personale',5),lavori=pieni('categorie',3);
+ var persone=pieni('personale',5),lavori=r.categorie.filter(x=>[0,1,2,4,5].some(j=>x[j]));
  tabella('PERSONALE PRESENTE',['Cognome e nome','Impresa','Qualifica / Mansione','Ore'],[75,52,37,18],persone.map(x=>[val(x[0]),x[1]||r.impresa||'',x[4]||x[2]||'',ore(x[3])]),[3],['Totale ore personale',somma(persone,3)]);
- var quote={},ripartito=false,L=lavori.map(x=>{var d=x[3]||[];d.forEach(y=>{ripartito=true;var n=val(y[0]).trim();quote[n]=(quote[n]||0)+num(y[1])});return[val(x[0]),d.map(y=>y[0]+': '+f2(y[1])+' ore').join('\n'),val(x[1]),ore(x[2])]});
+ var quote={},ripartito=false,L=lavori.map(x=>{var d=x[3]||[];d.forEach(y=>{ripartito=true;var n=val(y[0]).trim();quote[n]=(quote[n]||0)+num(y[1])});return[[val(x[0]),prodotta(x)&&'Quantità prodotta: '+prodotta(x)].filter(Boolean).join('\n'),d.map(y=>y[0]+': '+f2(y[1])+' ore').join('\n'),val(x[1]),ore(x[2])]});
  if(ripartito){var resto=persone.map(x=>[val(x[0]).trim(),Math.round((num(x[3])-(quote[val(x[0]).trim()]||0))*100)/100]).filter(x=>x[1]>0);
   if(resto.length)L.push(['Ore non assegnate a una lavorazione',resto.map(x=>x[0]+': '+f2(x[1])+' ore').join('\n'),'',f2(resto.reduce((t,x)=>t+x[1],0))])}
  tabella('LAVORAZIONI ESEGUITE',['Lavorazione','Chi ha lavorato','Addetti','Ore'],[75,52,37,18],L,[2,3],['Totale ore lavorazioni',f2(L.reduce((t,x)=>t+num(x[3]),0))]);

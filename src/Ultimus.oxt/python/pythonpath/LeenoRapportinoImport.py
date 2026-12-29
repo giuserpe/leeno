@@ -86,8 +86,14 @@ def righe_rapporto(r, link=''):
         qualifiche[nome.strip()] = qual
         dett = ' - '.join(x for x in (mansione, qual) if x)
         riga('Personale', nome, dett, um=qual, ore=_numero(ore), impresa=impresa)
-    for tipo, addetti, ore in valori('categorie', 3):
+    # v[3] = ore per operaio; v[4], v[5] = quantità prodotta e unità di misura
+    for v in r.get('categorie') or []:
+        tipo, addetti, ore, qta, um = [(v[i] if i < len(v) else '') or '' for i in (0, 1, 2, 4, 5)]
+        if not any((tipo, addetti, ore, qta, um)):
+            continue
         riga('Categoria', tipo, qta=_numero(addetti), um='addetti', ore=_numero(ore))
+        if qta or um:  # subito dopo la sua lavorazione: impagina() si basa sull'ordine
+            riga('Produzione', tipo, qta=_numero(qta) if qta else '', um=um)
     # ore per operaio: Dettaglio = nome, U.M. = qualifica
     for v in r.get('categorie') or []:
         for nome, ore in (v[3] if len(v) > 3 and v[3] else []):
@@ -354,6 +360,10 @@ def controlli(righe):
             errori.append(f'{t}: {_due(h)} ore sono troppe per {a:g} addetti.')
         if h <= 0:
             errori.append(f'{t}: mancano le ore.')
+    for x in righe:
+        if x[3] == 'Produzione' and (num(x[6]) <= 0 or not x[7]):
+            errori.append(f'{x[4] or "Lavorazione senza descrizione"}: '
+                          'indicare quantità prodotta e unità di misura.')
     quote = [x for x in righe if x[3] == 'Manodopera']
     if quote:
         for x in persone:
@@ -445,6 +455,18 @@ def personale_per_lavorazione(righe):
     if residui:
         gruppi.append(('Ore non ripartite', None, '', residui))
     return gruppi
+
+
+def quantita_prodotte(righe):
+    '''Testo della quantità prodotta per ogni riga Categoria, nello stesso ordine.'''
+    testi = []
+    for x in righe:
+        if x[3] == 'Categoria':
+            testi.append('')
+        elif x[3] == 'Produzione' and testi:
+            qta = _due(x[6]) if x[6] != '' else ''
+            testi[-1] = ' '.join(v for v in (qta, str(x[7])) if v)
+    return testi
 
 
 def _cartella_doc(oDoc):
@@ -563,6 +585,7 @@ def impagina(oDoc):
 
         ripartito = any(x[3] == 'Manodopera' for x in righe)
         lavori = []
+        prodotte = iter(quantita_prodotte(righe))
         for lavoro, addetti, ore_lavoro, operai in gruppi_lavoro:
             chi = '\n'.join(f'{o[0]}: {_due(o[3])} ore' for o in operai)
             if addetti is None:
@@ -571,6 +594,9 @@ def impagina(oDoc):
                 lavori.append(('Ore non assegnate a una lavorazione', chi, '',
                                sum(o[3] for o in operai if isinstance(o[3], float))))
             else:
+                prodotta = next(prodotte, '')
+                if prodotta:
+                    lavoro = f'{lavoro}\nQuantità prodotta: {prodotta}'
                 lavori.append((lavoro, chi, testo(addetti), ore_lavoro))
         f.tabella('LAVORAZIONI ESEGUITE', ('Lavorazione', 'Chi ha lavorato', 'Addetti', 'Ore'),
                   (2, 2, 1, 1), lavori, destra=(2, 3), totale='Totale ore lavorazioni')

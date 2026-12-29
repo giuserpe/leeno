@@ -1,6 +1,6 @@
 /* Copyright (C) Giuseppe Vizziello - supporto@leeno.org. Licenza LGPL 2.1 (vedi LICENSE nella radice del repository). */
 (function(){'use strict';
-var VERSIONE='0.5.0',K='rapportino-v1',M=document.querySelector('main');
+var VERSIONE='0.6.0',K='rapportino-v1',M=document.querySelector('main');
 var SEZ={personale:['Personale presente',['Cognome e nome','Impresa','Mansione','Ore','Qualifica / Mansione']],
 categorie:['Categorie di lavoro',['Tipologia di lavoro','N. addetti','Ore totali']],
 materiali:['Materiali impiegati',['Materiale','Unità di misura','Quantità','Fornitore','N. DDT']],
@@ -61,7 +61,9 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
   r[k].forEach((riga,n)=>{var box=el('details',{className:'r',open:riga===aperta},sec),sm=el('summary',{},box),titola=()=>{sm.textContent='';var j=col.findIndex(c=>c.startsWith('Ore')),sx=riga.slice(0,col.length).filter((v,i)=>v&&i!==j);if(k==='personale')sx=[riga[0],riga[4]||riga[2]].filter(Boolean);if(k==='categorie')sx=[riga[0],riga[1]?riga[1]+' addetti':'',prodotta(riga)].filter(Boolean);el('span',{textContent:sx.join(' · ')||'da compilare'},sm);if(j>=0&&riga[j])el('b',{textContent:f2(riga[j])+' h'},sm)};titola();
    var op,ins=[],dett=()=>{if(k!=='categorie')return;var blocca=()=>ins.slice(1).forEach(i=>i.readOnly=!!(riga[3]||[]).length);operai(C.r[r.id]||r,riga,op,()=>{ins[1].value=riga[1];ins[2].value=riga[2];blocca();titola();tocca(r)});blocca()};
    box.ontoggle=()=>{if(box.open){dett();aperta=riga;M.querySelectorAll('details.r').forEach(x=>{if(x!==box)x.open=false})}};/* personale: Mansione e Qualifica sono un campo solo, in posizione 4; la 2 resta per i dati già salvati */
-   (k==='personale'?[0,1,4,3]:col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},box,c.startsWith('Ore')?'number':'');ins[j]=i;if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
+   /* coppia: campi sulla stessa riga; l'impresa della persona (posizione 1) non si compila più */
+   var coppia={personale:[4,3],categorie:[1,2],mezzi:[0,2]}[k]||[],insieme;
+   ({personale:[0,4,3],mezzi:[0,2,1]}[k]||col.map((c,j)=>j)).forEach(j=>{var c=col[j],unito=k==='personale'&&j===4;var i=campo(c,unito?riga[4]||riga[2]:riga[j],v=>{riga[j]=v;if(unito)riga[2]='';titola();tocca(r)},coppia.includes(j)?insieme||(insieme=fila(box)):box,c.startsWith('Ore')?'number':'');ins[j]=i;if(c==='Ore'&&coppia.includes(j))i.parentNode.className='ore';if(k==='personale'&&!j){var prec;i.onfocus=()=>prec=i.value.trim();i.onchange=()=>{var nu=i.value.trim();if(prec&&nu)r.categorie.forEach(x=>(x[3]||[]).forEach(d=>{if(d[0]===prec)d[0]=nu}));prec=nu;tocca(r)}}if(decimale(c)){if(c.startsWith('Ore')){i.step=.01;i.min=0}else i.inputMode='decimal';
     i.onchange=()=>{if(!i.value||isNaN(parseFloat(i.value.replace(',','.'))))return;riga[j]=String(Math.round(num(i.value)*100)/100);i.value=riga[j];titola();tocca(r)}}
     var l=el('datalist',{id:'d'+k+n+j},box);new Set((unito?QUAL:[]).concat(Object.values(C.r).flatMap(x=>x[k].map(y=>unito?y[4]||y[2]:y[j]))).filter(Boolean)).forEach(v=>el('option',{value:v},l));if(!c.startsWith('Ore'))i.setAttribute('list',l.id)});
    if(k==='categorie'){var fq=fila(box),q=campo('Quantità prodotta',riga[4],v=>{riga[4]=v;titola();tocca(r)},fq);q.inputMode='decimal';
@@ -69,7 +71,7 @@ function scheda(C,r){var y=vista===r.id?scrollY:0;vista=r.id;M.textContent='';va
     var u=campo('Unità di misura',riga[5],v=>{riga[5]=v;titola();tocca(r)},fq),lu=el('datalist',{id:'um'+n},box);
     new Set(UM.concat(Object.values(C.r).flatMap(x=>x.categorie.map(y=>y[5]))).filter(Boolean)).forEach(v=>el('option',{value:v},lu));u.setAttribute('list',lu.id)}
    op=el('div',{},box);if(box.open)dett();
-   btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'',box)});
+   btn('Togli riga',()=>{if(confirm('Togliere la riga?')){r[k].splice(n,1);tocca(r);scheda(C,r)}},'togli',box)});
   btn('+ Aggiungi',()=>{aperta=[];r[k].push(aperta);tocca(r);scheda(C,r);var d=M.querySelector('details.r[open]');d.scrollIntoView();d.querySelector('input').focus({preventScroll:true})},'p piu',h);if(!r[k].length)sec.remove()}
  campo('Note',r.note,set('note'),M,'textarea');
  var f=el('input',{type:'file',accept:'image/*'},el('label',{textContent:'Aggiungi foto:'})),g=el('div');f.setAttribute('capture','environment');
@@ -92,7 +94,7 @@ function stampa(C,r){var c=controlli(r),err=c.errori.concat(c.avvisi);if(!privac
  riga('Lavori di',C.nome,el('p',{},P));var p=el('p',{},P);riga('Data',r.data.split('-').reverse().join('/'),p);el('span',{textContent:'\u2003\u2003'},p);riga('Foglio n.',val(r.foglio),p);
  riga('Impresa',val(r.impresa),el('p',{},P));riga('Meteo',val(r.meteo).replace(/\.$/,''),el('p',{},P));
  var persone=pieni('personale',5),lavori=r.categorie.filter(x=>[0,1,2,4,5].some(j=>x[j]));
- tabella('PERSONALE PRESENTE',['Cognome e nome','Impresa','Qualifica / Mansione','Ore'],[75,52,37,18],persone.map(x=>[val(x[0]),x[1]||r.impresa||'',x[4]||x[2]||'',ore(x[3])]),[3],['Totale ore personale',somma(persone,3)]);
+ tabella('PERSONALE PRESENTE',['Cognome e nome','Qualifica / Mansione','Ore'],[100,64,18],persone.map(x=>[val(x[0]),x[4]||x[2]||'',ore(x[3])]),[2],['Totale ore personale',somma(persone,3)]);
  var quote={},ripartito=false,L=lavori.map(x=>{var d=x[3]||[];d.forEach(y=>{ripartito=true;var n=val(y[0]).trim();quote[n]=(quote[n]||0)+num(y[1])});return[[val(x[0]),prodotta(x)&&'Quantità prodotta: '+prodotta(x)].filter(Boolean).join('\n'),d.map(y=>y[0]+': '+f2(y[1])+' ore').join('\n'),val(x[1]),ore(x[2])]});
  if(ripartito){var resto=persone.map(x=>[val(x[0]).trim(),Math.round((num(x[3])-(quote[val(x[0]).trim()]||0))*100)/100]).filter(x=>x[1]>0);
   if(resto.length)L.push(['Ore non assegnate a una lavorazione',resto.map(x=>x[0]+': '+f2(x[1])+' ore').join('\n'),'',f2(resto.reduce((t,x)=>t+x[1],0))])}

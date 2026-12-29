@@ -71,8 +71,8 @@ def righe_rapporto(r, link=''):
     foglio = _numero(r.get('foglio'))
     righe = []
 
-    def riga(sezione, descr, dett='', qta='', um='', ore='', impresa=''):
-        righe.append([data, foglio, impresa or r.get('impresa') or '', sezione,
+    def riga(sezione, descr, dett='', qta='', um='', ore=''):
+        righe.append([data, foglio, r.get('impresa') or '', sezione,
                       descr or '', dett or '', qta, um or '', ore, link, r.get('cantiere') or '', r['id']])
 
     def valori(chiave, n):
@@ -85,7 +85,7 @@ def righe_rapporto(r, link=''):
     for nome, impresa, mansione, ore, qual in valori('personale', 5):
         qualifiche[nome.strip()] = qual
         dett = ' - '.join(x for x in (mansione, qual) if x)
-        riga('Personale', nome, dett, um=qual, ore=_numero(ore), impresa=impresa)
+        riga('Personale', nome, dett, um=qual, ore=_numero(ore))
     # v[3] = ore per operaio; v[4], v[5] = quantità prodotta e unità di misura
     for v in r.get('categorie') or []:
         tipo, addetti, ore, qta, um = [(v[i] if i < len(v) else '') or '' for i in (0, 1, 2, 4, 5)]
@@ -556,7 +556,7 @@ def impagina(oDoc):
     for righe in gruppi.values():
         data, foglio, impresa = righe[0][0], righe[0][1], righe[0][2]
         cantiere = righe[0][10]
-        # l'impresa del rapporto puo' differire da quella delle singole persone
+        # nei registri precedenti le righe del personale potevano avere un'altra impresa
         impresa = next((x[2] for x in righe if x[3] != 'Personale'), impresa)
         meteo = ' '.join(x[4] for x in righe if x[3] == 'Meteo').rstrip('.')
         if f.n:
@@ -578,10 +578,10 @@ def impagina(oDoc):
             if not qual:
                 qual = next((str(q[7]).strip() for q in righe if q[3] == 'Manodopera'
                              and str(q[5]).strip() == str(x[4]).strip() and q[7]), dett)
-            anagrafica[len(anagrafica)] = (x[4], x[2] or impresa, qual, x[8])
+            anagrafica[len(anagrafica)] = (x[4], qual, x[8])
         f.tabella('PERSONALE PRESENTE',
-                  ('Cognome e nome', 'Impresa', 'Qualifica / Mansione', 'Ore'), (2, 2, 1, 1),
-                  list(anagrafica.values()), destra=(3,), totale='Totale ore personale')
+                  ('Cognome e nome', 'Qualifica / Mansione', 'Ore'), (3, 2, 1),
+                  list(anagrafica.values()), destra=(2,), totale='Totale ore personale')
 
         ripartito = any(x[3] == 'Manodopera' for x in righe)
         lavori = []

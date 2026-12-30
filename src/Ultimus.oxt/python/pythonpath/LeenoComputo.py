@@ -749,17 +749,13 @@ def MENU_inserisci_somme_lavori_sicurezza():
     row = 0
     tot_righe = oSheet.Rows.Count
 
-    indirizzi_ordinarie = []
-    indirizzi_vds = []
-
+    # AJ (tag C) riporta il codice sulla riga finale di ogni voce: le voci che
+    # ne sono prive non verrebbero sommate
     while row < fine_doc and row < tot_righe:
-        stile = oSheet.getCellByPosition(0, row).CellStyle
-
-        if stile not in stili_validi:
+        if oSheet.getCellByPosition(0, row).CellStyle not in stili_validi:
             row += 1
             continue
 
-        # Circoscrive la voce e legge il codice dalla riga start+1, colonna 1
         sStRange = circoscriveVoceComputo(oSheet, row)
         if sStRange is None:
             row += 1
@@ -768,33 +764,22 @@ def MENU_inserisci_somme_lavori_sicurezza():
         start_row = sStRange.RangeAddress.StartRow
         end_row   = sStRange.RangeAddress.EndRow
 
-        codice_voce = oSheet.getCellByPosition(1, start_row + 1).String
+        tag = oSheet.getCellByPosition(35, end_row)
+        if not tag.Formula:
+            tag.Formula = f"=B{start_row + 2}"
 
-        # Estrarre l'indirizzo della cella importo
-        if oSheet.Name == 'CONTABILITA':
-            # colonna 15 corrisponde alla P
-            importo_addr = f"P{end_row + 1}"
-        else:
-            # colonna 18 corrisponde alla S
-            importo_addr = f"S{end_row + 1}"
-
-        if codice_voce.startswith('VDS_'):
-            # colore = COLORE_ARANCIONE
-            indirizzi_vds.append(importo_addr)
-        else:
-            # colore = COLORE_VIOLA
-            indirizzi_ordinarie.append(importo_addr)
-
-        # sStRange.CellBackColor = colore
-
-        # Avanza alla riga successiva dopo la fine della voce
         row = end_row + 1
 
-    # LeenoUtils.DocumentRefresh(True)
-    
-    formula_ordinarie = "=" + "+".join(indirizzi_ordinarie) if indirizzi_ordinarie else "=0"
-    formula_vds = "=" + "+".join(indirizzi_vds) if indirizzi_vds else "=0"
-    
+    # Formule su intervalli, non elenchi di celle: seguono le voci inserite,
+    # spostate o eliminate. L'intervallo comprende la riga che segue l'ultima
+    # voce (totali), cosi' si estende anche con gli inserimenti in coda.
+    ultima = fine_doc + 2
+    col = 'P' if oSheet.Name == 'CONTABILITA' else 'S'
+    codici = f"$AJ$3:$AJ${ultima}"
+    importi = f"${col}$3:${col}${ultima}"
+    formula_ordinarie = f'=SUMPRODUCT({codici}<>"";LEFT({codici};4)<>"VDS_";{importi})'
+    formula_vds = f'=SUMPRODUCT(LEFT({codici};4)="VDS_";{importi})'
+
     # pyrefly: ignore [missing-import]
     import unohelper
     # pyrefly: ignore [missing-import]
@@ -849,7 +834,6 @@ def MENU_inserisci_somme_lavori_sicurezza():
                 # Valore del ribasso da S2 a destra del risultato della Sicurezza
                 try:
                     oS2 = doc.getSheets().getByName('S2')
-                    import SheetUtils
                     res_rib = SheetUtils.uFindString("Ribasso:", oS2)
                     if res_rib:
                         valore_rib = oS2.getCellByPosition(2, res_rib[1]).Value

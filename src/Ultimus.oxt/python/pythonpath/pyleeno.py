@@ -8482,7 +8482,7 @@ def struttura_off():
                         # Reset riga intera (colonne 0-30 come in applica_livelli)
                         oSheet.getCellRangeByPosition(0, row_idx, 30, row_idx).clearContents(HARDATTR)
 
-def applica_livelli(level, vedi=True, force_color_level=-1):
+def applica_livelli(level, vedi=True, force_color_level=-1, stili_esclusi=()):
     oDoc = LeenoUtils.getDocument()
     oSheet = oDoc.CurrentController.ActiveSheet
     iSheet = oSheet.RangeAddress.Sheet
@@ -8577,6 +8577,21 @@ def applica_livelli(level, vedi=True, force_color_level=-1):
 
     if not coppie_lavoro: return
 
+    # Le righe con stile escluso restano fuori dai gruppi, quindi visibili
+    escluse = set()
+    if level != 4:
+        for s in stili_esclusi:
+            escluse.update(trova_righe_per_stile(oSheet, s))
+
+    def tratti(sopra, sotto):
+        inizio = sopra
+        for r in sorted(r for r in escluse if sopra <= r <= sotto):
+            if r > inizio:
+                yield inizio, r - 1
+            inizio = r + 1
+        if inizio <= sotto:
+            yield inizio, sotto
+
     # --- 3. FASE DI ESECUZIONE (Azione massiva) ---
     indicator = oDoc.getCurrentController().getStatusIndicator()
     indicator.start("Applicazione raggruppamenti...", 5)
@@ -8597,15 +8612,14 @@ def applica_livelli(level, vedi=True, force_color_level=-1):
             if idx % step_size == 0:
                 indicator.setValue(idx // step_size + 1)
 
-            # Raggruppamento
-            oCellRangeAddr.StartRow, oCellRangeAddr.EndRow = sopra, sotto
-            try:
-                oSheet.group(oCellRangeAddr, 1)
-            except:
-                pass
-
-            # Visibilità
-            oSheet.getCellRangeByPosition(0, sopra, 0, sotto).Rows.IsVisible = vedi
+            # Raggruppamento e visibilità
+            for da, al in tratti(sopra, sotto):
+                oCellRangeAddr.StartRow, oCellRangeAddr.EndRow = da, al
+                try:
+                    oSheet.group(oCellRangeAddr, 1)
+                except:
+                    pass
+                oSheet.getCellRangeByPosition(0, da, 0, al).Rows.IsVisible = vedi
 
             # Colorazione
             if deve_colorare:

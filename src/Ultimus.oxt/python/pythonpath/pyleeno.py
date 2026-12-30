@@ -4401,12 +4401,13 @@ def MENU_azzera_voce():
                     fine -= 1
                 if '*** VOCE AZZERATA ***' in oSheet.getCellByPosition(2, fine - 1).String:
                     # elimino il colore di sfondo
-                    if oSheet.Name == 'CONTABILITA':
-                        oSheet.getCellRangeByPosition(
-                            0, inizio, 250, fine + 1).clearContents(HARDATTR)
-                    else:
-                        oSheet.getCellRangeByPosition(
-                            0, inizio, 250, fine).clearContents(HARDATTR)
+                    # if oSheet.Name == 'CONTABILITA':
+                    #     pass
+                    #     oSheet.getCellRangeByPosition(
+                    #         0, inizio, 250, fine + 1).clearContents(HARDATTR)
+                    # else:
+                    #     oSheet.getCellRangeByPosition(
+                    #         0, inizio, 250, fine).clearContents(HARDATTR)
                     raggruppa_righe_voce(row, 0)
                     oSheet.getRows().removeByIndex(fine - 1, 1)
                     fine -= 1
@@ -7170,11 +7171,6 @@ def inizializza_elenco():
         'X2': f'=IF(SUBTOTAL(9;X:X)=0;"--";SUBTOTAL(9;X:X))',
         'Y2': f'=-IF(SUBTOTAL(9;Y:Y)=0;"--";SUBTOTAL(9;Y:Y))',
 
-        # 'T2': f'=IF(SUBTOTAL(9;T3:T{y})=0;"--";SUBTOTAL(9;T3:T{y}))',
-        # 'U2': f'=IF(SUBTOTAL(9;U3:U{y})=0;"--";SUBTOTAL(9;U3:U{y}))',
-        # 'V2': f'=IF(SUBTOTAL(9;V3:V{y})=0;"--";SUBTOTAL(9;V3:V{y}))',
-        # 'X2': f'=IF(SUBTOTAL(9;X3:X{y})=0;"--";SUBTOTAL(9;X3:X{y}))',
-        # 'Y2': f'=IF(SUBTOTAL(9;Y3:Y{y})=0;"--";SUBTOTAL(9;Y3:Y{y}))',
     }
 
     for cell, formula in FORMULE_TOTALI.items():
@@ -7189,14 +7185,6 @@ def inizializza_elenco():
         23: f'=IF(SUBTOTAL(9;X:X)=0;"--";SUBTOTAL(9;X:X))',
         24: f'=IF(SUBTOTAL(9;Y:Y)=0;"--";SUBTOTAL(9;Y:Y))',
 
-
-
-        # 19: f'=IF(SUBTOTAL(9;T3:T{y})=0;"--";SUBTOTAL(9;T3:T{y}))',
-        # 20: f'=IF(SUBTOTAL(9;U3:U{y})=0;"--";SUBTOTAL(9;U3:U{y}))',
-        # 21: f'=IF(SUBTOTAL(9;V3:V{y})=0;"--";SUBTOTAL(9;V3:V{y}))',
-        # 23: f'=IF(SUBTOTAL(9;X3:X{y})=0;"--";SUBTOTAL(9;X3:X{y}))',
-        # 24: f'=IF(SUBTOTAL(9;Y3:Y{y})=0;"--";SUBTOTAL(9;Y3:Y{y}))',
-        # 24: f'=IF(SUBTOTAL(9;Y3:Y{y})=0;"--";SUBTOTAL(9;Y3:Y{y}))',
     }
     oSheet.getCellRangeByName(f'L{y+1}:N{y+1}').merge(True)
     oSheet.getCellRangeByName(f'P{y+1}:R{y+1}').merge(True)
@@ -7281,7 +7269,7 @@ def inizializza_computo():
     oSheet.getCellRangeByPosition(12, 0, 16, rowE).clearContents(Flags)
     oSheet.getCellRangeByPosition(22, 0, 23, rowE).clearContents(Flags)
     oSheet.getCellRangeByPosition(0, 0, 100, 0).CellStyle = "Default"
-    oSheet.getCellRangeByPosition(0, 0, 100, 0).clearContents(HARDATTR)
+    # oSheet.getCellRangeByPosition(0, 0, 100, 0).clearContents(HARDATTR)
     oSheet.getCellRangeByPosition(44, 0, 100, rowE + 10).CellStyle = "Default"
     #  oSheet.getCellRangeByName('C1').CellStyle = 'comp Int_colonna'
     #  oSheet.getCellRangeByName('C1').CellBackColor = 16762855
@@ -8668,9 +8656,9 @@ def autoexec_off():
                'Analisi di Prezzo'):
         try:
             oSheet = oDoc.Sheets.getByName(el)
-            oSheet.getCellRangeByName("A1:AT1").clearContents(EDITATTR +
-                                                              FORMATTED +
-                                                              HARDATTR)
+            # oSheet.getCellRangeByName("A1:AT1").clearContents(EDITATTR +
+            #                                                   FORMATTED +
+            #                                                   HARDATTR)
             oSheet.getCellRangeByName("A1").String = ''
         except Exception as _exc:
             LeenoUtils.log_errore('autoexec_off: pulizia fogli', _exc)
@@ -9022,17 +9010,17 @@ def dp():
             oSheet = oDoc.Sheets.getByName(el)
             if sUltimus == uno.fileUrlToSystemPath(oDoc.getURL()):
                 oSheet.getCellRangeByName(
-                    "A1:P1").CellBackColor = 16773632  # 13434777 giallo
+                    "A1:O1").CellBackColor = 16773632  # 13434777 giallo
                 oSheet.getCellRangeByName(
                     d[el]).String = 'DP: Questo documento'
             elif sUltimus == '':
                 oSheet.getCellRangeByName(
-                    "A1:P1").clearContents(HARDATTR)
+                    "A1:O1").clearContents(HARDATTR)
                 oSheet.getCellRangeByName(
                     d[el]).String = 'DP: nessun Documento Principale impostato'
             else:
                 oSheet.getCellRangeByName(
-                    "A1:P1").clearContents(HARDATTR)
+                    "A1:O1").clearContents(HARDATTR)
                 oSheet.getCellRangeByName(
                     d[el]).String = 'DP:' + sUltimus
 
@@ -9794,7 +9782,7 @@ def ScriviNomeDocumentoPrincipale():
         try:
             oSheet = oDoc.Sheets.getByName(el)
             oSheet.getCellRangeByName(d[el]).String = 'DP: ' + LeenoGlobals.getGlobalVar('sUltimus')
-            oSheet.getCellRangeByName("A1:AT1").clearContents(EDITATTR + FORMATTED + HARDATTR)
+            oSheet.getCellRangeByName("A1:O1").clearContents(EDITATTR + FORMATTED + HARDATTR)
 
         except Exception as _exc:
             LeenoUtils.log_errore('ScriviNomeDocumentoPrincipale: scrittura DP', _exc)
@@ -9933,12 +9921,12 @@ def DlgMain():
             oSheet = oDoc.Sheets.getByName(el)
             if LeenoGlobals.getGlobalVar('sUltimus') == uno.fileUrlToSystemPath(oDoc.getURL()):
                 oSheet.getCellRangeByName(
-                    "A1:AT1").CellBackColor = 16773632  # 13434777 giallo
+                    "A1:O1").CellBackColor = 16773632  # 13434777 giallo
                 oSheet.getCellRangeByName(
                     d[el]).String = 'DP: Questo documento'
             else:
                 oSheet.getCellRangeByName(
-                    "A1:AT1").clearContents(HARDATTR)
+                    "A1:O1").clearContents(HARDATTR)
                 oSheet.getCellRangeByName(
                     d[el]).String = 'DP:' + LeenoGlobals.getGlobalVar('sUltimus')
 

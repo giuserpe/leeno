@@ -1721,14 +1721,10 @@ def struttura_CONTAB():
     elif is_shift:
         force_color_level = 1 # Categoria
 
-    # CTRL in CONTABILITA: le righe 'uuuuu' restano visibili
-    solo_super = force_color_level == 0 and oSheet.Name == 'CONTABILITA'
-
     if force_color_level != -1:
         for n in range(0, 4):
             # PL.applica_livelli(n, vedi=False, force_color_level=force_color_level)
-            PL.applica_livelli(n, vedi=False,
-                               stili_esclusi=('uuuuu',) if solo_super else ())
+            PL.applica_livelli(n, vedi=False)
 
     oRanges = oDoc.NamedRanges
 
@@ -1736,11 +1732,13 @@ def struttura_CONTAB():
         pref = "_Lib_"
         y = 3
         LeenoSheetUtils.raggruppa_colonne_contabilita(oSheet)
-        if solo_super:
-            # le aree _Lib_n non vanno chiuse: nasconderebbero titoli e righe 'uuuuu'
-            return
         if not oDoc.NamedRanges.hasByName("_Lib_1"):
             PL.struttura_ComputoM()
+        elif force_color_level == -1:
+            # categorie e misure dentro i blocchi SAL (_Lib_n, raggruppati sotto);
+            # vedi=True: la vista iniziale resta quella dei soli blocchi SAL
+            for n in range(0, 4):
+                PL.applica_livelli(n)
     elif oSheet.Name == 'Registro':
         pref = "_Reg_"
         y = 1

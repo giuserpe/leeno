@@ -2907,23 +2907,28 @@ def _cerca_riga_S2(oS2, testo, xS2, start_offset=0, max_righe=40):
 
 def trova_cella_contratto_S2(oS2):
     """
-    Cerca la cella 'Importo a contratto' nel foglio S2 e ritorna una tupla (colonna, riga) o None.
-    Cerca prima in anagrafica (colonne 0 o 1, valore in colonna 2), poi nella tabella SITUAZIONE CONTABILE.
+    Cerca la cella dell'importo di contratto nel foglio S2 e ritorna una tupla (colonna, riga) o None.
+    Ordine: ultima ricorrenza di "Importo contrattuale:" diversa da 0 (blocchi CONTRATTO 1-3),
+    poi le altre etichette in anagrafica, infine la tabella SITUAZIONE CONTABILE.
+    Etichette nelle colonne 0 o 1, valore nella colonna 2.
     """
     labels = ["importo netto di contratto", "importo di contratto", "importo contrattuale", "importo a contratto"]
 
-    # 1. Cerca in Anagrafica (col 0/1 -> valore col 2)
-    for r in range(200):
-        for col in (0, 1):
-            try:
-                cell_txt = oS2.getCellByPosition(col, r).String.lower()
-                for label in labels:
-                    if label in cell_txt:
-                        v = oS2.getCellByPosition(2, r).Value
-                        if v:
-                            return 2, r
-            except Exception:
-                pass
+    def righe_anagrafica(etichette):
+        for r in range(200):
+            testi = [oS2.getCellByPosition(col, r).String.lower() for col in (0, 1)]
+            if any(label in testo for label in etichette for testo in testi):
+                if oS2.getCellByPosition(2, r).Value:
+                    yield r
+
+    # 1a. Ultimo contratto valorizzato
+    contratti = list(righe_anagrafica(["importo contrattuale:"]))
+    if contratti:
+        return 2, contratti[-1]
+
+    # 1b. Altre etichette: prima ricorrenza valorizzata
+    for r in righe_anagrafica(labels):
+        return 2, r
 
     # 2. Cerca in Tabella SITUAZIONE CONTABILE
     markerS2 = SheetUtils.uFindString("SITUAZIONE CONTABILE", oS2)

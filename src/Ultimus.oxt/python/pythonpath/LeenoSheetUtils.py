@@ -1407,6 +1407,11 @@ def riepilogo_quantita():
             continue
             
         SR, ER = voce_range
+        # righe di firma e simili non sono voci: niente riepilogo
+        if 'Comp End Attributo' not in oSheet.getCellByPosition(0, ER).CellStyle:
+            next_row = prossimaVoce(oSheet, row, 1, True)
+            row = next_row if next_row > row else row + 1
+            continue
         n = SR + 2
         for sheetName, (col, formula) in QUANTITA_COL.items():
             s = oSheet.getCellByPosition(col, ER)
@@ -1461,6 +1466,8 @@ def aggiorna_riepilogo_quantita_voce(oSheet, SR, ER):
         return
     _, QUANTITA_COL = _riepilogo_quantita_config(oSheet)
     if QUANTITA_COL is None:
+        return
+    if 'Comp End Attributo' not in oSheet.getCellByPosition(0, ER).CellStyle:
         return
     n = SR + 2          # numero di riga formula (1-based, come in riepilogo_quantita)
     for _sheetName, (col, formula) in QUANTITA_COL.items():

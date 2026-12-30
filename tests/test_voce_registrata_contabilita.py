@@ -681,6 +681,7 @@ class TestVoceRegistrataContabilita(unittest.TestCase):
         self.mock_pl.seleziona_voce.return_value = (10, 14)
 
         cell_mock = MagicMock()
+        cell_mock.CellStyle = 'Comp End Attributo_R'
         oSheet.getCellByPosition.return_value = cell_mock
 
         riepilogo_quantita()

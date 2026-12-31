@@ -92,7 +92,7 @@
             <value>service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_cerca_in_elenco</value>
           </prop>
           <prop oor:name="ImageIdentifier" oor:type="xs:string">
-            <value>%origin%/icons/trova_voce</value>
+            <value>%origin%/icons/evidenzia</value>
           </prop>
           <prop oor:name="Title" oor:type="xs:string">
             <value>Trova voce in Elenco Prezzi o Analisi di Prezzo</value>
@@ -1872,7 +1872,7 @@
               <value>service:org.giuseppe-vizziello.leeno.dispatcher?pyleeno.MENU_cerca_in_elenco</value>
             </prop>
             <prop oor:name="ImageIdentifier" oor:type="xs:string">
-              <value>%origin%/icons/trova_voce</value>
+              <value>%origin%/icons/evidenzia</value>
             </prop>
             <prop oor:name="Title" oor:type="xs:string">
               <value>Trova voce in Elenco Prezzi o Analisi di Prezzo</value>

@@ -33,6 +33,7 @@ Non limitarti ai file Python: consulta tutte le sorgenti.
 | Dialoghi | `src/Ultimus.oxt/dialogs/*.xdl`, `*.properties` | Finestre, controlli, campi rinominati, testi |
 | Configurazione | `src/Ultimus.oxt/python/pythonpath/LeenoConfig.py` | Nuove opzioni |
 | Brogliaccio (PWA) | `tools/appunti-cantiere/` (`app.js`, `index.html`, `core.js`) | Schermate, etichette, pulsanti, versione (`VERSIONE` in `core.js`) |
+| Rapportino (PWA) | `tools/rapportino/`, `LeenoRapportinoImport.py` | Schermate, etichette, pulsanti, versione, importazione |
 
 > [!IMPORTANT]
 > Percorsi di menù, scorciatoie ed etichette nel manuale vanno copiati dalle sorgenti (`Addons.xcu`, `Accelerators.xcu`, `app.js`), mai ricostruiti a memoria.
@@ -64,7 +65,7 @@ Leggi `documentazione/TRACKING_MANUALE.md` e individua l'ultimo hash o la versio
    open(p, 'w', encoding='utf-8', newline='').write(t.replace(vecchio, nuovo))
    ```
 3. **Valida sempre l'XML** dopo le modifiche: `python3 -c "import xml.dom.minidom as m; m.parse('documentazione/MANUALE_LeenO.fodt')"`.
-4. Riusa gli stili esistenti del contesto (es. `P440` testo, `P437` titolo livello 3, `T838` etichette dell'interfaccia). Non lasciare nel repository script usa-e-getta.
+4. Riusa gli stili dell'elemento adiacente (testo, titolo, etichette dell'interfaccia); i nomi degli stili automatici cambiano, non affidarsi a quelli. Non lasciare nel repository script usa-e-getta.
 5. Nessuna icona accanto ai nomi dei comandi (decisione del 2026-08-06).
 6. Scrivi in **italiano chiaro e formale**, per l'utente finale, senza terminologia informatica (salvo tasti e menù). Terminologia di Brogliaccio: "agenda di cantiere".
 7. Evita "automatico/automaticamente" quando descrivono solo un comportamento del software ("viene generato automaticamente" → "viene generato"). Mantienili se fanno parte del significato o del nome di un comando (es. "Pesca codice automatico").

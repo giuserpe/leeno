@@ -6,7 +6,7 @@ Il manuale è un unico file Flat ODT (XML, oltre 3 MB, fine riga LF). La procedu
 
 - Sostituzioni stringa-per-stringa in Python, con `open(..., encoding='utf-8', newline='')` per non tradurre i fine riga, e `assert testo.count(vecchio) == 1` prima di ogni `replace`: un target ambiguo o assente deve fermare lo script, non passare in silenzio.
 - Dopo **ogni** serie di modifiche validare l'XML: `python3 -c "import xml.dom.minidom as m; m.parse('documentazione/MANUALE_LeenO.fodt')"`. Un tag non chiuso si scopre solo quando LibreOffice rifiuta il file.
-- Stili ricorrenti del capitolo Brogliaccio, da riusare invece di inventarne di nuovi: `P440` (paragrafo di testo), `P437` (titolo livello 3, con bookmark `__RefHeading__<nome>`), `T838` (grassetto-corsivo per le etichette dell'interfaccia).
+- Gli stili automatici (nomi come `P440`, `T838`) vengono rinumerati quando il FODT passa da LibreOffice: non citarli per nome. Copiare lo stile dall'elemento adiacente dello stesso capitolo (paragrafo, titolo con bookmark `__RefHeading__<nome>`, etichetta dell'interfaccia in grassetto-corsivo).
 - Non lasciare nel repository script usa-e-getta per modificare il manuale (con percorsi `w:/...` fissi): vanno eseguiti ed eliminati, come per `pythonpath/`.
 
 ## Contenuto
@@ -18,7 +18,8 @@ Il manuale è un unico file Flat ODT (XML, oltre 3 MB, fine riga LF). La procedu
 ## Screenshot e immagini
 
 - Il manuale contiene circa 60 immagini incorporate (PNG in base64, `office:binary-data`) in un frame dentro una tabella a una cella, con didascalia a campo sequenza `Figure`. Per una nuova immagine si copia il blocco di una figura vicina, non se ne inventa la struttura.
-- Solo le schermate di Brogliaccio si generano da script (`scripts/genera_screenshot_brogliaccio.py`, dati fittizi, versione visibile nell'intestazione) e vanno rigenerate a ogni modifica dell'interfaccia. Stili `PBrogFig`, `PBrogCap`, `frBrog`; larghezza 5 cm per le schermate da telefono, 12 cm per la stampa: a 6 cm l'immagine non entrava in pagina e lasciava circa il 40% di pagina vuota.
+- Le schermate di Brogliaccio si generano da script (`scripts/genera_screenshot_brogliaccio.py`, dati fittizi, versione visibile nell'intestazione) e vanno rigenerate a ogni modifica dell'interfaccia. Stili `PBrogFig`, `PBrogCap`, `frBrog`; larghezza 5 cm per le schermate da telefono, 12 cm per la stampa: a 6 cm l'immagine non entrava in pagina e lasciava circa il 40% di pagina vuota.
+- Rapportino (`tools/rapportino/`): nel repository non c'è uno script per le sue schermate; vanno fornite o catturate a ogni modifica dell'interfaccia.
 - Per dialoghi e fogli di LeenO gli screenshot li fornisce l'utente: l'agente li chiede con l'elenco preciso (dialogo, stato, dati fittizi) e non inserisce segnaposto né immagini ricostruite.
 - Etichette sempre dalle sorgenti (`.xdl`, `.properties`, `Addons.xcu`): se lo screenshot differisce, si segnala la discrepanza.
 - I rimandi alle figure sono riferimenti incrociati (`text:sequence-ref` con `text:reference-format="value"` e `text:ref-name` della didascalia): seguono la numerazione da soli. Un rimando digitato a mano può essere già obsoleto (trovato un "Figura 23" che doveva essere 26) o spezzato su più span ("Figura 2" + "3"): verificare sempre l'immagine di destinazione.

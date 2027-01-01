@@ -2,7 +2,8 @@
 name: leeno-aggiorna-manuale
 description: >
   Aggiorna il manuale ufficiale di LeenO (MANUALE_LeenO.fodt) dalle modifiche al codice o
-  alla PWA Brogliaccio, senza duplicazioni grazie al file di tracking. Include revisione,
+  alle PWA Brogliaccio e Rapportino, o ne riorganizza
+  capitoli e paragrafi, senza duplicazioni grazie al file di tracking. Include revisione,
   mappa sezioni, immagini e screenshot (generati o forniti dall'utente), PDF e consegna zip.
 ---
 
@@ -47,7 +48,7 @@ Apri `MAPPA_SEZIONI.md`, individua la sezione adatta e annota riga e bookmark de
 Leggi `documentazione/TRACKING_MANUALE.md` e individua l'ultimo hash o la versione già documentati (per Brogliaccio, l'ultima versione citata, es. "v0.4.7").
 
 ### Fase 2: Novità da documentare
-1. Elenca le modifiche successive all'ultima voce di tracking: `git log --format='%h %ad %s' --date=short <hash>..HEAD -- <percorsi sorgente>` e, per la PWA, `git diff <hash> HEAD -- tools/appunti-cantiere`.
+1. Elenca le modifiche successive all'ultima voce di tracking: `git log --format='%h %ad %s' --date=short <hash>..HEAD -- <percorsi sorgente>` e, per le PWA, `git diff <hash> HEAD -- tools/appunti-cantiere tools/rapportino`.
 2. L'ultima voce di tracking non garantisce che il resto sia documentato: scorri anche i commit `feat` e `fix` delle due settimane precedenti e cercane hash ed effetto nel tracking e nel manuale.
 3. Escludi ciò che è già nel tracking e ciò che non cambia il comportamento visibile all'utente (refactoring, licenze, formattazione).
 4. Per ogni novità verifica menù, scorciatoie ed etichette nelle sorgenti della tabella.
@@ -103,12 +104,23 @@ Dopo ogni modifica al manuale rigenera sempre i numeri di pagina dell'indice, **
 Genera sempre il PDF: `python3 .agent/skills/leeno-aggiorna-manuale/scripts/genera_pdf.py` (LibreOffice headless, da `documentazione/MANUALE_LeenO.fodt` a `src/Ultimus.oxt/MANUALE_LeenO.pdf`).
 - Verifica con `pdftotext` che compaia una frase appena inserita.
 - Se hai aggiunto immagini, controlla l'impaginazione (`pdftoppm -png -r 50 -f N -l M`): niente buchi di pagina.
+- Il PDF generato dallo script nell'ambiente di lavoro (anche Linux) è quello definitivo: le differenze di impaginazione con Windows non interessano. Non chiedere di rigenerarlo sul PC dell'utente.
+- Controlla con `pdftotext -layout` i numeri dei capitoli **nei titoli del corpo**, non solo nell'indice: devono essere progressivi da 0.
 - La dimensione dipende dalla versione di LibreOffice (osservato 2,0 MB contro 1,8 MB): segnalala all'utente se cambia sensibilmente.
+
+### Fase 8bis: Riorganizzazione di capitoli e paragrafi (solo se richiesta)
+1. Prima verifica i file di supporto (tracking, lessons, mappa, indice, PDF), proponi l'ordine e attendi conferma. Le correzioni ai file di supporto vanno in un commit separato.
+2. Sposta blocchi interi di primo livello di `office:text` (titolo più contenuto), senza riserializzare l'XML. Titoli: capitoli livello 1, paragrafi 2, sottoparagrafi 3.
+3. Capitoli: ogni lista di titolo di livello 1 ha un `xml:id` e `text:continue-list` verso il precedente. `text:continue-numbering` da solo fa ripartire da 0.
+4. Rinumera le figure nell'ordine di lettura: didascalie, riferimenti incrociati e numeri digitati a mano (anche spezzati su più span). Segnala i rimandi che puntavano già a una figura sbagliata.
+5. Riordina le voci dell'indice nel FODT (`aggiorna_indice.py` aggiorna solo le pagine).
+6. Confronta prima e dopo: stesse immagini, stessi segnalibri (salvo i titoli aggiunti o tolti), nessun testo perso. Guarda le pagine del PDF: niente pagine quasi vuote.
 
 ### Fase 9: Consegna
 1. **Allinea**: `git fetch origin dev`. Se ci sono nuovi commit, aggiorna il branch, documenta ciò che cambia per l'utente e rigenera indice e PDF.
 2. **Commit e push solo se richiesti** (vedi `AGENTS.md`); altrimenti proponi il messaggio. Tipo e scope `docs`, solo intestazione (max 72 caratteri, italiano, imperativo, senza punto finale). Un solo tentativo di push: un errore 403 indica permessi mancanti.
-3. **Zip, sempre**, anche se il push riesce: tutti i file toccati con le cartelle del repository (`documentazione/MANUALE_LeenO.fodt`, `documentazione/TRACKING_MANUALE.md`, `src/Ultimus.oxt/MANUALE_LeenO.pdf`, `.agent/skills/leeno-aggiorna-manuale/MAPPA_SEZIONI.md`, più gli script nuovi o modificati). Verifica il contenuto con `unzip -l`.
+3. **Zip, sempre**, anche se il push riesce: tutti i file toccati con le cartelle del repository (`documentazione/MANUALE_LeenO.fodt`, `documentazione/TRACKING_MANUALE.md`, `src/Ultimus.oxt/MANUALE_LeenO.pdf`, `.agent/skills/leeno-aggiorna-manuale/MAPPA_SEZIONI.md`, più gli script nuovi o modificati). Verifica il contenuto con `unzip -l`. Lo zip non cancella file: per quelli rimossi fornisci il comando `git rm`.
+4. **Verifica dopo il commit dell'utente** (se la chiede): confronta `origin/dev` con la consegna **e** rigenera il PDF da quel FODT controllando titoli, numerazione e figure. File identici non provano che il risultato sia corretto.
 
 ### Fase 10: Conclusione
 Comunica l'esito mostrando il testo inserito e conferma: tracking, stato di revisione, mappa, immagini inserite o sostituite (e quelle ancora richieste all'utente), PDF (con eventuali anomalie di dimensione), eventuale push e zip consegnato.

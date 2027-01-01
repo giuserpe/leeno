@@ -8515,7 +8515,7 @@
     </text:index-body>
    </text:table-of-content>
    <text:p text:style-name="OOoTextBody"/>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo0" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P21" text:outline-level="1"><text:bookmark-start text:name="__RefHeading___Toc12591_579480652"/>Stato di revisione<text:bookmark-end text:name="__RefHeading___Toc12591_579480652"/></text:h>
     </text:list-item>
@@ -9312,7 +9312,7 @@
     </table:table-row>
    </table:table>
    <text:p text:style-name="OOoTextBody"/>
-   <text:list text:continue-numbering="true" text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo1" text:continue-list="capitolo0" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P45" text:outline-level="1"><text:bookmark-start text:name="__RefHeading___Toc12589_579480652"/>PREMESSE<text:bookmark-end text:name="__RefHeading___Toc12589_579480652"/></text:h>
     </text:list-item>
@@ -10772,7 +10772,7 @@
      </table:table-cell>
     </table:table-row>
    </table:table>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo2" text:continue-list="capitolo1" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P101" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__20673_1854915992"/>COS<text:span text:style-name="T138">A </text:span><text:span text:style-name="T139">È</text:span> LeenO<text:bookmark-end text:name="__RefHeading__20673_1854915992"/></text:h>
     </text:list-item>
@@ -11033,7 +11033,7 @@
    </table:table>
    <text:p text:style-name="P151">L’utente può apportare cambiamenti allo stile delle celle, ma non al <text:span text:style-name="T167">suo</text:span> nome né al nome delle tabelle.</text:p>
    <text:p text:style-name="P152">Il cambio di queste caratteristiche comprometterà l’uso di LeenO, ma non influ<text:span text:style-name="T253">i</text:span>rà sulla validità dei dati che rimarranno gestibili con i comuni comandi <text:span text:style-name="T167">di</text:span> Calc o di qualsiasi altro software in grado di trattare il formato OpenDocument (ODF).</text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo3" text:continue-list="capitolo2" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P21" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__7427_1364689504"/>INSTALLAZIONE E AGGIORNAMENTO<text:bookmark-end text:name="__RefHeading__7427_1364689504"/></text:h>
     </text:list-item>
@@ -11879,7 +11879,7 @@
     </text:list-item>
    </text:list>
    <text:p text:style-name="P49"><text:span text:style-name="T3">Il template </text:span><text:span text:style-name="T320">è</text:span><text:span text:style-name="T3"> </text:span><text:span text:style-name="T320">incluso nel pacchetto LeenO.oxt ed è, appunto, il file modello sulla base del quale vengono generati i nuovi computi.</text:span></text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo4" text:continue-list="capitolo3" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P180" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__20975_246142066"/>ORGANIZZAZIONE DEL FILE E INTERFACCIA<text:bookmark-end text:name="__RefHeading__20975_246142066"/></text:h>
     </text:list-item>
@@ -18082,7 +18082,7 @@
      </table:table-cell>
     </table:table-row>
    </table:table>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo5" text:continue-list="capitolo4" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P270" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__14651_1613112675"/>L&apos;ELENCO PREZZI<text:bookmark-end text:name="__RefHeading__14651_1613112675"/></text:h>
     </text:list-item>
@@ -21291,7 +21291,7 @@
    <text:h text:style-name="P111" text:outline-level="2"><text:bookmark-start text:name="__RefHeading__14659_1613112675"/>Aggiornamento dell&apos;Elenco Prezzi<text:bookmark-end text:name="__RefHeading__14659_1613112675"/></text:h>
    <text:p text:style-name="P50">Quando occorre rivedere un lavoro con prezzi più recenti (ad esempio art. 26 D.L. 50/2022 recante “Disposizioni urgenti in materia di appalti pubblici di lavori” e ss.mm.ii. o altre esigenze che comportano aggiornamento prezzi), il pulsante <text:span text:style-name="T670">Adeguamento Prezzi</text:span>, presente nei dialoghi <text:span text:style-name="T670">Viste</text:span> di COMPUTO, VARIANTE e CONTABILITA, propone la sostituzione delle voci selezionate con quelle di un nuovo prezzario. Il funzionamento è descritto nel paragrafo <text:span text:style-name="T670">Adeguamento Prezzi</text:span> del capitolo IL COMPUTO METRICO E LA VARIANTE.</text:p>
    <text:p text:style-name="P303">Il confronto riguarda codici e descrizioni, non la correttezza del prezzo: le sostituzioni proposte vanno sempre controllate. Il comando riconosce le voci dalla parte del codice che segue l&apos;ultimo trattino basso (ad esempio D1.09.006.16 in BAS26_D1.09.006.16). Le voci con codice completo identico non vengono sostituite: se descrizione, unità di misura o prezzo sono diversi, vengono contate come da controllare. Per aggiornarle, il nuovo prezzario deve avere un prefisso diverso (ad esempio BAS26_ al posto di BAS25_). Le voci che il comando non tratta, perché non trovate, con codice ambiguo o con analisi di prezzo, si aggiornano importandole dal nuovo prezzario o dal foglio di Analisi di Prezzo. La voce vecchia, <text:span text:style-name="T671">già presente in Elenco Prezzi, rimane </text:span>riconoscibile <text:span text:style-name="T671">grazie al prefisso</text:span>.</text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo6" text:continue-list="capitolo5" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P304" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__14661_1613112675"/>L&apos;ANALISI DI PREZZO<text:bookmark-end text:name="__RefHeading__14661_1613112675"/></text:h>
     </text:list-item>
@@ -22604,7 +22604,7 @@
    <text:p text:style-name="OOoTextBody"><text:span text:style-name="T3">Le voci di Analisi possono essere </text:span><text:span text:style-name="T730">spostate nell’ambito del foglio di </text:span><text:span text:style-name="T731">Analisi di Prezzo</text:span><text:span text:style-name="T730"> </text:span><text:span text:style-name="T3">oppure riordinate alfabeticamente in base al Codice Voce </text:span><text:span text:style-name="T730">con </text:span><text:span text:style-name="T732">Ordine alfabetico</text:span><text:span text:style-name="T3">.</text:span></text:p>
    <text:h text:style-name="OOoHeading_20_3" text:outline-level="2"><text:bookmark-start text:name="__RefHeading___rinumerazione_selettiva_analisi"/>Rinumerazione selettiva delle schede di Analisi di Prezzo<text:bookmark-end text:name="__RefHeading___rinumerazione_selettiva_analisi"/></text:h>
    <text:p text:style-name="P291">Selezionando, sul foglio Analisi di Prezzo, una o più righe che intersecano una o più schede, è possibile rinumerarle in blocco assegnando il codice della prima scheda selezionata (prefisso e ID numerico, es. “ciccillo_66”): le schede successive proseguono in sequenza (ciccillo_67, ciccillo_68, ...), mantenendo il numero di cifre indicato nel primo codice. La sostituzione dei vecchi codici viene propagata automaticamente in Elenco Prezzi e in tutti i fogli COMPUTO, VARIANTE e CONTABILITA del documento.</text:p>
-   <text:list text:continue-numbering="true" text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo7" text:continue-list="capitolo6" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P318" text:outline-level="1"><text:bookmark-start text:name="__RefHeading___Toc16811_1072714345"/>IL COMPUTO METRICO <text:span text:style-name="T733">E</text:span> <text:span text:style-name="T733">LA VARIANTE</text:span><text:bookmark-end text:name="__RefHeading___Toc16811_1072714345"/></text:h>
     </text:list-item>
@@ -27343,7 +27343,7 @@
     </text:list-item>
    </text:list>
    <text:p text:style-name="P362">Il modulo senza prezzi si ottiene dal dialogo Viste di COMPUTO o di VARIANTE con il pulsante <text:span text:style-name="T620">Computo senza prezzi</text:span>. Il comando cancella i prezzi unitari dal foglio attivo e salva il documento con un nuovo nome, nella stessa cartella del file originale, formato dal nome del file, dal nome del foglio e dal suffisso _senza_prezzi (per esempio Progetto-COMPUTO_senza_prezzi.ods). Nel foglio rimangono formule soltanto in Quantità e Importo €. Se il file non ha ancora un nome compare un avviso e il comando si interrompe; se il file di destinazione esiste già viene chiesto se sostituirlo. Dopo il salvataggio, nel documento aperto restano soltanto il foglio di COMPUTO o di VARIANTE; il file originale non viene modificato.</text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo8" text:continue-list="capitolo7" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P365" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__7499_1364689504"/>LA CONTABILITÀ<text:bookmark-end text:name="__RefHeading__7499_1364689504"/></text:h>
     </text:list-item>
@@ -30613,7 +30613,7 @@
      <text:p text:style-name="P380"><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T621">Elimina tutti:</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> svuota l&apos;intera contabilità, cancellando tutti i SAL generati fino a quel momento. Trattandosi di una procedura distruttiva, è sempre opportuno eseguirla con cautela, </text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T967">sebbene le misure inserite nel foglio </text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T961">CONTABILIT</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"><text:span text:style-name="T968">A</text:span></text:span><text:span text:style-name="Ultimus_5f_Testo"> rimarranno intatte.</text:span></text:p>
     </text:list-item>
    </text:list>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo9" text:continue-list="capitolo8" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P21" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__20969_246142066"/>STRUMENTI COMUNI<text:bookmark-end text:name="__RefHeading__20969_246142066"/></text:h>
     </text:list-item>
@@ -43698,7 +43698,7 @@
    <text:h text:style-name="P414" text:outline-level="3"><text:bookmark-start text:name="__RefHeading__esporta_selezione_markdown"/>Esporta selezione in formato Markdown<text:bookmark-end text:name="__RefHeading__esporta_selezione_markdown"/></text:h>
    <text:p text:style-name="P107">Dal menù <text:span text:style-name="T620">LeenO&gt;Importa/Esporta...&gt;Esporta selezione in formato Markdown...</text:span> è possibile esportare l&apos;area attualmente selezionata in Calc in un file di testo in formato Markdown (.md), utile per portare rapidamente dati da LeenO verso altri strumenti di scrittura o documentazione.</text:p>
    <text:p text:style-name="P107">Vengono esportate solo le celle effettivamente visibili (righe e colonne nascoste o filtrate sono escluse); è possibile scegliere se la prima riga visibile della selezione debba essere trattata come intestazione della tabella, ed è supportata anche l&apos;esportazione di più aree selezionate contemporaneamente.</text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo10" text:continue-list="capitolo9" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P419" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__7499_13646895041"/>COPERTINE, STAMPA E PDF<text:bookmark-end text:name="__RefHeading__7499_13646895041"/></text:h>
     </text:list-item>
@@ -46584,7 +46584,7 @@
     </table:table-row>
    </table:table>
    <text:p text:style-name="P437"><text:span text:style-name="T3">A questa segue subito l’anteprima di stampa. </text:span><text:span text:style-name="T1091">Questo metodo imposta la geometria di pagina, le intestazioni e i piè di pagina di tutti gli stili di stampa (compresi Libretto delle Misure, Registro di Contabilità e SAL) utilizzando le stringhe configurate in </text:span><text:span text:style-name="T1092">Impostazioni di stampa e export PDF</text:span><text:span text:style-name="T1091"> e i dati letti dall’</text:span><text:span text:style-name="T1092">Anagrafica generale</text:span><text:span text:style-name="T1091">. Rimane facoltà dell’utente operare le modifiche che ritiene opportune, ricorrendo poi all’anteprima di stampa di LibreOffice per evitare una nuova sovrascrittura delle impostazioni già scelte.</text:span></text:p>
-   <text:list text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo11" text:continue-list="capitolo10" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P419" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__giornale_lavori"/>GIORNALE DEI LAVORI: BROGLIACCIO E RAPPORTINO<text:bookmark-end text:name="__RefHeading__giornale_lavori"/></text:h>
     </text:list-item>
@@ -55297,7 +55297,7 @@
    <text:p text:style-name="P107"><text:span text:style-name="T620">REGISTRO RAPPORTI</text:span> raccoglie i dati riga per riga; <text:span text:style-name="T620">RAPPORTI GIORNALIERI</text:span> presenta un rapporto per pagina, con le foto e le eventuali segnalazioni; <text:span text:style-name="T620">RIEPILOGO ORE</text:span> riporta le ore di personale e mezzi per ciascun rapporto, con la distinta delle ore del personale per qualifica (una colonna per ogni qualifica o mansione scritta; per un riepilogo compatto si usano Specializzato, Qualificato e Comune; le persone senza qualifica sono in <text:span text:style-name="T620">Ore non indicata</text:span>) e i totali in fondo. La distinta si basa sulle ore indicate in <text:span text:style-name="T620">Personale presente</text:span>. In <text:span text:style-name="T620">RAPPORTI GIORNALIERI</text:span> la tabella PERSONALE PRESENTE riporta ogni persona una sola volta, con qualifica o mansione e ore; la tabella LAVORAZIONI ESEGUITE indica per ogni lavorazione chi ha lavorato, il numero degli addetti, le ore e l’eventuale quantità prodotta. Le ore non ripartite sono in <text:span text:style-name="T620">Ore non assegnate a una lavorazione</text:span>. Importando di nuovo un rapporto, nel registro viene sostituito e non duplicato.</text:p>
    <text:p text:style-name="P107"><text:span text:style-name="T620">Attenzione:</text:span> a ogni importazione i fogli RAPPORTI GIORNALIERI e RIEPILOGO ORE vengono ricreati, <text:soft-page-break/>quindi le modifiche fatte a mano su di essi si perdono. Le foto sono copiate nella cartella FOTO/rapportino accanto al documento.</text:p>
    <text:p text:style-name="P107">Al termine viene creato accanto al documento il file Rapporti_giornalieri.pdf, sostituendo quello precedente. Con <text:span text:style-name="T620">LeenO&gt;Importa/Esporta...&gt;Esporta PDF dei rapporti giornalieri...</text:span> si può salvare il PDF con altro nome o in altra cartella; il foglio viene esportato così com’è, comprese le modifiche manuali.</text:p>
-   <text:list text:continue-numbering="true" text:style-name="Numbering_20_1">
+   <text:list xml:id="capitolo12" text:continue-list="capitolo11" text:style-name="Numbering_20_1">
     <text:list-item>
      <text:h text:style-name="P445" text:outline-level="1"><text:bookmark-start text:name="__RefHeading__7541_1364689504"/>CONCLUSIONI<text:bookmark-end text:name="__RefHeading__7541_1364689504"/></text:h>
     </text:list-item>

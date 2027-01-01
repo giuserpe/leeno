@@ -4,7 +4,7 @@
     <src xlink:href="https://leeno.org/LeenO.update.xml" />
   </update-information>
   <identifier value="org.giuseppe-vizziello.leeno" />
-  <version value="3.26.0.204-TESTING-20261229" />
+  <version value="3.26.0.205-TESTING-20270101" />
   <publisher>
     <name xlink:href="http://leeno.org">LeenO</name>
   </publisher>
